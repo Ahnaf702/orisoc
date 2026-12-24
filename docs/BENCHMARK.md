@@ -1,0 +1,47 @@
+# Benchmark
+
+```sh
+cd backend
+python -m benchmarks.run --events 5000000 --output results.json
+```
+
+It uses the connection from [DEVELOPMENT.md](DEVELOPMENT.md), creates its own databases, and drops
+them at the end. Every value is a hash of its row number, so each run stores the same distribution.
+Timestamps are relative to the current hour. Timings include the API's service layer and the network
+to ClickHouse, but not HTTP or the browser. The first run of each query is a warm-up and not counted.
+
+## Results
+
+5,000,000 events over 90 days, 20 runs per query, 24 December 2026. ClickHouse 26.8.75 and the client
+shared one virtual machine with **2 CPUs and 8 GB of memory**, so treat these as a floor. The raw
+output is in [benchmark-results.json](benchmark-results.json).
+
+| Import | Events per second |
+|---|---|
+| Through Python: validate, convert, insert (118,010 events, one process) | 21,000 |
+| Inside ClickHouse, with both materialized views | 258,000 |
+
+| Table | Rows | Size |
+|---|---|---|
+| `events` | 5,000,000 | 267 MB |
+| `events_hourly` | 272,097 | 35 MB |
+| `revenue_daily` | 8,735 | 0.1 MB |
+
+| Query | p50 | p95 |
+|---|---|---|
+| Key figures, 30 days, rollup | 360 ms | 394 ms |
+| Key figures, 30 days, raw table | 464 ms | 647 ms |
+| Key figures, 30 days, plan filter (raw) | 337 ms | 400 ms |
+| Revenue by day, 90 days, rollup | 12 ms | 16 ms |
+| p95 latency by service, 90 days, rollup | 180 ms | 210 ms |
+| p95 latency by service, 90 days, raw table | 374 ms | 450 ms |
+| Revenue by product, 90 days (raw) | 77 ms | 102 ms |
+| Explorer, newest 50 orders of 30 days | 37 ms | 45 ms |
+| Assistant, active users by country, 30 days | 155 ms | 170 ms |
+
+**Reading them.** At this size the rollup makes key figures only about 1.3 times faster. Merging
+distinct-user states costs nearly as much as counting five million rows. It helps more for plain sums
+and percentiles, and its advantage grows with the number of events per hour, because the rollup's size
+depends on the dimensions rather than on the volume. Below about a million events it brings little.
+
+These figures say nothing about many simultaneous users. That was not measured.

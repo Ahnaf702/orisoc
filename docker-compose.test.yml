@@ -1,0 +1,18 @@
+# A throwaway ClickHouse for integration tests and benchmarks on this machine.
+name: eventscope-test
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    environment:
+      CLICKHOUSE_USER: ch_admin
+      CLICKHOUSE_PASSWORD: test-only-password
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports: ["127.0.0.1:18123:8123"]
+    volumes:
+      - ./clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30

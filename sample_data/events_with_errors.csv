@@ -1,0 +1,9 @@
+event_name,timestamp,source,user_id,account_id,country,platform,plan,product,revenue,endpoint,status,status_code,duration_ms,properties.quantity,properties.method
+order_completed,2026-12-24T11:40:00Z,checkout,user_sample_00,acct_sample_0,US,web,starter,Insights,49.00,,,,,1,
+order_completed,2026-12-24T11:47:00Z,checkout,user_sample_01,acct_sample_1,usa,ios,pro,Automation,99.00,,,,,1,
+order_completed,2026-12-24T11:54:00Z,checkout,user_sample_02,acct_sample_2,DE,android,free,Storage,-19.00,,,,,1,
+order_completed,last Tuesday,checkout,user_sample_03,acct_sample_3,US,web,enterprise,Support,199.00,,,,,1,
+unknown_event,2026-12-24T21:10:00Z,,,,,,,,,,,,,,
+order_completed,2026-12-24T12:08:00Z,checkout,user_sample_04,,BD,ios,pro,Insights,98.00,,,,,1,
+api_request,2026-12-24T13:20:00Z,api-gateway,,,,,,,,/v1/reports,ok,200,131.5,,TELEPORT
+api_request,2026-12-24T13:25:00Z,api-gateway,,,,,,,,/v1/search,ok,200,72.0,,GET

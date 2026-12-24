@@ -1,0 +1,182 @@
+"""ClickHouse access through three least-privilege accounts.
+
+rw: inserts events and application metadata
+ro: dashboards and the event explorer
+ai: runs validated assistant queries, read-only, on allowlisted columns only
+"""
+
+import logging
+import re
+import threading
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import clickhouse_connect
+from clickhouse_connect.driver import httputil
+from clickhouse_connect.driver.client import Client
+from clickhouse_connect.driver.exceptions import ClickHouseError, DatabaseError, OperationalError
+
+from app.core.config import ClickHouseSettings
+from app.core.errors import (
+    AppError,
+    DatabaseUnavailableError,
+    QueryFailedError,
+    QueryLimitError,
+    QueryTimeoutError,
+)
+
+logger = logging.getLogger(__name__)
+
+Account = Literal["rw", "ro", "ai"]
+
+_ERROR_CODE = re.compile(r"(?:Code:|error code)\s*(\d+)", re.IGNORECASE)
+_TIMEOUT_CODES = {159, 160, 209}
+_LIMIT_CODES = {158, 191, 201, 202, 241, 307, 396}
+_LIMIT_MESSAGES = {
+    158: "The query would read too many rows. Narrow the time range or add filters.",
+    307: "The query would read too much data. Narrow the time range or add filters.",
+    191: "The query produced too many rows.",
+    396: "The query produced too many rows.",
+    201: "The hourly query quota is used up. Try again later.",
+    202: "Too many queries are running. Try again in a moment.",
+    241: "The query needed more memory than allowed. Narrow the time range or add filters.",
+}
+
+
+@dataclass(frozen=True)
+class Result:
+    columns: list[str]
+    types: list[str]
+    rows: list[tuple[Any, ...]]
+    elapsed_ms: float
+    rows_read: int
+    query_id: str
+
+    def dicts(self) -> list[dict[str, Any]]:
+        return [dict(zip(self.columns, row, strict=True)) for row in self.rows]
+
+
+def error_code(exc: Exception) -> int | None:
+    match = _ERROR_CODE.search(str(exc))
+    return int(match.group(1)) if match else None
+
+
+def translate_error(exc: Exception) -> AppError:
+    """Map a driver error to one that reveals no server internals."""
+    code = error_code(exc)
+    if code in _TIMEOUT_CODES:
+        return QueryTimeoutError("The query ran out of time. Narrow the time range or add filters.")
+    if code in _LIMIT_CODES:
+        return QueryLimitError(_LIMIT_MESSAGES[code])
+    if code is None or (isinstance(exc, OperationalError) and not isinstance(exc, DatabaseError)):
+        return DatabaseUnavailableError("The database is not reachable. Try again in a moment.")
+    return QueryFailedError("The database rejected the query.", details={"clickhouse_code": code})
+
+
+class Database:
+    def __init__(self, settings: ClickHouseSettings) -> None:
+        self.settings = settings
+        self.analytics = settings.analytics_db
+        self.app = settings.app_db
+        self._clients: dict[Account, Client] = {}
+        self._lock = threading.Lock()
+
+    def client(self, account: Account) -> Client:
+        with self._lock:
+            if account not in self._clients:
+                self._clients[account] = self._connect(account)
+            return self._clients[account]
+
+    def _connect(self, account: Account) -> Client:
+        s = self.settings
+        user, password, timeout = {
+            "rw": (s.clickhouse_rw_user, s.clickhouse_rw_password, 120),
+            "ro": (
+                s.clickhouse_ro_user,
+                s.clickhouse_ro_password,
+                s.dashboard_max_execution_seconds + 5,
+            ),
+            "ai": (s.clickhouse_ai_user, s.clickhouse_ai_password, s.ai_max_execution_seconds + 5),
+        }[account]
+        try:
+            return clickhouse_connect.get_client(
+                host=s.clickhouse_host,
+                port=s.clickhouse_port,
+                secure=s.clickhouse_secure,
+                username=user,
+                password=password.get_secret_value(),
+                connect_timeout=5,
+                send_receive_timeout=timeout,
+                tz_mode="aware",  # otherwise JSON times lose "Z" and browsers read them as local
+                autogenerate_session_id=False,  # no session, so threads can share the client
+                pool_mgr=httputil.get_pool_manager(maxsize=32),
+            )
+        except ClickHouseError as exc:
+            logger.error("clickhouse_connect_failed", extra={"account": account, "error": str(exc)})
+            raise DatabaseUnavailableError(
+                "The database is not reachable. Try again in a moment."
+            ) from exc
+
+    def query(
+        self,
+        sql: str,
+        parameters: dict[str, Any] | None = None,
+        *,
+        account: Account = "ro",
+    ) -> Result:
+        try:
+            result = self.client(account).query(sql, parameters=parameters)
+        except ClickHouseError as exc:
+            logger.warning(
+                "clickhouse_query_failed",
+                extra={
+                    "account": account,
+                    "clickhouse_code": error_code(exc),
+                    "error": str(exc)[:500],
+                },
+            )
+            raise translate_error(exc) from exc
+        summary = result.summary or {}
+        return Result(
+            columns=list(result.column_names),
+            types=[t.name for t in result.column_types],
+            rows=[tuple(r) for r in result.result_rows],
+            elapsed_ms=round(int(summary.get("elapsed_ns", 0)) / 1e6, 2),
+            rows_read=int(summary.get("read_rows", 0)),
+            query_id=result.query_id,
+        )
+
+    def insert(
+        self,
+        table: str,
+        rows: Sequence[Sequence[Any]],
+        columns: Sequence[str],
+        *,
+        dedup_token: str | None = None,
+        batch_small_writes: bool = False,
+    ) -> None:
+        """Insert rows. A repeated dedup_token is ignored, in the table and in its rollups."""
+        settings: dict[str, Any] = {}
+        if dedup_token:
+            settings = {
+                "insert_deduplicate": 1,
+                "insert_deduplication_token": dedup_token,
+                "deduplicate_blocks_in_dependent_materialized_views": 1,
+            }
+        if batch_small_writes:
+            # The server groups small writes into one part, and still confirms each one.
+            settings = {"async_insert": 1, "wait_for_async_insert": 1}
+        try:
+            self.client("rw").insert(table, rows, column_names=list(columns), settings=settings)
+        except ClickHouseError as exc:
+            logger.error(
+                "clickhouse_insert_failed", extra={"table": table, "error": str(exc)[:500]}
+            )
+            raise translate_error(exc) from exc
+
+    def close(self) -> None:
+        with self._lock:
+            for client in self._clients.values():
+                client.close()
+            self._clients.clear()

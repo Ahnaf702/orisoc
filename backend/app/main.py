@@ -1,0 +1,121 @@
+"""FastAPI application."""
+
+import logging
+import re
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from typing import Any
+from uuid import uuid4
+
+from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException
+
+from app import __version__
+from app.api import admin, assistant, auth, dashboards, events, ingest
+from app.api.deps import build_services
+from app.core.config import Settings, get_settings
+from app.core.errors import AppError
+from app.core.logging import configure_logging, request_id_var
+
+logger = logging.getLogger("app")
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+def _error(status: int, code: str, message: str, details: Any = None) -> JSONResponse:
+    body: dict[str, Any] = {
+        "code": code, "message": message, "request_id": request_id_var.get(),
+    }  # fmt: skip
+    if details:
+        body["details"] = details
+    return JSONResponse({"error": body}, status_code=status)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        services = build_services(settings)
+        app.state.services = services
+        await run_in_threadpool(services.schemas.ensure_builtin)
+        if settings.seed_demo_users:
+            await run_in_threadpool(services.users.ensure_demo_users)
+        logger.info("started", extra={"env": settings.app_env, "ai_provider": settings.ai_provider})
+        yield
+        services.db.close()
+
+    app = FastAPI(
+        title="Eventscope API",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None if settings.app_env == "production" else "/api/docs",
+        redoc_url=None,
+        openapi_url=None if settings.app_env == "production" else "/api/openapi.json",
+    )
+
+    @app.middleware("http")
+    async def request_context(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        supplied = request.headers.get("x-request-id", "")
+        request_id = supplied if _REQUEST_ID.match(supplied) else uuid4().hex
+        token = request_id_var.set(request_id)
+        started = time.perf_counter()
+        try:
+            try:
+                response = await call_next(request)
+            except Exception:
+                logger.exception("unhandled_error", extra={"path": request.url.path})
+                response = _error(500, "internal_error", "Something went wrong on the server.")
+            response.headers["X-Request-ID"] = request_id
+            response.headers.setdefault("Cache-Control", "no-store")
+            if request.url.path not in ("/healthz", "/readyz"):
+                # The path only: query strings can hold filter values.
+                logger.info(
+                    "request",
+                    extra={
+                        "method": request.method, "path": request.url.path,
+                        "status": response.status_code,
+                        "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                        "user_id": getattr(request.state, "user_id", ""),
+                    },
+                )  # fmt: skip
+            return response
+        finally:
+            request_id_var.reset(token)
+
+    @app.exception_handler(AppError)
+    async def app_error(_: Request, exc: AppError) -> JSONResponse:
+        return _error(exc.status_code, exc.code, exc.message, exc.details)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Input values are left out: they can hold passwords.
+        details = [
+            {"field": ".".join(str(p) for p in e["loc"]), "message": e["msg"]} for e in exc.errors()
+        ]
+        return _error(422, "validation_error", "Some values are not valid.", details)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
+        return _error(exc.status_code, "http_error", str(exc.detail))
+
+    @app.get("/healthz", include_in_schema=False)
+    async def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/readyz", include_in_schema=False)
+    def readyz(request: Request) -> dict[str, str]:
+        request.app.state.services.db.query("SELECT 1", account="ro")
+        return {"status": "ready", "version": __version__}
+
+    api = APIRouter(prefix="/api/v1")
+    for module in (auth, dashboards, events, ingest, assistant, admin):
+        api.include_router(module.router)
+    app.include_router(api)
+    return app

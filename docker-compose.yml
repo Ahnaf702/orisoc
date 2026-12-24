@@ -1,0 +1,122 @@
+name: eventscope
+
+x-clickhouse-connection: &clickhouse-connection
+  CLICKHOUSE_HOST: clickhouse
+  CLICKHOUSE_PORT: "8123"
+  CLICKHOUSE_RW_PASSWORD: ${CLICKHOUSE_RW_PASSWORD:?Create .env first, see README.md}
+  CLICKHOUSE_RO_PASSWORD: ${CLICKHOUSE_RO_PASSWORD:?Create .env first, see README.md}
+  CLICKHOUSE_AI_PASSWORD: ${CLICKHOUSE_AI_PASSWORD:?Create .env first, see README.md}
+  DASHBOARD_MAX_EXECUTION_SECONDS: ${DASHBOARD_MAX_EXECUTION_SECONDS:-15}
+  DASHBOARD_MAX_MEMORY_BYTES: ${DASHBOARD_MAX_MEMORY_BYTES:-2000000000}
+  AI_MAX_EXECUTION_SECONDS: ${AI_MAX_EXECUTION_SECONDS:-10}
+  AI_MAX_ROWS_TO_READ: ${AI_MAX_ROWS_TO_READ:-50000000}
+  AI_MAX_MEMORY_BYTES: ${AI_MAX_MEMORY_BYTES:-1000000000}
+  AI_MAX_RESULT_ROWS: ${AI_MAX_RESULT_ROWS:-1000}
+  AI_MAX_QUERIES_PER_HOUR: ${AI_MAX_QUERIES_PER_HOUR:-2000}
+
+x-api-environment: &api-environment
+  <<: *clickhouse-connection
+  APP_ENV: ${APP_ENV:-development}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  JWT_SECRET: ${JWT_SECRET:?Create .env first, see README.md}
+  ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-480}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-10}
+  LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-300}
+  SEED_DEMO_USERS: ${SEED_DEMO_USERS:-false}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+  SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
+  MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-52428800}
+  AI_REQUESTS_PER_MINUTE: ${AI_REQUESTS_PER_MINUTE:-20}
+  AI_PROVIDER: ${AI_PROVIDER:-mock}
+  AI_MODEL: ${AI_MODEL:-}
+  AI_BASE_URL: ${AI_BASE_URL:-}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+  AI_SHARE_AGGREGATES: ${AI_SHARE_AGGREGATES:-false}
+
+x-backend: &backend
+  image: eventscope-backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_ADMIN_USER:-ch_admin}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:?Create .env first, see README.md}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - clickhouse_logs:/var/log/clickhouse-server
+      - ./clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
+    networks: [data]
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Applies migrations and database accounts, then exits. The only user of the admin account.
+  migrate:
+    <<: *backend
+    command: ["python", "-m", "app.cli.migrate"]
+    environment:
+      <<: *clickhouse-connection
+      CLICKHOUSE_ADMIN_USER: ${CLICKHOUSE_ADMIN_USER:-ch_admin}
+      CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:?Create .env first, see README.md}
+    networks: [data]
+    healthcheck: { disable: true }
+    depends_on:
+      clickhouse: { condition: service_healthy }
+
+  # Loads the sample data once, then exits.
+  seed:
+    <<: *backend
+    command: ["python", "-m", "app.cli.seed"]
+    environment: *api-environment
+    networks: [data]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  backend:
+    <<: *backend
+    environment: *api-environment
+    # "edge" gives the backend a way out to an external AI provider. ClickHouse has none.
+    networks: [data, edge]
+    mem_limit: 1g
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  frontend:
+    image: eventscope-frontend
+    build: ./frontend
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+networks:
+  data:
+    internal: true
+  edge:
+
+volumes:
+  clickhouse_data:
+  clickhouse_logs:

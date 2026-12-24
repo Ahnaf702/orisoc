@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-24T21:51:48+00:00",
+  "machine": {
+    "cpus": 2,
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "clickhouse": "26.8.75.5"
+  },
+  "events": 5000000,
+  "days": 90,
+  "repeat": 20,
+  "import": {
+    "events": 118010,
+    "seconds": 5.6,
+    "events_per_second": 21084
+  },
+  "server_side_fill": {
+    "seconds": 19.39,
+    "events_per_second": 257919
+  },
+  "tables": {
+    "events": {
+      "rows": 5000000,
+      "megabytes": 267.0
+    },
+    "events_hourly": {
+      "rows": 272097,
+      "megabytes": 35.4
+    },
+    "revenue_daily": {
+      "rows": 8735,
+      "megabytes": 0.1
+    }
+  },
+  "queries": {
+    "KPI cards, 30 days, rollup": {
+      "p50_ms": 359.9,
+      "p95_ms": 393.7
+    },
+    "KPI cards, 30 days, raw table": {
+      "p50_ms": 464.2,
+      "p95_ms": 646.5
+    },
+    "KPI cards, 30 days, plan filter (raw)": {
+      "p50_ms": 336.8,
+      "p95_ms": 400.2
+    },
+    "Revenue by day, 90 days, rollup": {
+      "p50_ms": 12.4,
+      "p95_ms": 15.9
+    },
+    "p95 latency by service, 90 days, rollup": {
+      "p50_ms": 180.4,
+      "p95_ms": 209.6
+    },
+    "p95 latency by service, 90 days, raw table": {
+      "p50_ms": 374.2,
+      "p95_ms": 450.0
+    },
+    "Revenue by product, 90 days (raw)": {
+      "p50_ms": 76.8,
+      "p95_ms": 101.7
+    },
+    "Explorer, newest 50 orders of 30 days": {
+      "p50_ms": 37.4,
+      "p95_ms": 45.0
+    },
+    "Assistant, active users by country": {
+      "p50_ms": 155.0,
+      "p95_ms": 170.3
+    }
+  }
+}
