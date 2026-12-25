@@ -1,0 +1,61 @@
+- name: Check that certificate and key come together
+  ansible.builtin.assert:
+    that: (eventscope_tls_cert | length > 0) == (eventscope_tls_key | length > 0)
+    fail_msg: Set both eventscope_tls_cert and eventscope_tls_key, or neither.
+
+# Group 10001 is the user of the containers that read the key.
+- name: Create the certificate folder
+  ansible.builtin.file:
+    path: "{{ eventscope_config }}/certs"
+    state: directory
+    owner: root
+    group: "10001"
+    mode: "0750"
+
+- name: Copy your certificate
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ eventscope_config }}/certs/{{ item.dest }}"
+    owner: root
+    group: "10001"
+    mode: "0640"
+  loop:
+    - {src: "{{ eventscope_tls_cert }}", dest: server.crt}
+    - {src: "{{ eventscope_tls_key }}", dest: server.key}
+  loop_control:
+    label: "{{ item.dest }}"
+  when: eventscope_tls_cert | length > 0
+  notify: Restart services that read the certificate
+
+- name: Create a self-signed certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - ec
+      - -pkeyopt
+      - ec_paramgen_curve:prime256v1
+      - -nodes
+      - -days
+      - "{{ eventscope_self_signed_days }}"
+      - -subj
+      - "/CN={{ eventscope_domain[:64] }}"
+      - -addext
+      - "subjectAltName={{ 'IP' if eventscope_domain is match('^[0-9.]+$') else 'DNS' }}:{{ eventscope_domain }}"
+      - -keyout
+      - "{{ eventscope_config }}/certs/server.key"
+      - -out
+      - "{{ eventscope_config }}/certs/server.crt"
+    creates: "{{ eventscope_config }}/certs/server.crt"
+  when: eventscope_tls_cert | length == 0
+  notify: Restart services that read the certificate
+
+- name: Protect the certificate files
+  ansible.builtin.file:
+    path: "{{ eventscope_config }}/certs/{{ item }}"
+    owner: root
+    group: "10001"
+    mode: "0640"
+  loop: [server.crt, server.key]

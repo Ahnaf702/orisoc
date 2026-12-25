@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+# Logs wait on disk while the server cannot be reached.
+{{ forwarder_selector }} action(
+    type="omfwd"
+    target="{{ forwarder_server }}"
+    port="{{ forwarder_port }}"
+    protocol="{{ 'udp' if forwarder_protocol == 'udp' else 'tcp' }}"
+{% if forwarder_protocol != 'udp' %}
+    TCP_Framing="octet-counted"
+{% endif %}
+{% if forwarder_protocol == 'tls' %}
+    StreamDriver="gtls"
+    StreamDriverMode="1"
+    StreamDriverAuthMode="x509/name"
+    StreamDriverPermittedPeers="{{ forwarder_server_name }}"
+    StreamDriver.CAFile="/etc/ssl/certs/eventscope-ca.pem"
+{% endif %}
+    template="RSYSLOG_SyslogProtocol23Format"
+    queue.type="LinkedList"
+    queue.filename="eventscope"
+    queue.maxDiskSpace="1g"
+    queue.saveOnShutdown="on"
+    action.resumeRetryCount="-1"
+)

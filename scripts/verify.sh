@@ -12,7 +12,7 @@ result() {
 for service in clickhouse backend frontend collector detector; do
     id=$(docker compose ps -q "$service" 2>/dev/null)
     state=$([ -n "$id" ] && docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null)
-    [ "$state" = healthy ]; result $? "$service is healthy${state:+ ($state)}"
+    [ "$state" = healthy ]; result $? "$service is healthy$([ "$state" = healthy ] || echo ", it is ${state:-not running}")"
 done
 
 case "$(setting COMPOSE_FILE)" in

@@ -1,0 +1,34 @@
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - forwarder_server | length > 0
+      - forwarder_protocol in ["tls", "tcp", "udp"]
+      - forwarder_protocol != "tls" or forwarder_ca_cert | length > 0
+    fail_msg: Set forwarder_server, and forwarder_ca_cert when the protocol is tls.
+
+- name: Install rsyslog
+  ansible.builtin.apt:
+    name: "{{ ['rsyslog'] + (['rsyslog-gnutls'] if forwarder_protocol == 'tls' else []) }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Copy the CA certificate
+  ansible.builtin.copy:
+    src: "{{ forwarder_ca_cert }}"
+    dest: /etc/ssl/certs/eventscope-ca.pem
+    owner: root
+    group: root
+    mode: "0644"
+  when: forwarder_protocol == "tls"
+  notify: Restart rsyslog
+
+- name: Send the logs
+  ansible.builtin.template:
+    src: rsyslog.conf.j2
+    dest: /etc/rsyslog.d/60-eventscope.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: rsyslogd -N1 -f %s
+  notify: Restart rsyslog

@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Eventscope backup
+Requires=docker.service
+After=eventscope.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/eventscope backup
+Nice=10
+IOSchedulingClass=idle

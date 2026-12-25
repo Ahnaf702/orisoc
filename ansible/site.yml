@@ -1,0 +1,26 @@
+# Installs or upgrades Eventscope on Ubuntu Server 22.04 or 24.04.
+#   ansible-playbook site.yml -e @vars.yml
+- name: Eventscope
+  hosts: eventscope
+  become: true
+  gather_facts: true
+  pre_tasks:
+    - name: Check the operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == "Ubuntu"
+          - ansible_facts.distribution_version in ["22.04", "24.04"]
+          - ansible_facts.architecture in ["x86_64", "aarch64"]
+        fail_msg: Eventscope supports Ubuntu Server 22.04 and 24.04 on x86_64 and arm64.
+      tags: always
+    - name: Check the memory
+      ansible.builtin.assert:
+        that: ansible_facts.memtotal_mb >= eventscope_minimum_memory_mb | default(3700)
+        fail_msg: >-
+          This server has {{ ansible_facts.memtotal_mb }} MB of memory. Eventscope needs 4 GB to
+          start, and 8 GB or more for real use.
+      tags: always
+  roles:
+    - role: docker
+      tags: docker
+    - role: eventscope

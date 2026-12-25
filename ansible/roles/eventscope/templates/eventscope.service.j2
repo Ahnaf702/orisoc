@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Eventscope SIEM
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/eventscope up -d
+ExecStop=/usr/local/bin/eventscope stop
+TimeoutStartSec=900
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

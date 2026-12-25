@@ -1,0 +1,19 @@
+- name: Copy the release
+  ansible.builtin.import_tasks: release.yml
+  tags: [release, settings]
+
+- name: Write the settings
+  ansible.builtin.import_tasks: settings.yml
+  tags: settings
+
+- name: Prepare the certificate
+  ansible.builtin.import_tasks: tls.yml
+  tags: [tls, settings]
+
+- name: Install the system services
+  ansible.builtin.import_tasks: system.yml
+  tags: [system, settings]
+
+- name: Start the platform
+  ansible.builtin.import_tasks: start.yml
+  tags: settings

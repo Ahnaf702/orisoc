@@ -1,0 +1,50 @@
+- name: Create the folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ eventscope_home }}", mode: "0755"}
+    - {path: "{{ eventscope_home }}/releases", mode: "0755"}
+    - {path: "{{ eventscope_config }}", mode: "0755"}
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Pack this checkout
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/files/pack.py", "{{ role_path }}/../../.."]
+  delegate_to: localhost
+  become: false
+  register: eventscope_package
+  changed_when: false
+  check_mode: false
+
+# The name holds a checksum of the content, so the same content is the same release.
+- name: Set the release name
+  ansible.builtin.set_fact:
+    eventscope_release: "{{ eventscope_home }}/releases/{{ (eventscope_package.stdout | from_json).name }}"
+    eventscope_archive: "{{ (eventscope_package.stdout | from_json).path }}"
+
+- name: Create the release folder
+  ansible.builtin.file:
+    path: "{{ eventscope_release }}"
+    state: directory
+    mode: "0755"
+
+- name: Unpack the release
+  ansible.builtin.unarchive:
+    src: "{{ eventscope_archive }}"
+    dest: "{{ eventscope_release }}"
+    creates: "{{ eventscope_release }}/docker-compose.yml"
+    owner: root
+    group: root
+
+- name: Remove the package from this machine
+  ansible.builtin.file:
+    path: "{{ eventscope_archive | dirname }}"
+    state: absent
+  delegate_to: localhost
+  become: false
+  changed_when: false

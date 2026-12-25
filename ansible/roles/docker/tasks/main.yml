@@ -1,0 +1,31 @@
+- name: Look for a working Docker with Compose
+  ansible.builtin.command: docker compose version --short
+  register: docker_compose_present
+  changed_when: false
+  failed_when: false
+
+# Ubuntu's own packages, so that no other package source is needed. An installation from
+# docker.com is left alone.
+- name: Install Docker from the Ubuntu archive
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2, docker-buildx]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: docker_compose_present.rc != 0
+
+- name: Start Docker now and after a restart
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Read the Compose version
+  ansible.builtin.command: docker compose version --short
+  register: docker_compose_version
+  changed_when: false
+
+- name: Check the Compose version
+  ansible.builtin.assert:
+    that: docker_compose_version.stdout is version("2.20", ">=")
+    fail_msg: Docker Compose {{ docker_compose_version.stdout }} is too old. Install 2.20 or newer.

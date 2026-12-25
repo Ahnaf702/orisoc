@@ -1,0 +1,51 @@
+# Secrets are created on the server and stay there. Ansible never reads them back.
+- name: Create the settings file, and add settings that this version introduced
+  ansible.builtin.command:
+    argv: ["{{ eventscope_release }}/scripts/init-env.sh", --update]
+  environment:
+    ENV_FILE: "{{ eventscope_config }}/eventscope.env"
+  register: eventscope_env
+  changed_when: "'Added ' in eventscope_env.stdout"
+
+- name: Check the names of your settings
+  ansible.builtin.assert:
+    that: item is match("^[A-Z][A-Z0-9_]+$")
+    fail_msg: "{{ item }} is not the name of a setting in .env.example."
+    quiet: true
+  loop: "{{ eventscope_settings.keys() | list }}"
+
+- name: Set the values
+  ansible.builtin.lineinfile:
+    path: "{{ eventscope_config }}/eventscope.env"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value if item.value is not boolean else item.value | string | lower }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ (eventscope_managed | combine(eventscope_settings)) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  no_log: "{{ item.key is search('KEY|TOKEN|SECRET|PASSWORD|WEBHOOK') }}"
+  vars:
+    eventscope_managed:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.tls.yml
+      APP_ENV: "{{ 'development' if eventscope_demo else 'production' }}"
+      COOKIE_SECURE: true
+      SEED_DEMO_USERS: "{{ eventscope_demo }}"
+      SEED_SAMPLE_DATA: "{{ eventscope_demo }}"
+      PUBLIC_URL: "https://{{ eventscope_domain }}{{ '' if eventscope_https_port | int == 443 else ':' ~ eventscope_https_port }}"
+      HTTP_BIND: 0.0.0.0
+      HTTP_PORT: "{{ eventscope_http_port }}"
+      HTTPS_PORT: "{{ eventscope_https_port }}"
+      SYSLOG_BIND: 0.0.0.0
+      SYSLOG_PORT: "{{ eventscope_syslog_port }}"
+      SYSLOG_TLS_PORT: "{{ eventscope_syslog_tls_port }}"
+      CERTS_DIR: "{{ eventscope_config }}/certs"
+      SYSLOG_TLS_CERT: /certs/server.crt
+      SYSLOG_TLS_KEY: /certs/server.key
+
+- name: Connect the settings with the release
+  ansible.builtin.file:
+    src: "{{ eventscope_config }}/eventscope.env"
+    dest: "{{ eventscope_release }}/.env"
+    state: link

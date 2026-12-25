@@ -1,0 +1,8 @@
+# Makes Ubuntu and Debian servers send their system logs to Eventscope.
+#   ansible-playbook forward-logs.yml -e forwarder_server=siem.company.example
+- name: Send system logs to Eventscope
+  hosts: log_senders
+  become: true
+  gather_facts: true
+  roles:
+    - role: forwarder
