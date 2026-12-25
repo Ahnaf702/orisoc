@@ -7,8 +7,21 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+# Numbers that are names: adding them up means nothing.
+_CODES = ("status_code", "http_status", "dst_port", "src_port")
+
 ChartKind = Literal["value", "line", "bar", "table"]
-_ADDITIVE = ("count", "revenue", "orders", "events", "refunds", "errors", "signups", "requests")
+_ADDITIVE = (
+    "count",
+    "megabytes",
+    "revenue",
+    "orders",
+    "events",
+    "refunds",
+    "errors",
+    "signups",
+    "requests",
+)
 _NOT_ADDITIVE = ("average", "avg", "rate", "percent", "latency", "_ms", "user", "session", "uniq",
                  "p95", "p50", "median", "share")  # fmt: skip
 
@@ -25,6 +38,8 @@ def _is_number(value: Any) -> bool:
 
 
 def format_value(column: str, value: Any) -> str:
+    if column in _CODES:
+        return str(value)
     if value is None or (isinstance(value, float) and not math.isfinite(value)):
         return "no value"
     if isinstance(value, datetime):
@@ -45,7 +60,8 @@ def format_value(column: str, value: Any) -> str:
 
 def label(column: str) -> str:
     if column.endswith("_count"):
-        return column.removesuffix("_count").replace("_", " ") + "s"
+        noun = column.removesuffix("_count").replace("_", " ")
+        return noun + ("es" if noun.endswith(("ch", "sh", "s", "x")) else "s")
     return column.removesuffix("_percent").removesuffix("_ms").replace("_", " ")
 
 
@@ -60,7 +76,7 @@ def _split(columns: list[str], types: list[str]) -> tuple[list[int], list[int], 
         base = kind.replace("Nullable(", "").replace("LowCardinality(", "")
         if base.startswith(("Date", "DateTime")):
             time.append(i)
-        elif base.startswith(("UInt", "Int", "Float", "Decimal")) and columns[i] != "status_code":
+        elif base.startswith(("UInt", "Int", "Float", "Decimal")) and columns[i] not in _CODES:
             numbers.append(i)
         else:
             text.append(i)
@@ -152,11 +168,13 @@ def _explain_ranking(
     def who(row: list[Any]) -> str:
         return ", ".join(format_value(columns[g], row[g]) for g in groups)
 
+    if len(rows) == 1:
+        return f"Only {who(top)} matches, with {format_value(name, top[main])} {label(name)}."
     most, least = ("most", "fewest") if name.endswith("_count") else ("highest", "lowest")
     text = f"{who(top)} has the {most} {label(name)}, {format_value(name, top[main])}"
     total = sum(r[main] for r in rows)
     if _adds_up(name) and total > 0 and low[main] >= 0:
-        text += f", which is {100 * float(top[main]) / float(total):.0f}% of the {len(rows)} shown"
-    if len(rows) > 1:
-        text += f". {who(low)} has the {least}, {format_value(name, low[main])}"
+        share = 100 * float(top[main]) / float(total)
+        text += f", which is {share:.0f}% of the total of these {len(rows)} rows"
+    text += f". {who(low)} has the {least}, {format_value(name, low[main])}"
     return text + "."

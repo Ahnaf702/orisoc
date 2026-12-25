@@ -1,7 +1,7 @@
 [project]
 name = "eventscope-backend"
-version = "0.1.0"
-description = "Eventscope API: event ingestion, analytics and AI-assisted queries on ClickHouse"
+version = "0.2.0"
+description = "Eventscope: SIEM, SOC and event analytics on ClickHouse"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
@@ -15,10 +15,11 @@ dependencies = [
     "pyjwt>=2.15,<3",
     "argon2-cffi>=25.1,<26",
     "python-multipart>=0.0.37,<0.1",
+    "google-re2>=1.1.20251105",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2,<10", "pytest-cov>=7,<8", "ruff>=0.17,<0.18", "mypy>=2.5,<3"]
+dev = ["pytest>=9.2,<10", "pytest-cov>=7,<8", "ruff>=0.17,<0.18", "mypy>=2.5,<3", "graphql-core>=3.3,<4"]
 
 [build-system]
 requires = ["setuptools>=80"]
@@ -45,6 +46,8 @@ ignore = ["S608", "B008", "RUF012"]  # S608: SQL is built from allowlisted ident
 "tests/*" = ["E501", "S101", "S105", "S106", "S311"]
 "benchmarks/*" = ["S101", "S105", "S106", "S311"]
 "app/services/sample_data.py" = ["S311"]
+"app/siem/demo.py" = ["E501", "S311"]
+"app/siem/parsers/*" = ["E501"]  # log patterns and sample lines
 
 [tool.mypy]
 python_version = "3.12"
@@ -53,5 +56,5 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["clickhouse_connect.*"]
+module = ["clickhouse_connect.*", "re2.*", "graphql.*"]
 ignore_missing_imports = true

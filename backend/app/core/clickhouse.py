@@ -1,8 +1,9 @@
-"""ClickHouse access through three least-privilege accounts.
+"""ClickHouse access through four least-privilege accounts.
 
 rw: inserts events and application metadata
 ro: dashboards and the event explorer
 ai: runs validated assistant queries, read-only, on allowlisted columns only
+ingest: inserts security events; the only account that the log collector has
 """
 
 import logging
@@ -28,7 +29,7 @@ from app.core.errors import (
 
 logger = logging.getLogger(__name__)
 
-Account = Literal["rw", "ro", "ai"]
+Account = Literal["rw", "ro", "ai", "ingest"]
 
 _ERROR_CODE = re.compile(r"(?:Code:|error code)\s*(\d+)", re.IGNORECASE)
 _TIMEOUT_CODES = {159, 160, 209}
@@ -98,6 +99,7 @@ class Database:
                 s.dashboard_max_execution_seconds + 5,
             ),
             "ai": (s.clickhouse_ai_user, s.clickhouse_ai_password, s.ai_max_execution_seconds + 5),
+            "ingest": (s.clickhouse_ingest_user, s.clickhouse_ingest_password, 60),
         }[account]
         try:
             return clickhouse_connect.get_client(
@@ -155,6 +157,7 @@ class Database:
         *,
         dedup_token: str | None = None,
         batch_small_writes: bool = False,
+        account: Account = "rw",
     ) -> None:
         """Insert rows. A repeated dedup_token is ignored, in the table and in its rollups."""
         settings: dict[str, Any] = {}
@@ -168,7 +171,7 @@ class Database:
             # The server groups small writes into one part, and still confirms each one.
             settings = {"async_insert": 1, "wait_for_async_insert": 1}
         try:
-            self.client("rw").insert(table, rows, column_names=list(columns), settings=settings)
+            self.client(account).insert(table, rows, column_names=list(columns), settings=settings)
         except ClickHouseError as exc:
             logger.error(
                 "clickhouse_insert_failed", extra={"table": table, "error": str(exc)[:500]}

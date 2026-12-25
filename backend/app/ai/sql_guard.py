@@ -60,7 +60,7 @@ class GuardedQuery:
     tables: list[str]
     limit: int
     aggregate_only: bool  # no query level returns individual events
-    uses_account_id: bool
+    names_entities: bool  # the result can name a person, computer, address or account
 
 
 class SqlGuard:
@@ -83,7 +83,7 @@ class SqlGuard:
             tables=sorted(tables),
             limit=limit,
             aggregate_only=self._aggregate_only(tree, cte_names),
-            uses_account_id=any(c.name == "account_id" for c in tree.find_all(exp.Column)),
+            names_entities=self._names_entities(tree, tables),
         )
 
     def _parse(self, sql: str) -> exp.Expression:
@@ -156,6 +156,15 @@ class SqlGuard:
                 self._check_identifier(column)
             elif name not in catalog_columns and name not in aliases:
                 raise SqlRejectedError(f"The column {name} is not available.")
+
+    def _names_entities(self, tree: exp.Expression, tables: set[str]) -> bool:
+        entities = {
+            name
+            for table in tables
+            for name, column in self.catalog.tables[table].columns.items()
+            if column.kind == "entity"
+        }
+        return any(c.name in entities for c in tree.find_all(exp.Column))
 
     @staticmethod
     def _check_identifier(column: exp.Column) -> None:

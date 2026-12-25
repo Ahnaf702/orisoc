@@ -31,6 +31,9 @@ class ClickHouseSettings(BaseSettings):
     clickhouse_ai_user: str = Field(default="eventscope_ai", pattern=IDENTIFIER)
     clickhouse_ai_password: SecretStr = SecretStr("")
 
+    clickhouse_ingest_user: str = Field(default="eventscope_ingest", pattern=IDENTIFIER)
+    clickhouse_ingest_password: SecretStr = SecretStr("")
+
     # Enforced by ClickHouse settings profiles, not only by the API.
     dashboard_max_execution_seconds: int = Field(default=15, ge=1, le=300)
     dashboard_max_memory_bytes: int = Field(default=2_000_000_000, ge=50_000_000)
@@ -49,9 +52,64 @@ class AdminSettings(ClickHouseSettings):
     migrations_dir: Path = REPO_ROOT / "clickhouse" / "migrations"
 
 
-class Settings(ClickHouseSettings):
-    app_env: Literal["development", "test", "production"] = "development"
+Severity = Literal["informational", "low", "medium", "high", "critical"]
+
+
+class ServiceSettings(ClickHouseSettings):
+    """Shared by the API, the collector and the detector."""
+
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    siem_retention_days: int = Field(default=90, ge=1, le=3650)
+
+
+class CollectorSettings(ServiceSettings):
+    """The collector is reachable from the network, so it only gets the ingest account."""
+
+    collector_name: str = Field(default="collector-1", max_length=60)
+    syslog_host: str = "0.0.0.0"  # noqa: S104  # inside its container
+    syslog_port: int = Field(default=5514, ge=0, le=65535)
+    syslog_tls_port: int = Field(default=6514, ge=0, le=65535)
+    syslog_tls_cert: str = ""
+    syslog_tls_key: str = ""
+    syslog_tls_client_ca: str = ""
+    collector_accept_unknown: bool = True
+    collector_batch_rows: int = Field(default=5000, ge=1, le=50_000)
+    collector_flush_seconds: float = Field(default=1.0, gt=0, le=60)
+    collector_max_buffer: int = Field(default=100_000, ge=1000)
+    collector_max_connections: int = Field(default=1000, ge=1)
+    spool_dir: Path = Path("/var/lib/eventscope/spool")
+    spool_max_bytes: int = Field(default=1_000_000_000, ge=0)
+
+
+class IntelSettings(ServiceSettings):
+    """Threat intelligence and notifications. Everything here is off until it is configured."""
+
+    virustotal_api_key: SecretStr = SecretStr("")
+    virustotal_base_url: str = "https://www.virustotal.com/api/v3"
+    virustotal_requests_per_minute: int = Field(default=4, ge=1)
+    virustotal_requests_per_day: int = Field(default=500, ge=1)
+    opencti_url: str = ""
+    opencti_token: SecretStr = SecretStr("")
+    opencti_ca_file: str = ""
+    opencti_sync_minutes: int = Field(default=60, ge=5)
+    opencti_min_score: int = Field(default=50, ge=0, le=100)
+    opencti_max_indicators: int = Field(default=200_000, ge=1)
+    intel_cache_hours: int = Field(default=24, ge=1)
+    intel_auto_enrich: bool = False
+    # Comma-separated. Names under these domains are never sent to an outside service.
+    intel_internal_domains: str = "local,lan,internal,corp,home.arpa"
+
+    alert_webhook_url: SecretStr = SecretStr("")
+    alert_webhook_min_severity: Severity = "high"
+    public_url: str = "http://127.0.0.1:8080"
+
+    detection_interval_seconds: int = Field(default=60, ge=5, le=3600)
+    detection_lateness_seconds: int = Field(default=300, ge=0, le=3600)
+    detection_backfill_hours: int = Field(default=24, ge=0, le=168)
+
+
+class Settings(IntelSettings):
+    app_env: Literal["development", "test", "production"] = "development"
 
     jwt_secret: SecretStr = SecretStr("")
     access_token_minutes: int = Field(default=480, ge=5, le=1440)
@@ -67,6 +125,7 @@ class Settings(ClickHouseSettings):
     max_json_events: int = Field(default=10_000, ge=1)
     ingest_chunk_rows: int = Field(default=10_000, ge=100, le=100_000)
     max_stored_rejects: int = Field(default=10_000, ge=0)
+    max_log_body_bytes: int = Field(default=20 * 1024 * 1024, ge=1024)
     export_max_rows: int = Field(default=50_000, ge=1, le=1_000_000)
 
     ai_provider: Literal["mock", "openai_compatible", "anthropic"] = "mock"
@@ -75,6 +134,7 @@ class Settings(ClickHouseSettings):
     ai_api_key: SecretStr = SecretStr("")
     ai_timeout_seconds: float = Field(default=30, gt=0, le=300)
     ai_share_aggregates: bool = False
+    ai_share_alert_context: bool = False
     ai_requests_per_minute: int = Field(default=20, ge=1)
 
     @model_validator(mode="after")
@@ -97,6 +157,7 @@ class Settings(ClickHouseSettings):
             "CLICKHOUSE_RW_PASSWORD": self.clickhouse_rw_password,
             "CLICKHOUSE_RO_PASSWORD": self.clickhouse_ro_password,
             "CLICKHOUSE_AI_PASSWORD": self.clickhouse_ai_password,
+            "CLICKHOUSE_INGEST_PASSWORD": self.clickhouse_ingest_password,
         }
         weak = [
             name

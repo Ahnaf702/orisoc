@@ -19,6 +19,7 @@ PASSWORD = "integration-password"
 ACCOUNTS: dict[str, Any] = {
     "analytics_db": "it_analytics", "app_db": "it_app",
     "clickhouse_rw_user": "it_rw", "clickhouse_ro_user": "it_ro", "clickhouse_ai_user": "it_ai",
+    "clickhouse_ingest_user": "it_ingest", "clickhouse_ingest_password": SecretStr("it-ingest"),
     "clickhouse_rw_password": SecretStr("it-rw"), "clickhouse_ro_password": SecretStr("it-ro"),
     "clickhouse_ai_password": SecretStr("it-ai"), "ai_max_execution_seconds": 2,
 }  # fmt: skip
@@ -40,7 +41,7 @@ def admin_settings() -> AdminSettings:
 def _drop(client: Client) -> None:
     for database in ("it_analytics", "it_app"):
         client.command(f"DROP DATABASE IF EXISTS {database} SYNC")
-    client.command("DROP USER IF EXISTS it_rw, it_ro, it_ai")
+    client.command("DROP USER IF EXISTS it_rw, it_ro, it_ai, it_ingest")
     client.command("DROP SETTINGS PROFILE IF EXISTS it_ro_profile, it_ai_profile")
     client.command("DROP QUOTA IF EXISTS it_ai_quota")
 
@@ -49,7 +50,7 @@ def _drop(client: Client) -> None:
 def admin(admin_settings: AdminSettings) -> Iterator[Client]:
     client = connect(admin_settings, attempts=3)
     _drop(client)
-    assert len(apply_migrations(client, admin_settings)) >= 5
+    assert len(apply_migrations(client, admin_settings)) >= 7
     apply_accounts(client, admin_settings)
     yield client
     _drop(client)
@@ -60,7 +61,8 @@ def settings(admin: Client) -> Settings:
     return Settings(
         app_env="test", jwt_secret="integration-test-secret-integration", seed_demo_users=True,
         demo_password=PASSWORD, login_max_failures=3, ai_requests_per_minute=1000, max_json_events=100,
-        max_upload_bytes=1024 * 1024, ingest_chunk_rows=1000, log_level="WARNING", **ACCOUNTS,
+        max_upload_bytes=1024 * 1024, ingest_chunk_rows=1000, log_level="WARNING",
+        max_log_body_bytes=200_000, intel_internal_domains="corp.example", **ACCOUNTS,
     )  # fmt: skip
 
 

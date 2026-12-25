@@ -1,0 +1,147 @@
+# The part of the OpenCTI GraphQL schema that Eventscope uses, reduced from
+# opencti-platform/opencti-graphql/config/schema/opencti.graphql and
+# src/modules/indicator/indicator.graphql at tag 7.261224.0 (Apache-2.0, Copyright Filigran SAS).
+
+scalar Any
+
+scalar DateTime
+
+input Filter {
+  key: [String!]!
+  values: [Any!]!
+  operator: FilterOperator
+  mode: FilterMode
+}
+
+input FilterGroup {
+  mode: FilterMode!
+  filters: [Filter!]!
+  filterGroups: [FilterGroup!]!
+}
+
+enum FilterMode {
+  and
+  or
+}
+
+enum FilterOperator {
+  eq
+  not_eq
+  lt
+  lte
+  gt
+  gte
+  match
+  wildcard
+  contains
+  not_contains
+  ends_with
+  not_ends_with
+  starts_with
+  not_starts_with
+  script
+  nil
+  not_nil
+  search
+  within
+  only_eq_to
+  not_only_eq_to
+  has_changed
+  not_has_changed
+}
+
+type Indicator {
+  id: ID!
+  objectLabel: [Label!]
+  revoked: Boolean!
+  modified: DateTime
+  pattern_type: String
+  pattern: String
+  name: String!
+  description: String
+  valid_until: DateTime
+  x_opencti_score: Int
+}
+
+type IndicatorConnection {
+  pageInfo: PageInfo!
+  edges: [IndicatorEdge]
+}
+
+type IndicatorEdge {
+  node: Indicator!
+}
+
+enum IndicatorsOrdering {
+  pattern_type
+  pattern_version
+  pattern
+  name
+  indicator_types
+  valid_from
+  valid_until
+  x_opencti_score
+  x_opencti_detection
+  confidence
+  created
+  modified
+  created_at
+  updated_at
+  x_opencti_workflow_id
+  objectMarking
+  creator
+  createdBy
+  _score
+}
+
+type Label {
+  value: String
+}
+
+enum OrderingMode {
+  asc
+  desc
+}
+
+type PageInfo {
+  endCursor: String!
+  hasNextPage: Boolean!
+}
+
+type Query {
+  stixCyberObservables(first: Int, after: ID, types: [String], orderMode: OrderingMode, filters: FilterGroup, search: String, toStix: Boolean): StixCyberObservableConnection
+  indicators(first: Int, after: ID, orderBy: IndicatorsOrdering, orderMode: OrderingMode, filters: FilterGroup, search: String, toStix: Boolean): IndicatorConnection
+}
+
+type Report {
+  id: ID!
+  name: String!
+  published: DateTime
+}
+
+type ReportConnection {
+  edges: [ReportEdge]
+}
+
+type ReportEdge {
+  node: Report!
+}
+
+interface StixCyberObservable {
+  id: ID!
+  entity_type: String!
+  objectLabel: [Label!]
+  reports(first: Int): ReportConnection
+  x_opencti_score: Int
+  x_opencti_description: String
+  observable_value: String!
+  indicators(first: Int): IndicatorConnection
+}
+
+type StixCyberObservableConnection {
+  edges: [StixCyberObservableEdge!]!
+}
+
+type StixCyberObservableEdge {
+  node: StixCyberObservable!
+}

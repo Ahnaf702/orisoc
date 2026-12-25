@@ -1,0 +1,362 @@
+"""Syslog collector: UDP, TCP and TLS in, normalized events out.
+
+Usage: python -m app.siem.collector          run the collector
+       python -m app.siem.collector --check  exit with 0 when it is healthy
+
+When ClickHouse is unreachable, batches go to a spool directory and are sent later, in order.
+Each batch has a fixed id that ClickHouse uses to drop repeats, so a batch that was stored
+before the connection broke is not stored twice.
+"""
+
+import asyncio
+import contextlib
+import gzip
+import json
+import logging
+import re
+import signal
+import socket
+import ssl
+import sys
+import time
+from collections import Counter
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+from app.core.clickhouse import Database
+from app.core.config import CollectorSettings
+from app.core.errors import AppError
+from app.core.logging import configure_logging
+from app.siem.pipeline import Incoming
+from app.siem.schema import COLUMNS
+from app.siem.sources import PipelineRuntime
+
+logger = logging.getLogger("collector")
+
+HEALTH_FILE = Path("/tmp/collector.ok")  # noqa: S108  # private to the container
+MAX_MESSAGE = 65_536
+IDLE_SECONDS = 3600
+HEARTBEAT_SECONDS = 15
+
+
+class Framer:
+    """Splits a TCP stream into messages: octet counting (RFC 6587) or one line each."""
+
+    _COUNT = re.compile(rb"^(\d{1,6}) (?=<)")
+
+    def __init__(self) -> None:
+        self._data = b""
+
+    def feed(self, chunk: bytes) -> list[str]:
+        self._data += chunk
+        messages: list[bytes] = []
+        while self._data:
+            if match := self._COUNT.match(self._data):
+                end = match.end() + int(match[1])
+                if int(match[1]) <= MAX_MESSAGE:
+                    if len(self._data) < end:
+                        break
+                    messages.append(self._data[match.end() : end])
+                    self._data = self._data[end:].lstrip(b"\r\n")
+                    continue
+            position = min(
+                (p for p in (self._data.find(b"\n"), self._data.find(b"\x00")) if p >= 0),
+                default=-1,
+            )
+            if position < 0:
+                if len(self._data) > MAX_MESSAGE:
+                    messages.append(self._data[:MAX_MESSAGE])
+                    self._data = b""
+                break
+            messages.append(self._data[:position])
+            self._data = self._data[position + 1 :]
+        return [text for m in messages if (text := m.decode("utf-8", errors="replace").strip())]
+
+    def rest(self) -> list[str]:
+        text = self._data.decode("utf-8", errors="replace").strip()
+        self._data = b""
+        return [text] if text else []
+
+
+class Spool:
+    """Batches on disk, oldest first."""
+
+    def __init__(self, directory: Path, max_bytes: int) -> None:
+        self.directory = directory
+        self.max_bytes = max_bytes
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for unfinished in directory.glob("*.tmp"):
+            unfinished.unlink()
+
+    def files(self) -> list[Path]:
+        return sorted(self.directory.glob("*.json.gz"))
+
+    def size(self) -> int:
+        return sum(f.stat().st_size for f in self.files())
+
+    def write(self, batch_id: UUID, items: Sequence[Incoming]) -> bool:
+        """False when the spool is full."""
+        if self.size() >= self.max_bytes:
+            return False
+        body = {
+            "batch_id": str(batch_id),
+            "items": [[i.received_at.isoformat(), i.sender, i.payload] for i in items],
+        }
+        target = self.directory / f"{time.time_ns():020d}-{batch_id}.json.gz"
+        partial = target.with_suffix(".tmp")
+        partial.touch(mode=0o600)  # logs can hold personal data
+        partial.write_bytes(gzip.compress(json.dumps(body).encode(), compresslevel=3))
+        partial.rename(target)
+        return True
+
+    @staticmethod
+    def read(path: Path) -> tuple[UUID, list[Incoming]]:
+        body = json.loads(gzip.decompress(path.read_bytes()))
+        return UUID(body["batch_id"]), [
+            Incoming(payload, datetime.fromisoformat(stamp), sender)
+            for stamp, sender, payload in body["items"]
+        ]
+
+
+class Collector:
+    def __init__(self, settings: CollectorSettings, db: Database | None = None) -> None:
+        self.settings = settings
+        self.db = db or Database(settings)
+        self.runtime = PipelineRuntime(
+            self.db, settings.collector_name, retention_days=settings.siem_retention_days
+        )
+        self.spool = Spool(settings.spool_dir, settings.spool_max_bytes)
+        self.buffer: list[Incoming] = []
+        self.stats: Counter[str] = Counter()
+        self.database_ok = False
+        self._ready = asyncio.Event()  # a full batch is waiting
+        self._room = asyncio.Event()  # connections may read on
+        self._room.set()
+        self._stop = asyncio.Event()
+        self._connections = 0
+        self.udp_port = self.tcp_port = self.tls_port = 0
+
+    # --- receiving ---
+
+    def receive(self, message: str, sender: str) -> None:
+        self.stats["received"] += 1
+        if not self.settings.collector_accept_unknown and not self.runtime.pipeline.source_for(
+            sender
+        ):
+            self.stats["refused"] += 1
+            return
+        if len(self.buffer) >= self.settings.collector_max_buffer:
+            self.stats["dropped"] += 1
+            return
+        self.buffer.append(Incoming(message, datetime.now(UTC), sender))
+        if len(self.buffer) >= self.settings.collector_batch_rows:
+            self._ready.set()
+        if len(self.buffer) >= self.settings.collector_max_buffer * 0.8:
+            self._room.clear()  # TCP senders wait; UDP has no way to be told
+
+    async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        sender = str((writer.get_extra_info("peername") or ("",))[0])
+        if self._connections >= self.settings.collector_max_connections:
+            self.stats["connections_refused"] += 1
+            writer.close()
+            return
+        self._connections += 1
+        framer = Framer()
+        try:
+            while not self._stop.is_set():
+                await self._room.wait()
+                chunk = await asyncio.wait_for(reader.read(65_536), IDLE_SECONDS)
+                if not chunk:
+                    break
+                for message in framer.feed(chunk):
+                    self.receive(message, sender)
+        except (TimeoutError, ConnectionError, ssl.SSLError):
+            pass
+        finally:
+            for message in framer.rest():
+                self.receive(message, sender)
+            self._connections -= 1
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+
+    # --- storing ---
+
+    def store(self, batch_id: UUID, items: Sequence[Incoming]) -> None:
+        with contextlib.suppress(AppError):
+            self.runtime.refresh()
+        batch = self.runtime.pipeline.process(items, batch_id)
+        self.db.insert(
+            f"{self.db.analytics}.security_events", batch.rows, COLUMNS,
+            dedup_token=str(batch_id), account="ingest",
+        )  # fmt: skip
+        self.stats["stored"] += len(items)
+        self.stats["parsed"] += batch.parsed
+        self.stats["partial"] += batch.partial
+        self.stats["unparsed"] += batch.failed
+        self.stats["threats"] += batch.threats
+
+    def _store_or_spool(self, items: Sequence[Incoming]) -> None:
+        batch_id = uuid4()
+        # While older batches wait, new ones queue behind them, so order is kept.
+        if not self.spool.files():
+            try:
+                self.store(batch_id, items)
+                self.database_ok = True
+                return
+            except AppError as exc:
+                self.database_ok = False
+                logger.warning("batch_spooled", extra={"events": len(items), "reason": exc.code})
+        if not self.spool.write(batch_id, items):
+            self.stats["dropped"] += len(items)
+            logger.error("spool_full", extra={"events": len(items)})
+
+    def _drain(self) -> None:
+        for path in self.spool.files():
+            try:
+                batch_id, items = self.spool.read(path)
+            except (ValueError, OSError, KeyError, EOFError) as exc:
+                logger.error("spool_file_damaged", extra={"file": path.name, "error": repr(exc)})
+                path.rename(path.with_suffix(".damaged"))
+                continue
+            try:
+                self.store(batch_id, items)
+            except AppError:
+                self.database_ok = False
+                return
+            self.database_ok = True
+            path.unlink()
+            logger.info("spool_sent", extra={"events": len(items)})
+
+    async def _flush_loop(self) -> None:
+        while not (self._stop.is_set() and not self.buffer):
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._ready.wait(), self.settings.collector_flush_seconds)
+            self._ready.clear()
+            while self.buffer:
+                rows = self.settings.collector_batch_rows
+                items, self.buffer = self.buffer[:rows], self.buffer[rows:]
+                if len(self.buffer) < self.settings.collector_max_buffer * 0.5:
+                    self._room.set()
+                await asyncio.to_thread(self._store_or_spool, items)
+                if len(self.buffer) < rows and not self._stop.is_set():
+                    break
+
+    async def _drain_loop(self) -> None:
+        while not self._stop.is_set():
+            if self.spool.files():
+                await asyncio.to_thread(self._drain)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._stop.wait(), 5)
+
+    async def _heartbeat_loop(self) -> None:
+        last, last_time = 0, time.monotonic()
+        while not self._stop.is_set():
+            now = time.monotonic()
+            received = self.stats["received"]
+            rate = (received - last) / max(now - last_time, 0.001)
+            last, last_time = received, now
+            HEALTH_FILE.touch()
+            await asyncio.to_thread(self._heartbeat, rate)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._stop.wait(), HEARTBEAT_SECONDS)
+
+    def _heartbeat(self, rate: float) -> None:
+        stats: dict[str, Any] = {
+            **self.stats, "events_per_second": round(rate, 1), "buffered": len(self.buffer),
+            "spooled_batches": len(self.spool.files()), "connections": self._connections,
+            "sources": len(self.runtime.pipeline._syslog),
+            "indicators": len(self.runtime.pipeline.indicators),
+        }  # fmt: skip
+        try:
+            self.runtime.refresh()
+            self.db.insert(
+                f"{self.db.app}.service_heartbeats",
+                [["collector", self.settings.collector_name, datetime.now(UTC), json.dumps(stats)]],
+                ["service", "instance", "ts", "stats"],
+                account="ingest",
+            )
+            self.database_ok = True
+        except AppError:
+            self.database_ok = False
+
+    # --- running ---
+
+    async def start(self) -> list[Any]:
+        s = self.settings
+        loop = asyncio.get_running_loop()
+        collector = self
+
+        class Udp(asyncio.DatagramProtocol):
+            def datagram_received(self, data: bytes, addr: tuple[str | Any, int]) -> None:
+                if text := data.decode("utf-8", errors="replace").strip("\r\n\x00 "):
+                    collector.receive(text, str(addr[0]))
+
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        # A large kernel buffer absorbs bursts. The kernel caps it at net.core.rmem_max.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 32 * 1024 * 1024)
+        sock.bind((s.syslog_host, s.syslog_port))
+        transport, _ = await loop.create_datagram_endpoint(Udp, sock=sock)
+        self.udp_port = sock.getsockname()[1]
+        servers: list[Any] = [transport]
+        tcp = await asyncio.start_server(self._serve, s.syslog_host, s.syslog_port or self.udp_port)
+        self.tcp_port = tcp.sockets[0].getsockname()[1]
+        servers.append(tcp)
+        if s.syslog_tls_cert and s.syslog_tls_key:
+            context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.load_cert_chain(s.syslog_tls_cert, s.syslog_tls_key)
+            if s.syslog_tls_client_ca:
+                context.load_verify_locations(s.syslog_tls_client_ca)
+                context.verify_mode = ssl.CERT_REQUIRED
+            tls = await asyncio.start_server(
+                self._serve, s.syslog_host, s.syslog_tls_port, ssl=context
+            )
+            self.tls_port = tls.sockets[0].getsockname()[1]
+            servers.append(tls)
+        logger.info(
+            "listening",
+            extra={"udp": self.udp_port, "tcp": self.tcp_port, "tls": self.tls_port or "off"},
+        )
+        return servers
+
+    async def run(self) -> None:
+        servers = await self.start()
+        loops = [asyncio.create_task(f()) for f in
+                 (self._flush_loop, self._drain_loop, self._heartbeat_loop)]  # fmt: skip
+        await self._stop.wait()
+        logger.info("stopping", extra={"buffered": len(self.buffer)})
+        for server in servers:
+            server.close()
+        await asyncio.gather(*loops)  # stores or spools what is still in memory
+        self.db.close()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._ready.set()
+        self._room.set()
+
+
+async def _main(settings: CollectorSettings) -> None:
+    collector = Collector(settings)
+    loop = asyncio.get_running_loop()
+    for name in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(name, collector.stop)
+    await collector.run()
+
+
+def main(argv: list[str]) -> int:
+    if "--check" in argv:
+        fresh = HEALTH_FILE.exists() and time.time() - HEALTH_FILE.stat().st_mtime < 60
+        return 0 if fresh else 1
+    settings = CollectorSettings()
+    configure_logging(settings.log_level)
+    asyncio.run(_main(settings))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

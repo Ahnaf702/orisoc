@@ -16,6 +16,7 @@ from app.services.ingestion import (
     parse_file,
 )
 from app.services.sample_data import DATASETS, Generator
+from app.siem import demo
 
 router = APIRouter(tags=["data"])
 Importer = Annotated[Context, Depends(require("ingest:write"))]
@@ -155,11 +156,23 @@ def list_datasets(context: SchemaReader) -> list[DatasetInfo]:
             loaded=context.services.ingestion.has_origin(f"dataset:{d.name}"),
         )
         for d in DATASETS.values()
+    ] + [
+        DatasetInfo(
+            name=demo.NAME, title=demo.TITLE, description=demo.DESCRIPTION,
+            approximate_events=demo.APPROXIMATE_EVENTS,
+            loaded=context.services.ingestion.has_origin(f"dataset:{demo.NAME}"),
+        )
     ]  # fmt: skip
 
 
 @router.post("/datasets/{name}/load")
 def load_dataset(context: SchemaWriter, name: str) -> BatchReport:
+    if name == demo.NAME:
+        if context.services.ingestion.has_origin(f"dataset:{name}"):
+            raise ConflictError("This sample dataset is already loaded.")
+        report = demo.load(context.services, context.user.email)
+        _audit(context, report, "dataset.load")
+        return report
     if name not in DATASETS:
         raise NotFoundError("There is no sample dataset with this name.")
     origin = f"dataset:{name}"

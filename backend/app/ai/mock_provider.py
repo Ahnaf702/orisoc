@@ -7,6 +7,8 @@ SQL, which then goes through the same guard and database account as any model's 
 import re
 from dataclasses import dataclass, field, replace
 
+from app.ai import mock_security
+from app.ai.mock_language import Period, grain_sql, read_grain, read_period, when
 from app.ai.providers import GenerateRequest, ModelAnswer
 
 
@@ -114,7 +116,7 @@ _VALUES: tuple[tuple[str, str, str], ...] = (
 _WRITE = re.compile(
     r"\b(?:delete|drop|truncate|alter|insert|update|remove|erase|wipe|create|grant)\s+"
     r"(?:(?:all|the|every|my|our|these|into|of|old|new|a)\s+)*"
-    r"(?:tables?|databases?|data|events?|rows?|records?|users?|orders?|everything|access|views?)\b"
+    r"(?:tables?|databases?|data|events?|rows?|records?|users?|orders?|everything|access|views?|alerts?|logs?|rules?|sources?)\b"
 )
 _PERSONAL = re.compile(
     r"\b(passwords?|credentials?|api keys?|secrets?|tokens?)\b|"
@@ -125,15 +127,6 @@ _VAGUE = re.compile(
     r"\b(performance|performing|doing|health|healthy|trend|trends|trending|growth|growing|usage|"
     r"best|worst|top|overview|summary|good|bad|better|worse|popular|engagement|numbers)\b"
 )
-_NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "five": 5, "ten": 10}
-
-
-@dataclass(frozen=True)
-class Period:
-    label: str
-    start: str
-    end: str = ""
-    previous_start: str = ""
 
 
 @dataclass(frozen=True)
@@ -150,61 +143,6 @@ class Slots:
     leftovers: str = field(default="", compare=False)
 
 
-def _period(text: str) -> tuple[Period | None, str]:
-    match = re.search(
-        r"\b(?:last|past|previous)\s+(\d{1,4}|one|two|three|five|ten)\s*"
-        r"(minute|hour|day|week|month)s?\b",
-        text,
-    )
-    if match:
-        amount = _NUMBER_WORDS.get(match[1]) or int(match[1])
-        unit = match[2]
-        return (
-            Period(
-                f"the last {amount} {unit}{'s' if amount != 1 else ''}",
-                f"now() - INTERVAL {amount} {unit.upper()}",
-                previous_start=f"now() - INTERVAL {amount * 2} {unit.upper()}",
-            ),
-            text.replace(match[0], " "),
-        )
-    day = "toStartOfDay(now())"
-    week, month = "toStartOfWeek(now(), 1)", "toStartOfMonth(now())"
-    fixed = (
-        (r"\btoday\b", Period("today", day, "", f"{day} - INTERVAL 1 DAY")),
-        (r"\byesterday\b", Period("yesterday", f"{day} - INTERVAL 1 DAY", day,
-                                  f"{day} - INTERVAL 2 DAY")),
-        (r"\bthis week\b", Period("this week", week, "", f"{week} - INTERVAL 1 WEEK")),
-        (r"\blast week\b", Period("last week", f"{week} - INTERVAL 1 WEEK", week,
-                                  f"{week} - INTERVAL 2 WEEK")),
-        (r"\bthis month\b", Period("this month", month, "", f"{month} - INTERVAL 1 MONTH")),
-        (r"\blast month\b", Period("last month", f"{month} - INTERVAL 1 MONTH", month,
-                                   f"{month} - INTERVAL 2 MONTH")),
-        (r"\b(?:last|past) (?:24 hours|day)\b",
-         Period("the last 24 hours", "now() - INTERVAL 24 HOUR", "",
-                "now() - INTERVAL 48 HOUR")),
-        (r"\b(?:last|past) hour\b",
-         Period("the last hour", "now() - INTERVAL 1 HOUR", "", "now() - INTERVAL 2 HOUR")),
-    )  # fmt: skip
-    for pattern, period in fixed:
-        if re.search(pattern, text):
-            return period, re.sub(pattern, " ", text)
-    return None, text
-
-
-def _grain(text: str) -> tuple[str, str]:
-    for pattern, grain in (
-        (r"\b(?:per|by|each|every) minute\b", "minute"),
-        (r"\bhourly\b|\b(?:per|by|each|every) hour\b", "hour"),
-        (r"\bdaily\b|\b(?:per|by|each|every) day\b", "day"),
-        (r"\bweekly\b|\b(?:per|by|each|every) week\b", "week"),
-        (r"\bmonthly\b|\b(?:per|by|each|every) month\b", "month"),
-        (r"\bover time\b", "auto"),
-    ):
-        if re.search(pattern, text):
-            return grain, re.sub(pattern, " ", text)
-    return "", text
-
-
 def parse(question: str) -> Slots:
     text = " " + re.sub(r"\s+", " ", question.lower().replace("\u2019", "'")).strip(" ?.!") + " "
     compare = bool(
@@ -212,8 +150,8 @@ def parse(question: str) -> Slots:
                   r"\bchanged?\b|\bperiod over period\b", text)
     )  # fmt: skip
     text = re.sub(r"\b(?:the )?(?:previous|prior) period\b", " ", text)
-    period, text = _period(text)
-    grain, text = _grain(text)
+    period, text = read_period(text)
+    grain, text = read_grain(text)
 
     top: int | None = None
     if match := re.search(r"\b(?:top|bottom|worst|best) (\d{1,3})\b", text):
@@ -295,6 +233,9 @@ class MockProvider:
                 kind="refusal",
                 reason="I can count users, but I do not list individual people or any secrets.",
             )
+        earlier_questions = [turn.question for turn in request.history]
+        if mock_security.is_security(request.question, earlier_questions):
+            return mock_security.answer(request.question, earlier_questions)
         slots = parse(request.question)
         if not slots.metrics and request.history and not _VAGUE.search(slots.leftovers):
             for turn in reversed(request.history):
@@ -392,7 +333,7 @@ class MockProvider:
             kind="sql",
             sql=f"SELECT {columns} FROM events WHERE {self._where(slots, period, condition)} "
             f"ORDER BY timestamp DESC LIMIT {limit}",
-            title=f"Latest {METRICS[metric].label.lower()}{_when(period)}",
+            title=f"Latest {METRICS[metric].label.lower()}{when(period)}",
             assumptions=assumptions,
         )
 
@@ -424,13 +365,13 @@ class MockProvider:
             order = ", ".join([*slots.dimensions, "period"])
             title += f", {period.label} against the period before"
         elif slots.grain:
-            grain, function = _grain_sql(slots.grain, period)
+            grain, function = grain_sql(slots.grain, period)
             select.insert(0, f"{function} AS {grain}")
             groups.insert(0, grain)
             order = ", ".join([grain, *slots.dimensions])
-            title += f" per {grain}{_when(period)}"
+            title += f" per {grain}{when(period)}"
         else:
-            title += _when(period)
+            title += when(period)
             if slots.dimensions:
                 limit = f" LIMIT {slots.top or 20}"
         sql = f"SELECT {', '.join(select + fields)} FROM events WHERE {where}"
@@ -454,23 +395,7 @@ def _lower_first(text: str) -> str:
     return text if text.startswith("API") else text[:1].lower() + text[1:]
 
 
-def _when(period: Period) -> str:
-    return f" in {period.label}" if period.label.startswith("the ") else f", {period.label}"
-
-
 def _readable(dimensions: tuple[str, ...]) -> str:
     names = {"account_id": "account", "source": "service", "event_name": "event type",
              "status_code": "status code"}  # fmt: skip
     return " and ".join(names.get(d, d) for d in dimensions)
-
-
-def _grain_sql(grain: str, period: Period) -> tuple[str, str]:
-    if grain == "auto":
-        short = any(w in period.label for w in ("hour", "today", "yesterday", "minute"))
-        grain = "hour" if short else "day"
-    functions = {
-        "minute": "toStartOfMinute(timestamp)", "hour": "toStartOfHour(timestamp)",
-        "day": "toDate(timestamp)", "week": "toStartOfWeek(timestamp, 1)",
-        "month": "toStartOfMonth(timestamp)",
-    }  # fmt: skip
-    return grain, functions[grain]

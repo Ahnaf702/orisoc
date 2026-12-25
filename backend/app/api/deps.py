@@ -18,6 +18,14 @@ from app.services.explorer import ExplorerService
 from app.services.ingestion import IngestionService
 from app.services.saved_views import SavedViewService
 from app.services.users import Permission, User, UserService
+from app.siem.alerts import AlertService
+from app.siem.detections import RuleService
+from app.siem.engine import Engine
+from app.siem.intel import IntelService
+from app.siem.logs import LogSearchService
+from app.siem.soc import SocService
+from app.siem.sources import PipelineRuntime, SourceService
+from app.siem.summary import AlertSummarizer
 
 COOKIE = "eventscope_session"
 CSRF_HEADER = "x-requested-with"
@@ -36,11 +44,22 @@ class Services:
     explorer: ExplorerService
     views: SavedViewService
     assistant: AssistantService
+    alerts: AlertService
+    rules: RuleService
+    engine: Engine
+    intel: IntelService
+    logs: LogSearchService
+    soc: SocService
+    sources: SourceService
+    pipeline: PipelineRuntime
+    summarizer: AlertSummarizer
 
 
 def build_services(settings: Settings) -> Services:
     db = Database(settings)
     schemas = SchemaRegistry(db)
+    provider = create_provider(settings)
+    alerts = AlertService(db)
     return Services(
         settings=settings,
         db=db,
@@ -51,7 +70,16 @@ def build_services(settings: Settings) -> Services:
         dashboards=DashboardService(db),
         explorer=ExplorerService(db),
         views=SavedViewService(db),
-        assistant=AssistantService(db, create_provider(settings), schemas, settings),
+        assistant=AssistantService(db, provider, schemas, settings),
+        alerts=alerts,
+        rules=RuleService(db),
+        engine=Engine(db, settings),
+        intel=IntelService(db, settings),
+        logs=LogSearchService(db),
+        soc=SocService(db),
+        sources=SourceService(db),
+        pipeline=PipelineRuntime(db, "http-intake", retention_days=settings.siem_retention_days),
+        summarizer=AlertSummarizer(db, alerts, provider, settings),
     )
 
 

@@ -156,7 +156,7 @@ class AssistantService:
             self.provider.is_external
             and self.settings.ai_share_aggregates
             and guarded.aggregate_only
-            and not guarded.uses_account_id
+            and not guarded.names_entities
             and 0 < len(rows) <= 50
         )
 

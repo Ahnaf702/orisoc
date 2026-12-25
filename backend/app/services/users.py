@@ -19,16 +19,27 @@ Role = Literal["viewer", "analyst", "admin"]
 Permission = Literal[
     "dashboards:read", "views:write", "events:read", "exports:read", "assistant:use",
     "ingest:write", "schemas:read", "schemas:write", "users:manage", "audit:read",
+    "soc:read", "logs:read", "alerts:read", "alerts:write", "detections:read", "detections:write",
+    "intel:read", "intel:write", "sources:read", "sources:write",
 ]  # fmt: skip
 
-_VIEWER: frozenset[Permission] = frozenset({"dashboards:read", "views:write"})
+_VIEWER: frozenset[Permission] = frozenset({"dashboards:read", "views:write", "soc:read"})
 _ANALYST: frozenset[Permission] = _VIEWER | {
     "events:read", "exports:read", "assistant:use", "ingest:write", "schemas:read",
+    "logs:read", "alerts:read", "alerts:write", "detections:read", "intel:read", "sources:read",
 }  # fmt: skip
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     "viewer": _VIEWER,
     "analyst": _ANALYST,
-    "admin": _ANALYST | {"schemas:write", "users:manage", "audit:read"},
+    "admin": _ANALYST
+    | {
+        "schemas:write",
+        "users:manage",
+        "audit:read",
+        "detections:write",
+        "intel:write",
+        "sources:write",
+    },
 }
 
 Email = Annotated[

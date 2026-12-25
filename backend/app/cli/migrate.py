@@ -141,9 +141,11 @@ def _ensure_user(client: Client, name: str, password: str) -> None:
 
 def apply_accounts(client: Client, s: AdminSettings) -> None:
     rw, ro, ai = s.clickhouse_rw_user, s.clickhouse_ro_user, s.clickhouse_ai_user
+    ingest = s.clickhouse_ingest_user
     _ensure_user(client, rw, s.clickhouse_rw_password.get_secret_value())
     _ensure_user(client, ro, s.clickhouse_ro_password.get_secret_value())
     _ensure_user(client, ai, s.clickhouse_ai_password.get_secret_value())
+    _ensure_user(client, ingest, s.clickhouse_ingest_password.get_secret_value())
 
     # CONST stops the account from changing a limit, even where readonly would allow it.
     client.command(f"""
@@ -176,7 +178,7 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
                 read_rows = {s.ai_max_rows_to_read * 50}
         TO {ai}""")
 
-    for user in (rw, ro, ai):
+    for user in (rw, ro, ai, ingest):
         client.command(f"REVOKE ALL ON *.* FROM {user}")
     a, m = s.analytics_db, s.app_db
     grants = [
@@ -184,6 +186,13 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
         f"SELECT ON {a}.* TO {rw}",
         f"INSERT ON {a}.events TO {rw}",
         f"ALTER UPDATE(retention_days) ON {a}.events TO {rw}",
+        f"ALTER UPDATE(retention_days) ON {a}.security_events TO {rw}",
+        f"INSERT ON {a}.security_events TO {ingest}",
+        f"INSERT ON {m}.service_heartbeats TO {ingest}",
+        *(
+            f"SELECT ON {m}.{table} TO {ingest}"
+            for table in ("log_sources", "custom_parsers", "indicators")
+        ),
         f"SELECT ON {m}.* TO {rw}",
         *(
             f"INSERT ON {m}.{table} TO {rw}"
@@ -195,6 +204,16 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
                 "ingest_batches",
                 "rejected_records",
                 "audit_log",
+                "log_sources",
+                "custom_parsers",
+                "detection_rules",
+                "rule_state",
+                "alerts",
+                "alert_state",
+                "alert_activity",
+                "indicators",
+                "intel_lookups",
+                "service_heartbeats",
             )
         ),
     ]
@@ -203,7 +222,7 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
         grants.append(f"SELECT({', '.join(table.columns)}) ON {a}.{table.name} TO {ai}")
     for grant in grants:
         client.command(f"GRANT {grant}")
-    logger.info("accounts_ready", extra={"accounts": [rw, ro, ai]})
+    logger.info("accounts_ready", extra={"accounts": [rw, ro, ai, ingest]})
 
 
 def main() -> int:

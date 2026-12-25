@@ -15,7 +15,20 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from app import __version__
-from app.api import admin, assistant, auth, dashboards, events, ingest
+from app.api import (
+    admin,
+    alerts,
+    assistant,
+    auth,
+    dashboards,
+    detections,
+    events,
+    ingest,
+    intel,
+    logs,
+    soc,
+    sources,
+)
 from app.api.deps import build_services
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
@@ -43,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         services = build_services(settings)
         app.state.services = services
         await run_in_threadpool(services.schemas.ensure_builtin)
+        await run_in_threadpool(services.rules.ensure_builtin)
         if settings.seed_demo_users:
             await run_in_threadpool(services.users.ensure_demo_users)
         logger.info("started", extra={"env": settings.app_env, "ai_provider": settings.ai_provider})
@@ -115,7 +129,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ready", "version": __version__}
 
     api = APIRouter(prefix="/api/v1")
-    for module in (auth, dashboards, events, ingest, assistant, admin):
+    for module in (
+        auth, dashboards, events, ingest, assistant, admin,
+        soc, logs, alerts, detections, intel, sources,
+    ):  # fmt: skip
         api.include_router(module.router)
     app.include_router(api)
     return app

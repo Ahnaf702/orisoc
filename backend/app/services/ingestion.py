@@ -368,6 +368,10 @@ class IngestionService:
         ]  # fmt: skip
         self.db.insert(f"{self.db.app}.ingest_batches", [row], _BATCH_COLUMNS)
 
+    def record(self, report: BatchReport, key: str) -> None:
+        """Remember an import that did not go through ingest(), such as demo logs."""
+        self._save(report, key)
+
     def _select(self, where: str, params: dict[str, Any]) -> list[BatchReport]:
         fields = ", ".join(c for c in _BATCH_COLUMNS if c not in ("idempotency_key", "version"))
         result = self.db.query(
