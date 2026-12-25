@@ -1,0 +1,19 @@
+<!-- Older events on a second, slower local disk. Used by docker-compose.cold-local.yml. -->
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <cold>
+                <type>local</type>
+                <path>/cold/</path>
+            </cold>
+        </disks>
+        <policies>
+            <tiered>
+                <volumes>
+                    <default><disk>default</disk></default>
+                    <cold><disk>cold</disk><prefer_not_to_merge>true</prefer_not_to_merge></cold>
+                </volumes>
+            </tiered>
+        </policies>
+    </storage_configuration>
+</clickhouse>

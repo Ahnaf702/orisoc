@@ -106,6 +106,7 @@ class Database:
                 host=s.clickhouse_host,
                 port=s.clickhouse_port,
                 secure=s.clickhouse_secure,
+                ca_cert=s.clickhouse_ca_file or None,
                 username=user,
                 password=password.get_secret_value(),
                 connect_timeout=5,

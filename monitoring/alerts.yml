@@ -1,0 +1,54 @@
+# Problems of the platform itself. Prometheus shows them under Alerts. To send them somewhere,
+# add an Alertmanager to prometheus.yml.
+groups:
+  - name: vigitara
+    rules:
+      - alert: ServiceDown
+        expr: vigitara_service_up == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.service }} ({{ $labels.instance }}) does not report"}
+      - alert: BackendDown
+        expr: up{job="vigitara"} == 0 or vigitara_databases_up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: The API or one of its databases does not answer}
+      - alert: ClickHouseDown
+        expr: up{job="clickhouse"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: ClickHouse does not answer. The collector keeps logs on its disk}
+      - alert: LogsWaitOnDisk
+        expr: vigitara_service_figure{service="collector", figure="spooled_batches"} > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: The collector cannot store logs and writes them to its disk}
+      - alert: LogsDropped
+        expr: increase(vigitara_service_figure{service="collector", figure="dropped"}[10m]) > 0
+        labels: {severity: critical}
+        annotations: {summary: The collector lost logs because its buffer and its disk were full}
+      - alert: NoEvents
+        expr: sum by (tenant) (vigitara_events_last_5_minutes) == 0
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: No events arrive for tenant {{ $labels.tenant }}}
+      - alert: DiskAlmostFull
+        expr: vigitara_clickhouse_disk_bytes{kind="free"} / ignoring(kind) vigitara_clickhouse_disk_bytes{kind="total"} < 0.15
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Disk {{ $labels.disk }} of ClickHouse is more than 85% full"}
+      - alert: InputFailing
+        expr: vigitara_inputs_failing > 0
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: An input of tenant {{ $labels.tenant }} reports an error}
+      - alert: RulesFailing
+        expr: vigitara_rules_failing > 0
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: A detection rule of tenant {{ $labels.tenant }} reports an error}
+      - alert: SlowApi
+        expr: histogram_quantile(0.95, sum by (le) (rate(vigitara_http_request_seconds_bucket[10m]))) > 5
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: One in twenty requests takes longer than 5 seconds}

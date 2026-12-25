@@ -20,6 +20,7 @@ class ClickHouseSettings(BaseSettings):
     clickhouse_host: str = "localhost"
     clickhouse_port: int = 8123
     clickhouse_secure: bool = False
+    clickhouse_ca_file: str = ""  # for a certificate of a private CA
 
     analytics_db: str = Field(default="analytics", pattern=IDENTIFIER)
     app_db: str = Field(default="app", pattern=IDENTIFIER)
@@ -65,6 +66,8 @@ class AdminSettings(ClickHouseSettings, PostgresSettings):
     postgres_admin_user: str = Field(default="vigitara_owner", pattern=IDENTIFIER)
     postgres_admin_password: SecretStr = SecretStr("")
     postgres_migrations_dir: Path = REPO_ROOT / "postgres" / "migrations"
+    # 0 keeps everything on the first disk. Needs one of the docker-compose.cold-*.yml files.
+    cold_storage_after_days: int = Field(default=0, ge=0, le=3650)
 
 
 Severity = Literal["informational", "low", "medium", "high", "critical"]

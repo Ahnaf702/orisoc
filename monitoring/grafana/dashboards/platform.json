@@ -1,0 +1,451 @@
+{
+ "uid": "vigitara",
+ "title": "Vigitara platform",
+ "schemaVersion": 41,
+ "editable": false,
+ "refresh": "30s",
+ "time": {
+  "from": "now-3h",
+  "to": "now"
+ },
+ "timezone": "utc",
+ "tags": [
+  "vigitara"
+ ],
+ "panels": [
+  {
+   "id": 1,
+   "title": "Services that report",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bool_yes_no",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "vigitara_service_up",
+     "legendFormat": "{{service}} {{instance}}"
+    }
+   ],
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 2,
+   "title": "Open alerts",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 4
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (severity) (vigitara_open_alerts)",
+     "legendFormat": "{{severity}}"
+    }
+   ],
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 3,
+   "title": "Events a second",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "vigitara_events_last_5_minutes / 300",
+     "legendFormat": "{{tenant}}"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Delay from the event to its arrival",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 4,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "vigitara_event_delay_seconds",
+     "legendFormat": "{{tenant}}"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Batches that wait on the collector's disk",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 4,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "vigitara_service_figure{service=\"collector\",figure=\"spooled_batches\"}",
+     "legendFormat": "{{instance}}"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "title": "Dropped by the collector",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "increase(vigitara_service_figure{service=\"collector\",figure=~\"dropped|over_limit|packets_refused\"}[5m])",
+     "legendFormat": "{{instance}} {{figure}}"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "title": "Time for one round of detection",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 11,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "vigitara_service_figure{service=\"detector\",figure=\"run_seconds\"}",
+     "legendFormat": "{{instance}}"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "title": "Problems",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 11,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "vigitara_inputs_failing",
+     "legendFormat": "inputs {{tenant}}"
+    },
+    {
+     "refId": "B",
+     "expr": "vigitara_rules_failing",
+     "legendFormat": "rules {{tenant}}"
+    },
+    {
+     "refId": "C",
+     "expr": "vigitara_response_actions_waiting",
+     "legendFormat": "actions that wait {{tenant}}"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "title": "Requests to the API",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (status) (rate(vigitara_http_requests_total[5m]))",
+     "legendFormat": "{{status}}"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "title": "Time to answer, 95 of 100 requests",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 18,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(vigitara_http_request_seconds_bucket[5m])))",
+     "legendFormat": "95%"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "title": "Used space on ClickHouse disks",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 18,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "1 - vigitara_clickhouse_disk_bytes{kind=\"free\"} / ignoring(kind) vigitara_clickhouse_disk_bytes{kind=\"total\"}",
+     "legendFormat": "{{disk}}"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "title": "Memory of ClickHouse",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 25,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "ClickHouseMetrics_MemoryTracking",
+     "legendFormat": "used"
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "title": "Rows added to ClickHouse",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 25,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "rowsps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(ClickHouseProfileEvents_InsertedRows[5m])",
+     "legendFormat": "rows"
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "title": "Failed queries",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "vigitara"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 25,
+    "w": 8,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ops",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(ClickHouseProfileEvents_FailedQuery[5m])",
+     "legendFormat": "queries"
+    }
+   ]
+  }
+ ]
+}

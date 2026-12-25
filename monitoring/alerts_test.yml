@@ -1,0 +1,27 @@
+# promtool test rules alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - {series: 'vigitara_service_up{service="collector", instance="c1"}', values: '1 1 0x10'}
+      - {series: 'vigitara_clickhouse_disk_bytes{disk="default", kind="free"}', values: '10x20'}
+      - {series: 'vigitara_clickhouse_disk_bytes{disk="default", kind="total"}', values: '100x20'}
+      - {series: 'vigitara_service_figure{service="collector", instance="c1", figure="dropped"}', values: '0x5 40x15'}
+    alert_rule_test:
+      - {eval_time: 3m, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 6m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, service: collector, instance: c1}
+            exp_annotations: {summary: "collector (c1) does not report"}
+      - eval_time: 12m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: warning, disk: default}
+            exp_annotations: {summary: "Disk default of ClickHouse is more than 85% full"}
+      - eval_time: 8m
+        alertname: LogsDropped
+        exp_alerts:
+          - exp_labels: {severity: critical, service: collector, instance: c1, figure: dropped}
+            exp_annotations: {summary: The collector lost logs because its buffer and its disk were full}

@@ -7,8 +7,12 @@ x-ingest-connection: &ingest-connection
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   SIEM_RETENTION_DAYS: ${SIEM_RETENTION_DAYS:-90}
 
+x-postgres-connection: &postgres-connection
+  POSTGRES_HOST: postgres
+  POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Missing in .env. Run ./scripts/init-env.sh --update}
+
 x-clickhouse-connection: &clickhouse-connection
-  <<: *ingest-connection
+  <<: [*ingest-connection, *postgres-connection]
   CLICKHOUSE_RW_PASSWORD: ${CLICKHOUSE_RW_PASSWORD:?Create .env first, see README.md}
   CLICKHOUSE_RO_PASSWORD: ${CLICKHOUSE_RO_PASSWORD:?Create .env first, see README.md}
   CLICKHOUSE_AI_PASSWORD: ${CLICKHOUSE_AI_PASSWORD:?Create .env first, see README.md}
@@ -40,6 +44,16 @@ x-intel-environment: &intel-environment
   DETECTION_INTERVAL_SECONDS: ${DETECTION_INTERVAL_SECONDS:-60}
   DETECTION_LATENESS_SECONDS: ${DETECTION_LATENESS_SECONDS:-300}
   DETECTION_BACKFILL_HOURS: ${DETECTION_BACKFILL_HOURS:-24}
+  BEHAVIOR_INTERVAL_MINUTES: ${BEHAVIOR_INTERVAL_MINUTES:-60}
+  BEHAVIOR_HISTORY_DAYS: ${BEHAVIOR_HISTORY_DAYS:-21}
+  BEHAVIOR_ALERT_SCORE: ${BEHAVIOR_ALERT_SCORE:-80}
+  RESPONSE_MODE: ${RESPONSE_MODE:-simulation}
+  RESPONSE_WEBHOOK_URL: ${RESPONSE_WEBHOOK_URL:-}
+  RESPONSE_WEBHOOK_SECRET: ${RESPONSE_WEBHOOK_SECRET:-}
+  RESPONSE_SELF_APPROVAL: ${RESPONSE_SELF_APPROVAL:-false}
+  RESPONSE_APPROVAL_HOURS: ${RESPONSE_APPROVAL_HOURS:-24}
+  RESPONSE_PROTECTED: ${RESPONSE_PROTECTED:-}
+  RESPONSE_APPROVED_PROGRAMS: ${RESPONSE_APPROVED_PROGRAMS:-}
 
 x-api-environment: &api-environment
   <<: *intel-environment
@@ -63,10 +77,16 @@ x-api-environment: &api-environment
   AI_SHARE_AGGREGATES: ${AI_SHARE_AGGREGATES:-false}
   AI_SHARE_ALERT_CONTEXT: ${AI_SHARE_ALERT_CONTEXT:-false}
 
+# Docker keeps at most 100 MB of output for each container.
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 20m, max-file: "5"}
+
 # "migrate" builds this image. Several services that build the same image at the same time can
 # fail with "already exists".
 x-backend: &backend
-  image: vigitara-backend
+  image: vigitara-backend:${VIGITARA_VERSION:-latest}
+  logging: *logging
   pull_policy: never
   read_only: true
   tmpfs: [/tmp]
@@ -76,6 +96,7 @@ x-backend: &backend
 services:
   clickhouse:
     image: clickhouse/clickhouse-server:26.8
+    logging: *logging
     environment:
       CLICKHOUSE_USER: ${CLICKHOUSE_ADMIN_USER:-ch_admin}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:?Create .env first, see README.md}
@@ -86,6 +107,7 @@ services:
       - clickhouse_backups:/backups
       - ./clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
       - ./clickhouse/config/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
+      - ./clickhouse/config/metrics.xml:/etc/clickhouse-server/config.d/metrics.xml:ro
     networks: [data]
     mem_limit: ${CLICKHOUSE_MEMORY:-4g}
     healthcheck:
@@ -95,7 +117,28 @@ services:
       retries: 30
     restart: unless-stopped
 
-  # Applies migrations and database accounts, then exits. The only user of the admin account.
+  # Cases, assets, roles, response actions and reports. Events are in ClickHouse.
+  postgres:
+    image: postgres:18-alpine
+    logging: *logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-vigitara_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Missing in .env. Run ./scripts/init-env.sh --update}
+      POSTGRES_DB: vigitara
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks: [data]
+    mem_limit: ${POSTGRES_MEMORY:-1g}
+    shm_size: 128m
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d vigitara"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Applies migrations and database accounts, then exits. The only user of the admin accounts.
   migrate:
     <<: *backend
     build:
@@ -106,10 +149,14 @@ services:
       <<: *clickhouse-connection
       CLICKHOUSE_ADMIN_USER: ${CLICKHOUSE_ADMIN_USER:-ch_admin}
       CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:?Create .env first, see README.md}
+      POSTGRES_ADMIN_USER: ${POSTGRES_ADMIN_USER:-vigitara_owner}
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Missing in .env. Run ./scripts/init-env.sh --update}
+      COLD_STORAGE_AFTER_DAYS: ${COLD_STORAGE_AFTER_DAYS:-0}
     networks: [data]
     healthcheck: { disable: true }
     depends_on:
       clickhouse: { condition: service_healthy }
+      postgres: { condition: service_healthy }
 
   # Loads the sample data once, then exits.
   seed:
@@ -133,7 +180,8 @@ services:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
-  # Receives syslog from the network. It holds one database account that can only add events.
+  # Receives syslog, network flows and SNMP traps. It holds one database account for each tenant
+  # that can only add events.
   collector:
     <<: *backend
     command: ["python", "-m", "app.siem.collector"]
@@ -151,6 +199,9 @@ services:
       - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_PORT:-5514}:5514/udp"
       - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_PORT:-5514}:5514/tcp"
       - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_TLS_PORT:-6514}:6514/tcp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${FLOW_PORT:-2055}:2055/udp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${SFLOW_PORT:-6343}:6343/udp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${SNMP_TRAP_PORT:-5162}:5162/udp"
     networks: [data, syslog]
     mem_limit: 1g
     volumes:
@@ -167,7 +218,8 @@ services:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
-  # Runs the detection rules, syncs OpenCTI and sends notifications.
+  # Runs the detection rules and the behavior analysis, writes scheduled reports, syncs OpenCTI and
+  # sends notifications.
   detector:
     <<: *backend
     command: ["python", "-m", "app.siem.detector"]
@@ -186,8 +238,70 @@ services:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
+  # Fetches logs, indicators and inventories from other systems.
+  inputs:
+    <<: *backend
+    command: ["python", "-m", "app.siem.inputs"]
+    environment: *intel-environment
+    networks: [data, edge]
+    mem_limit: 1g
+    volumes:
+      - ${CERTS_DIR:-./certs}:/certs:ro
+      - ${INPUT_SECRETS_DIR:-./secrets}:/run/vigitara-secrets:ro
+      - ${IMPORT_DIR:-./import}:/import:ro
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.siem.inputs", "--check"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # Only with COMPOSE_PROFILES=monitoring.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [monitoring]
+    logging: *logging
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=${METRICS_DAYS:-30}d"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks: [data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    profiles: [monitoring]
+    logging: *logging
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    ports:
+      - "${GRAFANA_BIND:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    networks: [data, monitoring]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    restart: unless-stopped
+
   frontend:
-    image: vigitara-frontend
+    image: vigitara-frontend:${VIGITARA_VERSION:-latest}
+    logging: *logging
     build: ./frontend
     ports:
       - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
@@ -206,9 +320,14 @@ networks:
   edge:
   # Its own network, so the collector cannot reach the web app or the API.
   syslog:
+  # Gives Grafana a published port. It holds nothing else.
+  monitoring:
 
 volumes:
   clickhouse_data:
   clickhouse_logs:
   clickhouse_backups:
   collector_spool:
+  postgres_data:
+  prometheus_data:
+  grafana_data:

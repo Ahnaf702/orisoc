@@ -82,6 +82,7 @@ def connect(settings: AdminSettings, attempts: int = 30) -> Client:
                 host=settings.clickhouse_host,
                 port=settings.clickhouse_port,
                 secure=settings.clickhouse_secure,
+                ca_cert=settings.clickhouse_ca_file or None,
                 username=settings.clickhouse_admin_user,
                 password=settings.clickhouse_admin_password.get_secret_value(),
                 connect_timeout=5,
@@ -315,6 +316,35 @@ def _postgres_account(connection: psycopg.Connection, settings: AdminSettings) -
         connection.execute(statement)
 
 
+def apply_storage(client: Client, s: AdminSettings) -> bool:
+    """Where old events live. Changes nothing when the table already has the wanted rule."""
+    table, days = f"{s.analytics_db}.security_events", s.cold_storage_after_days
+    policy, rule = client.query(
+        "SELECT storage_policy, "
+        "extract(create_table_query, 'toIntervalDay\\\\((\\\\d+)\\\\) TO VOLUME') "
+        "FROM system.tables WHERE database = {d:String} AND name = 'security_events'",
+        parameters={"d": s.analytics_db},
+    ).result_rows[0]
+    if str(days or "") == rule:
+        return False
+    expiry = "toDateTime(timestamp) + toIntervalDay(retention_days) DELETE"
+    if days:
+        found = client.query(
+            "SELECT count() FROM system.storage_policies WHERE policy_name = 'tiered'"
+        ).result_rows[0][0]
+        if not found:
+            raise RuntimeError(
+                "COLD_STORAGE_AFTER_DAYS is set, but ClickHouse has no cold disk. Add "
+                "docker-compose.cold-s3.yml or docker-compose.cold-local.yml to COMPOSE_FILE."
+            )
+        if policy != "tiered":
+            client.command(f"ALTER TABLE {table} MODIFY SETTING storage_policy = 'tiered'")
+        expiry += f", toDateTime(timestamp) + toIntervalDay({int(days)}) TO VOLUME 'cold'"
+    client.command(f"ALTER TABLE {table} MODIFY TTL {expiry}")
+    logger.info("storage_ready", extra={"table": table, "cold_after_days": days})
+    return True
+
+
 LEGACY_ACCOUNTS = "eventscope_rw, eventscope_ro, eventscope_ai, eventscope_ingest"
 
 
@@ -323,6 +353,7 @@ def provision(client: Client, settings: AdminSettings, slug: str) -> list[str]:
     own = scoped(settings, slug)
     done = apply_migrations(client, own)
     apply_accounts(client, own)
+    apply_storage(client, own)
     return done
 
 

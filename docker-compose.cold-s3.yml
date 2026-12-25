@@ -1,0 +1,18 @@
+# Moves older events to S3-compatible storage. Searches read both without a difference.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.cold-s3.yml
+#   COLD_STORAGE_AFTER_DAYS=30
+#   COLD_S3_ENDPOINT=https://s3.example.com/bucket/vigitara/
+services:
+  clickhouse:
+    environment:
+      COLD_S3_ENDPOINT: ${COLD_S3_ENDPOINT:?The address of the bucket and folder, with / at the end}
+      COLD_S3_ACCESS_KEY: ${COLD_S3_ACCESS_KEY:?Missing in .env}
+      COLD_S3_SECRET_KEY: ${COLD_S3_SECRET_KEY:?Missing in .env}
+      COLD_S3_REGION: ${COLD_S3_REGION:-us-east-1}
+    volumes:
+      - ./clickhouse/config/cold-s3.xml:/etc/clickhouse-server/config.d/cold.xml:ro
+    # The way out to the storage. Without this file ClickHouse cannot reach any other network.
+    networks: [data, storage]
+
+networks:
+  storage:

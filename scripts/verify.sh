@@ -13,7 +13,7 @@ health() {
     id=$(docker compose ps -q "$1" 2>/dev/null)
     [ -n "$id" ] && docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null
 }
-for service in clickhouse backend frontend collector detector; do
+for service in clickhouse postgres backend frontend collector detector inputs; do
     state=$(health "$service")
     tries=0
     while [ "$state" = starting ] && [ "$tries" -lt 60 ]; do
