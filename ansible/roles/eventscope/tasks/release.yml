@@ -12,6 +12,11 @@
   loop_control:
     label: "{{ item.path }}"
 
+- name: Look for an earlier installation
+  ansible.builtin.stat:
+    path: "{{ eventscope_home }}/current"
+  register: eventscope_previous
+
 - name: Pack this checkout
   ansible.builtin.command:
     argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/files/pack.py", "{{ role_path }}/../../.."]

@@ -15,3 +15,4 @@
 - name: Restart services that read the certificate
   ansible.builtin.command: /usr/local/bin/eventscope restart frontend collector
   changed_when: true
+  when: eventscope_previous.stat.exists  # otherwise they have just started with it

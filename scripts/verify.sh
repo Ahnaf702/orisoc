@@ -9,9 +9,18 @@ result() {
     if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; failed=$((failed + 1)); fi
 }
 
+health() {
+    id=$(docker compose ps -q "$1" 2>/dev/null)
+    [ -n "$id" ] && docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null
+}
 for service in clickhouse backend frontend collector detector; do
-    id=$(docker compose ps -q "$service" 2>/dev/null)
-    state=$([ -n "$id" ] && docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null)
+    state=$(health "$service")
+    tries=0
+    while [ "$state" = starting ] && [ "$tries" -lt 60 ]; do
+        sleep 2
+        tries=$((tries + 1))
+        state=$(health "$service")
+    done
     [ "$state" = healthy ]; result $? "$service is healthy$([ "$state" = healthy ] || echo ", it is ${state:-not running}")"
 done
 
