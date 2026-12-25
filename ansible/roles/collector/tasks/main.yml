@@ -87,11 +87,19 @@
     mode: "0600"
   no_log: true
 
+- name: Look for the image of this release
+  ansible.builtin.command: docker image inspect vigitara-backend:{{ vigitara_release | basename }}
+  register: vigitara_image
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Build the image
   ansible.builtin.command:
     argv: "{{ ['docker', 'compose', '--env-file', vigitara_config ~ '/collector.env', '-f', 'docker-compose.collector.yml', 'build'] + vigitara_build_args }}"
     chdir: "{{ vigitara_release }}"
-  changed_when: false
+  changed_when: true
+  when: vigitara_image.rc != 0
 
 - name: Start the collector
   ansible.builtin.command:
