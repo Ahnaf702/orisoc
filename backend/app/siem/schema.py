@@ -33,7 +33,8 @@ ACTIONS = (
     "logon", "logoff", "privilege_use", "account_created", "account_changed", "account_deleted",
     "account_locked", "password_changed", "group_member_added", "group_member_removed",
     "connection_allowed", "connection_denied", "connection_closed", "threat_detected",
-    "process_start", "service_installed", "task_created", "log_cleared", "logging_disabled",
+    "process_start", "process_accessed", "process_injected", "image_loaded", "registry_changed",
+    "service_installed", "task_created", "log_cleared", "logging_disabled",
     "file_changed", "web_request", "dns_query", "database_query", "config_changed", "api_call",
     "other",
 )  # fmt: skip

@@ -1,14 +1,18 @@
-"""Integration tests use their own databases and accounts, and drop them afterwards."""
+"""Integration tests use their own databases and accounts, new for every file of tests."""
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
+import httpx
 import pytest
 from clickhouse_connect.driver.client import Client
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from app.api.deps import Services
 from app.cli.migrate import (
     apply_accounts,
     apply_migrations,
@@ -20,6 +24,7 @@ from app.core.config import AdminSettings, Settings
 from app.main import create_app
 from app.services.ingestion import parse_events
 from app.services.sample_data import DATASETS, Generator
+from app.siem.inputs import InputData, InputService, Runner, Setup
 
 PASSWORD = "integration-password"
 ACCOUNTS: dict[str, Any] = {
@@ -38,7 +43,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             item.add_marker(pytest.mark.integration)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def admin_settings() -> AdminSettings:
     if not os.environ.get("CLICKHOUSE_ADMIN_PASSWORD"):
         pytest.skip("CLICKHOUSE_ADMIN_PASSWORD is not set, so there is no database to test with")
@@ -53,7 +58,7 @@ def _drop(client: Client) -> None:
     client.command("DROP QUOTA IF EXISTS it_ai_quota")
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def admin(admin_settings: AdminSettings) -> Iterator[Client]:
     client = connect(admin_settings, attempts=3)
     _drop(client)
@@ -70,7 +75,7 @@ def admin(admin_settings: AdminSettings) -> Iterator[Client]:
     _drop(client)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def settings(admin: Client) -> Settings:
     return Settings(
         app_env="test", jwt_secret="integration-test-secret-integration", seed_demo_users=True,
@@ -80,7 +85,7 @@ def settings(admin: Client) -> Settings:
     )  # fmt: skip
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings)) as test_client:
         services = test_client.app.state.services  # type: ignore[attr-defined]
@@ -98,16 +103,45 @@ def _headers(client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def as_admin(client: TestClient) -> dict[str, str]:
     return _headers(client, "admin@example.com")
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def as_analyst(client: TestClient) -> dict[str, str]:
     return _headers(client, "analyst@example.com")
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def as_viewer(client: TestClient) -> dict[str, str]:
     return _headers(client, "viewer@example.com")
+
+
+@pytest.fixture(scope="module")
+def services(client: TestClient) -> Services:
+    found: Services = client.app.state.services  # type: ignore[attr-defined]
+    return found
+
+
+@pytest.fixture
+def make(services: Services, tmp_path: Path) -> Any:
+    (tmp_path / "secrets" / "default").mkdir(parents=True)
+    (tmp_path / "secrets" / "default" / "token").write_text("Bearer good\n")
+    (tmp_path / "import" / "default").mkdir(parents=True)
+
+    def build(kind: str, **settings: Any) -> Runner:
+        name = f"{kind} {uuid4().hex[:6]}"
+        InputService(services.pg).save(InputData(name=name, kind=kind, settings=settings), "tests")
+        row = services.pg.one("SELECT * FROM inputs WHERE name = %s", [name])
+        assert row
+        setup = Setup(tmp_path / "secrets", tmp_path / "import", "default", httpx.Client(timeout=5))
+        return Runner(row, services.pg, services.pipeline, services.intel, services.assets, setup)
+
+    return build
+
+
+def count(services: Services, source: str) -> int:
+    rows = services.db.query(f"SELECT count() FROM {services.db.analytics}.security_events "
+                             "WHERE source_name = {n:String}", {"n": source}).rows  # fmt: skip
+    return int(rows[0][0])

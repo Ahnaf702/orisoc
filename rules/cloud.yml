@@ -1,0 +1,161 @@
+# AWS, Azure, Entra ID, Google Cloud and Okta
+defaults:
+  sources: [aws_cloudtrail]
+  event: {category: cloud, action: api_call, outcome: success, user: alice, host: "111122223333", source_type: aws_cloudtrail, src_ip: 203.0.113.9}
+rules:
+  - id: VGT-CLOU-001
+    name: Cloud root account used
+    severity: high
+    confidence: 80
+    mitre: [T1078.004]
+    description: Somebody signed in with the root user of an AWS account.
+    false_positives: The few tasks that only the root user can do.
+    investigation: See what the session changed.
+    response: Confirm it with the account owner. Daily work should never need the root user.
+    logic: {query: "source_type:aws_cloudtrail action:logon user:root outcome:success", group_by: [host]}
+    tests:
+      fires:
+        - [{action: logon, user: root}]
+      quiet:
+        - [{action: logon, user: alice}]
+  - id: VGT-CLOU-002
+    name: Access key created for a user
+    severity: medium
+    confidence: 60
+    mitre: [T1098.001]
+    description: A new access key was created. It works without a second factor.
+    false_positives: Automation projects.
+    investigation: See whether the key belongs to the person who created it.
+    response: Confirm it with the user, and delete the key if nobody needs it.
+    logic: {query: "source_type:aws_cloudtrail event_code:CreateAccessKey outcome:success", group_by: [user, target_user]}
+    tests:
+      fires:
+        - [{event_code: CreateAccessKey, target_user: bob}]
+      quiet:
+        - [{event_code: ListAccessKeys, target_user: bob}]
+  - id: VGT-CLOU-003
+    name: Many denied calls in AWS
+    severity: medium
+    confidence: 65
+    mitre: [T1580, T1087.004]
+    description: 30 or more calls of one user were denied within ten minutes. Stolen keys are tried out this way.
+    false_positives: Scripts with too few rights.
+    investigation: See which services were tried, and from where.
+    response: Deactivate the key if the address is unknown.
+    logic: {query: "source_type:aws_cloudtrail outcome:failure action:api_call", group_by: [user, src_ip], threshold: 30, window_minutes: 10}
+    tests:
+      fires:
+        - [{outcome: failure, repeat: 30, every: 5}]
+      quiet:
+        - [{outcome: failure, repeat: 12, every: 5}]
+  - id: VGT-CLOU-004
+    name: Storage bucket opened or policy changed
+    severity: high
+    confidence: 60
+    mitre: [T1530, T1537]
+    description: The access rules of an S3 bucket were changed.
+    false_positives: Planned changes by the cloud team.
+    investigation: Read the new policy. A star as principal means everybody.
+    response: Undo the change if the bucket became public.
+    logic: {query: "source_type:aws_cloudtrail outcome:success event_code:PutBucketPolicy,PutBucketAcl,DeleteBucketPublicAccessBlock,DeletePublicAccessBlock", group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: PutBucketPolicy}]
+      quiet:
+        - [{event_code: GetBucketPolicy}]
+  - id: VGT-CLOU-005
+    name: Security group opened to the internet
+    severity: high
+    confidence: 60
+    mitre: [T1562.007]
+    description: A rule for incoming traffic from every address was added.
+    false_positives: Web servers.
+    investigation: Read the port in the original record.
+    response: Remove the rule if the port is not for the public.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:AuthorizeSecurityGroupIngress "0.0.0.0/0"', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: AuthorizeSecurityGroupIngress, raw: '{"cidrIp":"0.0.0.0/0"}'}]
+      quiet:
+        - [{event_code: AuthorizeSecurityGroupIngress, raw: '{"cidrIp":"10.0.0.0/8"}'}]
+  - id: VGT-CLOU-006
+    name: Second factor removed in the cloud
+    severity: high
+    confidence: 75
+    mitre: [T1556.006]
+    sources: [aws_cloudtrail, okta, microsoft_cloud]
+    description: A second factor was turned off or reset for a user.
+    false_positives: A new phone.
+    investigation: Look for a logon from a new address in the hour after.
+    response: Ask the user by phone, not by mail.
+    logic: {query: 'event_code:DeactivateMFADevice,DeleteVirtualMFADevice,user.mfa.factor.deactivate,user.mfa.factor.reset_all,"disable strong authentication." outcome:success', group_by: [user, target_user]}
+    tests:
+      fires:
+        - [{event_code: DeactivateMFADevice, action: account_changed, target_user: bob}]
+      quiet:
+        - [{event_code: EnableMFADevice, action: account_changed, target_user: bob}]
+  - id: VGT-CLOU-007
+    name: Role with high rights given in Entra ID
+    severity: high
+    confidence: 70
+    mitre: [T1098.003]
+    sources: [microsoft_cloud]
+    description: A member was added to a directory role.
+    false_positives: Planned changes, and privileged identity management.
+    investigation: The role is in the original record.
+    response: Confirm it with the owner of the directory.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:"*member to role*"', group_by: [user, target_user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, event_code: Add member to role., target_user: bob}]
+      quiet:
+        - [{source_type: microsoft_cloud, event_code: Add member to group., target_user: bob}]
+  - id: VGT-CLOU-008
+    name: Application received rights in Entra ID
+    severity: high
+    confidence: 65
+    mitre: [T1528, T1098.003]
+    sources: [microsoft_cloud]
+    description: Somebody agreed that an application may use data of the directory or of mailboxes.
+    false_positives: New business applications.
+    investigation: Check the publisher and the rights of the application.
+    response: Remove the consent if the application is unknown.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:"consent to application*","add app role assignment*","add delegated permission grant*"', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, event_code: Consent to application.}]
+      quiet:
+        - [{source_type: microsoft_cloud, event_code: Update user.}]
+  - id: VGT-CLOU-009
+    name: Key created for a service account in Google Cloud
+    severity: medium
+    confidence: 60
+    mitre: [T1098.001]
+    sources: [gcp_audit]
+    description: A key for a service account was created. It does not expire by itself.
+    false_positives: Automation projects.
+    investigation: See who can read the place where the key is stored.
+    response: Use workload identity instead, and delete the key.
+    logic: {query: "source_type:gcp_audit outcome:success event_code:*createserviceaccountkey", group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: gcp_audit, event_code: google.iam.admin.v1.CreateServiceAccountKey}]
+      quiet:
+        - [{source_type: gcp_audit, event_code: google.iam.admin.v1.ListServiceAccountKeys}]
+  - id: VGT-CLOU-010
+    name: Many virtual machines started
+    severity: high
+    confidence: 60
+    mitre: [T1578.002, T1496]
+    sources: [aws_cloudtrail, gcp_audit, microsoft_cloud]
+    description: One user started machines ten or more times within 30 minutes. Stolen accounts mine this way.
+    false_positives: Automatic scaling and tests.
+    investigation: Look at the region and the size of the machines.
+    response: Stop the machines and lock the account if nobody planned it.
+    suppress_minutes: 720
+    logic: {query: "outcome:success event_code:RunInstances,*compute.instances.insert,Microsoft.Compute/virtualMachines/write", group_by: [user], threshold: 10, window_minutes: 30}
+    tests:
+      fires:
+        - [{event_code: RunInstances, repeat: 10, every: 60}]
+      quiet:
+        - [{event_code: RunInstances, repeat: 3, every: 60}]

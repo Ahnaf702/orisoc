@@ -1,0 +1,144 @@
+# Turning off protection and removing traces
+defaults:
+  sources: [windows]
+  event: {category: process, action: process_start, outcome: success, host: ws-021, user: alice, source_type: windows}
+rules:
+  - id: VGT-EVAS-001
+    name: Log deleted or logging turned off
+    severity: critical
+    confidence: 85
+    mitre: [T1070.001, T1562.008]
+    sources: [windows, linux, aws_cloudtrail, microsoft_cloud, gcp_audit]
+    description: An event log was cleared, or audit logging was stopped.
+    false_positives: Tests, and the setup of new systems.
+    investigation: Read the events of this host and user in the hours before. They are still here.
+    response: Find out who did it. Use the copies in this platform for the time before.
+    logic: {query: "action:log_cleared,logging_disabled outcome:success", group_by: [host, user]}
+    tests:
+      fires:
+        - [{action: log_cleared}]
+      quiet:
+        - [{action: logging_disabled, outcome: failure}]
+  - id: VGT-EVAS-002
+    name: Event log cleared from the command line
+    severity: critical
+    confidence: 90
+    mitre: [T1070.001]
+    description: wevtutil or PowerShell was used to clear an event log.
+    false_positives: Preparing images of Windows.
+    investigation: See what else ran under this account.
+    response: Isolate the computer.
+    logic: {query: 'action:process_start command_line:"*wevtutil* cl *",*clear-eventlog*,*remove-eventlog*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{process: wevtutil.exe, command_line: "wevtutil.exe cl Security"}]
+      quiet:
+        - [{process: wevtutil.exe, command_line: wevtutil qe Security}]
+  - id: VGT-EVAS-003
+    name: Antivirus turned off or weakened
+    severity: high
+    confidence: 80
+    mitre: [T1562.001]
+    description: Defender was turned off, or a folder was excluded from scans.
+    false_positives: Installation of another antivirus product.
+    investigation: See what was written to the excluded folder.
+    response: Turn the protection on again and scan the computer.
+    logic: {query: 'action:process_start command_line:*set-mppreference*disable*,*add-mppreference*exclusion*,"*sc stop windefend*","*net stop windefend*"', group_by: [host, user]}
+    tests:
+      fires:
+        - [{process: powershell.exe, command_line: Set-MpPreference -DisableRealtimeMonitoring $true}]
+      quiet:
+        - [{process: powershell.exe, command_line: Get-MpPreference}]
+  - id: VGT-EVAS-004
+    name: Real-time protection turned off
+    severity: high
+    confidence: 80
+    mitre: [T1562.001]
+    description: Defender reports that its real-time protection was turned off (event 5001).
+    false_positives: Installation of another antivirus product.
+    investigation: Look for the process that did it in the minute before.
+    response: Turn the protection on again and scan the computer.
+    logic: {query: "source_type:windows event_code:5001 action:config_changed", group_by: [host]}
+    tests:
+      fires:
+        - [{event_code: "5001", action: config_changed}]
+      quiet:
+        - [{event_code: "5007", action: config_changed}]
+  - id: VGT-EVAS-005
+    name: Windows firewall turned off
+    severity: medium
+    confidence: 70
+    mitre: [T1562.004]
+    description: The firewall of a computer was turned off from the command line.
+    false_positives: Troubleshooting by administrators.
+    investigation: See what connected to the computer afterwards.
+    response: Turn it on again.
+    logic: {query: 'action:process_start command_line:*netsh*advfirewall*off*,*netsh*firewall*disable*,*set-netfirewallprofile*false*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{process: netsh.exe, command_line: netsh advfirewall set allprofiles state off}]
+      quiet:
+        - [{process: netsh.exe, command_line: netsh advfirewall show allprofiles}]
+  - id: VGT-EVAS-006
+    name: Security service stopped on Linux
+    severity: high
+    confidence: 70
+    mitre: [T1562.001, T1562.012]
+    sources: [linux]
+    description: auditd, rsyslog, the firewall or SELinux was stopped.
+    false_positives: Maintenance.
+    investigation: Read the commands that follow.
+    response: Start the service again and check the server.
+    logic: {query: 'source_type:linux action:process_start,privilege_use command_line:"*systemctl stop auditd*","*systemctl stop rsyslog*","*systemctl stop ufw*","*systemctl disable auditd*","*setenforce 0*","*ufw disable*","*systemctl disable rsyslog*"', group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: linux, action: privilege_use, command_line: /usr/bin/systemctl stop rsyslog}]
+      quiet:
+        - [{source_type: linux, action: privilege_use, command_line: /usr/bin/systemctl restart rsyslog}]
+  - id: VGT-EVAS-007
+    name: Shell history removed
+    severity: medium
+    confidence: 70
+    mitre: [T1070.003]
+    sources: [linux]
+    description: The list of commands of a user was deleted or turned off.
+    false_positives: People who typed a password by mistake.
+    investigation: Compare with the audit log of the server.
+    response: Ask the user.
+    logic: {query: 'source_type:linux action:process_start,privilege_use command_line:"*rm*.bash_history*","*unset histfile*","*history -c*","*ln*/dev/null*history*"', group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: linux, command_line: rm -f /root/.bash_history}]
+      quiet:
+        - [{source_type: linux, command_line: rm -f /tmp/a}]
+  - id: VGT-EVAS-008
+    name: Attack tool named in a command
+    severity: critical
+    confidence: 85
+    mitre: [T1588.002]
+    sources: [windows, linux]
+    description: The command line holds the name of a known attack tool.
+    false_positives: Penetration tests and training.
+    investigation: See how the tool got onto the computer.
+    response: Isolate the computer, unless a test was announced.
+    logic: {query: 'action:process_start,privilege_use command_line:*mimikatz*,*invoke-mimikatz*,*rubeus*,*sharphound*,*bloodhound*,*cobaltstrike*,*meterpreter*,*lazagne*,*impacket*,*crackmapexec*,*netexec*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{process: a.exe, command_line: 'C:\t\SharpHound.exe -c All'}]
+      quiet:
+        - [{process: a.exe, command_line: a.exe --all}]
+  - id: VGT-EVAS-009
+    name: User account control bypassed
+    severity: high
+    confidence: 80
+    mitre: [T1548.002]
+    description: A registry key was changed that makes a trusted program start another one with full rights.
+    false_positives: None known.
+    investigation: The new value is the program that was started.
+    response: Isolate the computer.
+    logic: {query: 'action:registry_changed file_path:*\ms-settings\shell\open\command*,*\mscfile\shell\open\command*,*\exefile\shell\open\command*', group_by: [host]}
+    tests:
+      fires:
+        - [{action: registry_changed, file_path: 'HKU\S-1\Software\Classes\ms-settings\shell\open\command\DelegateExecute'}]
+      quiet:
+        - [{action: registry_changed, file_path: 'HKU\S-1\Software\Classes\txtfile\shell\open\command'}]

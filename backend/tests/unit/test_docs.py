@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings
-from app.siem.detections import BUILTIN_RULES
+from app.siem.detections import builtin_rules
 from app.siem.parsers import REGISTRY
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -56,10 +56,10 @@ def test_documented_defaults_are_the_real_ones() -> None:
 def test_every_parser_and_rule_is_documented() -> None:
     sources = read("docs/LOG_SOURCES.md")
     assert [p.title for p in REGISTRY.values() if f"| {p.title} |" not in sources] == []
-    detections = read("docs/DETECTIONS.md")
+    detections = read("docs/DETECTION_RULE_CATALOG.md")
     missing = [
         rule.name
-        for rule in BUILTIN_RULES
+        for rule in builtin_rules()
         if f"| {rule.name} | {rule.severity} |" not in detections
     ]
     assert missing == []

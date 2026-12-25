@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from app.core.clickhouse import Database
@@ -21,7 +21,13 @@ from app.core.errors import AppError
 from app.siem.alerts import ENTITY_FIELDS, OPEN, Alert, AlertService, Evidence
 from app.siem.detections import FirstSeen, Rule, RuleService, Threshold
 from app.siem.detections import Sequence as SequenceLogic
+from app.siem.matcher import compile_terms
 from app.siem.query import SqlBuilder, field_query, parse_query
+from app.siem.risk import alert_risk
+
+if TYPE_CHECKING:
+    from app.siem.assets import AssetService
+    from app.siem.behavior import BehaviorService
 
 logger = logging.getLogger("engine")
 
@@ -323,13 +329,19 @@ class Evaluator:
 
 # --- the engine ------------------------------------------------------------------------------
 
+_KIND_FIELDS = ("source_type", "source_name", "category", "action", "outcome", "severity")
 _STATE = ["rule_id", "evaluated_to", "last_run", "duration_ms", "alerts", "error", "version"]
 
 
 class Engine:
-    def __init__(self, db: Database, settings: IntelSettings) -> None:
+    def __init__(
+        self, db: Database, settings: IntelSettings, *,
+        assets: "AssetService | None" = None, behavior: "BehaviorService | None" = None,
+    ) -> None:  # fmt: skip
         self.db = db
         self.settings = settings
+        self.assets = assets
+        self.behavior = behavior
         self.rules = RuleService(db)
         self.alerts = AlertService(db)
         self.evaluator = Evaluator(db)
@@ -347,6 +359,7 @@ class Engine:
         since = min(positions.values(), default=None)
         late = self._oldest_arrival(since, now) if since else None
         created: list[Alert] = []
+        kinds = self._kinds(now)
         for rule in self.rules.all():
             if not rule.is_enabled:
                 continue
@@ -357,7 +370,8 @@ class Engine:
             evaluated_to = now
             try:
                 start = min(position, late) if position and late else position
-                new, error = self.run_rule(rule, start, now)
+                if self._can_match(rule, kinds, start or now - self._backfill):
+                    new, error = self.run_rule(rule, start, now)
             except AppError as exc:
                 error = exc.message
                 # Try the same period again next time, unless it is getting too long.
@@ -372,6 +386,37 @@ class Engine:
                 _STATE,
             )  # fmt: skip
         return created
+
+    @property
+    def _backfill(self) -> timedelta:
+        return timedelta(hours=self.settings.detection_backfill_hours)
+
+    def _kinds(self, now: datetime) -> dict[datetime, list[dict[str, Any]]]:
+        """Which kinds of events there were in each hour, from the small hourly table."""
+        rows = self.db.query(
+            f"SELECT DISTINCT hour, {', '.join(_KIND_FIELDS)} "
+            f"FROM {self.db.analytics}.security_hourly WHERE hour >= {{start:DateTime('UTC')}}",
+            {"start": now - self._backfill - timedelta(hours=26)},
+        ).rows
+        kinds: dict[datetime, list[dict[str, Any]]] = defaultdict(list)
+        for hour, *values in rows:
+            kinds[hour].append(dict(zip(_KIND_FIELDS, values, strict=True)))
+        return kinds
+
+    def _can_match(
+        self, rule: Rule, kinds: dict[datetime, list[dict[str, Any]]], start: datetime
+    ) -> bool:
+        """False when no event of the period can match, so the query is not worth running. With
+        more than a hundred rules, most look for something that has not happened at all."""
+        logic = rule.logic
+        window = 1440 if isinstance(logic, FirstSeen) else logic.window_minutes
+        earliest = start - timedelta(
+            minutes=window + 60, seconds=self.settings.detection_lateness_seconds
+        )
+        present = [k for hour, found in kinds.items() if hour >= earliest for k in found]
+        steps = logic.steps if isinstance(logic, SequenceLogic) else [logic]
+        queries = [step.query for step in steps]
+        return all(any(compile_terms(q, _KIND_FIELDS)(k) for k in present) for q in queries)
 
     def _oldest_arrival(self, since: datetime, now: datetime) -> datetime | None:
         """The time of the oldest event that was stored since the last run.
@@ -445,9 +490,33 @@ class Engine:
             **{n: (entities.get(n) or [""])[0] for n in ("src_ip", "dst_ip", "user", "host")},
         }  # fmt: skip
 
+    def _risk(self, severity: str, confidence: int, details: dict[str, Any]) -> dict[str, Any]:
+        """How much this alert matters here: the asset, the user and threat intelligence count."""
+        asset, unusual = None, 0
+        try:
+            if self.assets:
+                asset = self.assets.for_entity(
+                    details["host"], details["src_ip"], details["dst_ip"]
+                )
+            if self.behavior:
+                unusual = max(
+                    (self.behavior.risk(kind, details[name])
+                     for kind, name in (("user", "user"), ("host", "host"), ("address", "src_ip"))
+                     if details[name]), default=0,
+                )  # fmt: skip
+        except AppError as exc:  # an alert without context is better than none
+            logger.warning("risk_context_missing", extra={"code": exc.code})
+        risk = alert_risk(
+            severity, confidence, threat_score=details["threat_score"], entity_risk=unusual,
+            asset=asset["name"] if asset else "", exploited=bool(asset and asset["exploited"]),
+            criticality=asset["criticality"] if asset else 2,
+        )  # fmt: skip
+        return {"risk_score": risk.score, "risk_reasons": risk.reasons}
+
     def _extend(self, alert: Alert, episode: Episode) -> None:
         first, last = min(alert.first_seen, episode.first), max(alert.last_seen, episode.last)
         details = self._details(episode, first, last)
+        details |= self._risk(alert.severity, alert.confidence, details)
         self.alerts.extend(alert.id, details)
         logger.info(
             "alert_extended", extra={"alert": str(alert.id), "events": details["event_count"]}
@@ -457,16 +526,18 @@ class Engine:
         details = self._details(episode, episode.first, episode.last)
         if details["event_count"] == 0:
             return None
+        details |= self._risk(rule.severity, rule.confidence, details)
         now = datetime.now(UTC)
         alert = Alert(
-            id=uuid4(), rule_id=rule.id, rule_name=rule.name,
+            id=uuid4(), rule_id=rule.id, rule_name=rule.name, confidence=rule.confidence,
             title=f"{rule.name}: {key.replace(SEPARATOR, ', ')}" if key else rule.name,
             description=rule.description, severity=rule.severity, status="new", group_key=key,
             mitre=rule.mitre, created_at=now, updated_at=now, **details,
         )  # fmt: skip
         self.alerts.write(alert)
         self.alerts.add_activity(alert.id, "created", "detection", f"Raised by {rule.name}",
-                                 {"response": rule.response})  # fmt: skip
+                                 {"response": rule.response, "investigation": rule.investigation,
+                                  "false_positives": rule.false_positives})  # fmt: skip
         logger.info("alert_created", extra={"alert": str(alert.id), "title": alert.title,
                                             "severity": alert.severity})  # fmt: skip
         return alert

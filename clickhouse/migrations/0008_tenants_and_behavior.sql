@@ -153,3 +153,15 @@ CREATE TABLE IF NOT EXISTS ${APP_DB}.routing_rules
 )
 ENGINE = ReplacingMergeTree(version)
 ORDER BY id;
+
+-- Every version of every detection rule. detection_rules only keeps the latest.
+CREATE TABLE IF NOT EXISTS ${APP_DB}.rule_history
+(
+    rule_id    UUID,
+    ts         DateTime64(3, 'UTC'),
+    actor      String,
+    is_deleted Bool,
+    definition String
+)
+ENGINE = MergeTree
+ORDER BY (rule_id, ts);

@@ -1,10 +1,11 @@
-"""Detection service: rules, source checks, OpenCTI sync, enrichment and notifications.
+"""Detection service: rules, behavior analytics, indicator sync, reports and notifications, for
+every tenant.
 
 Usage: python -m app.siem.detector           run the service
        python -m app.siem.detector --once    evaluate everything once and exit
        python -m app.siem.detector --check   exit with 0 when it is healthy
 
-Run one instance. Two would evaluate the same period and raise some alerts twice.
+Several can run. One of them works, and another takes over when it stops.
 """
 
 import json
@@ -16,17 +17,24 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
-import httpx
+import psycopg
 
 from app.core.clickhouse import Database
 from app.core.config import IntelSettings
-from app.core.errors import AppError
+from app.core.errors import AppError, DatabaseUnavailableError
 from app.core.logging import configure_logging
+from app.core.postgres import Postgres, connect, open_pool
+from app.core.tenants import TenantService, scoped
 from app.siem.alerts import Alert, AlertService
+from app.siem.assets import AssetService
+from app.siem.behavior import BehaviorService
 from app.siem.engine import Engine
 from app.siem.intel import IntelError, IntelService
-from app.siem.schema import SEVERITIES
+from app.siem.notify import Notifier
+from app.siem.reports import ReportService
+from app.siem.retro import match_history
 
 logger = logging.getLogger("detector")
 
@@ -57,78 +65,129 @@ def enrich(alert: Alert, intel: IntelService, alerts: AlertService, actor: str) 
     return len(results)
 
 
-class Notifier:
-    """Posts new alerts as JSON to one address that the administrator chose."""
+class Worker:
+    """The work for one tenant."""
 
-    def __init__(
-        self, settings: IntelSettings, transport: httpx.BaseTransport | None = None
-    ) -> None:
-        self.url = settings.alert_webhook_url.get_secret_value()
-        self.lowest = SEVERITIES.index(settings.alert_webhook_min_severity)
-        self.public_url = settings.public_url.rstrip("/")
-        self._client = httpx.Client(timeout=10, transport=transport, follow_redirects=False)
-
-    def send(self, alert: Alert) -> bool:
-        if not self.url or SEVERITIES.index(alert.severity) < self.lowest:
-            return False
-        link = f"{self.public_url}/alerts/{alert.id}"
-        body = {
-            "text": f"[{alert.severity}] {alert.title} {link}",
-            "alert": {
-                "id": str(alert.id), "title": alert.title, "severity": alert.severity,
-                "rule": alert.rule_name, "first_seen": alert.first_seen.isoformat(),
-                "last_seen": alert.last_seen.isoformat(), "event_count": alert.event_count,
-                "mitre": alert.mitre, "link": link,
-            },
-        }  # fmt: skip
-        for attempt in range(3):
-            try:
-                response = self._client.post(self.url, json=body)
-                if response.status_code < 300:
-                    return True
-                problem = f"HTTP {response.status_code}"
-            except httpx.HTTPError as exc:
-                problem = type(exc).__name__
-            time.sleep(attempt)
-        # The address can hold a secret, so it is not logged.
-        logger.error("webhook_failed", extra={"alert": str(alert.id), "problem": problem})
-        return False
-
-
-class Detector:
-    def __init__(self, settings: IntelSettings, db: Database | None = None) -> None:
+    def __init__(self, settings: IntelSettings, db: Database, pg: Postgres) -> None:
         self.settings = settings
-        self.db = db or Database(settings)
-        self.engine = Engine(self.db, settings)
-        self.intel = IntelService(self.db, settings)
+        self.db = db
+        self.assets = AssetService(pg, db)
+        self.behavior = BehaviorService(db, settings)
+        self.engine = Engine(db, settings, assets=self.assets, behavior=self.behavior)
+        self.intel = IntelService(db, settings)
+        self.reports = ReportService(pg, db, settings)
         self.notifier = Notifier(settings)
-        self.stop = threading.Event()
+        self._hourly_at = self._sync_at = self._retro_at = 0.0
 
     def tick(self) -> list[Alert]:
+        """Rules and source checks, every minute."""
+        self.engine.rules.ensure_builtin()
         created = self.engine.run_all()
         created += self.engine.check_silent_sources()
+        self._follow_up(created)
+        return created
+
+    def _follow_up(self, created: list[Alert]) -> None:
         for alert in created:
             self.notifier.send(alert)
             if self.settings.intel_auto_enrich and alert.severity in ("high", "critical"):
                 enrich(alert, self.intel, self.engine.alerts, "automatic")
-        return created
+
+    def background(self) -> None:
+        """Slower work. A failure in one part does not stop the others."""
+        now = time.monotonic()
+        if self.intel.opencti() and self._due(
+            self._sync_at, now, self.settings.opencti_sync_minutes
+        ):
+            self._sync_at = now
+            self._try("opencti_sync", self.intel.sync_opencti)
+        if self._due(self._hourly_at, now, self.settings.behavior_interval_minutes):
+            self._hourly_at = now
+            self._try("asset_discovery", self.assets.discover)
+            self._try("behavior", lambda: self._follow_up(self.behavior.analyze()))
+        if self._due(self._retro_at, now, 5):
+            self._retro_at = now
+            self._try("retro_match", lambda: self._follow_up(match_history(self.db)))
+        self._try("reports", self.reports.run_due)
+
+    @staticmethod
+    def _due(last: float, now: float, minutes: int) -> bool:
+        return not last or now - last >= minutes * 60
+
+    def _try(self, what: str, work: Callable[[], object]) -> None:
+        started = time.monotonic()
+        try:
+            work()
+        except (IntelError, AppError) as exc:
+            logger.error(f"{what}_failed", extra={"error": str(exc), "tenant": self.db.app})
+        except Exception:
+            logger.exception(f"{what}_failed", extra={"tenant": self.db.app})
+        else:
+            seconds = time.monotonic() - started
+            if seconds > 5:
+                logger.info("slow_task", extra={"task": what, "seconds": round(seconds, 1)})
+
+
+class Detector:
+    """One worker per tenant. Of several running detectors, the one that holds the lock works."""
+
+    LOCK = 7202
+
+    def __init__(self, settings: IntelSettings) -> None:
+        self.settings = settings
+        self.control = Database(settings)
+        self.pool = open_pool(settings, size=5)
+        self.registry = TenantService(self.control)
+        self.workers: dict[str, Worker] = {}
+        self.stop = threading.Event()
+        self._leader: psycopg.Connection[Any] | None = None
+
+    def refresh(self) -> list[Worker]:
+        active = {t.slug for t in self.registry.active()}
+        for slug in active - self.workers.keys():
+            own = scoped(self.settings, slug)
+            self.workers[slug] = Worker(own, Database(own), Postgres(self.pool, slug))
+        for slug in self.workers.keys() - active:
+            self.workers.pop(slug).db.close()
+        return list(self.workers.values())
+
+    def is_leader(self) -> bool:
+        """PostgreSQL gives the lock back when this process or its connection ends, so a second
+        detector on another server takes over by itself."""
+        try:
+            if self._leader is None or self._leader.closed:
+                self._leader = connect(self.settings)
+                row = self._leader.execute(
+                    "SELECT pg_try_advisory_lock(%s)", [self.LOCK]
+                ).fetchone()
+                if not (row and row[0]):
+                    self._leader.close()
+                    self._leader = None
+                    return False
+            self._leader.execute("SELECT 1")
+            return True
+        except psycopg.Error:
+            self._leader = None
+            raise DatabaseUnavailableError("PostgreSQL is not reachable.") from None
 
     def _heartbeat(self, seconds: float, created: int) -> None:
-        stats = {"run_seconds": round(seconds, 2), "alerts": created}
-        self.db.insert(
-            f"{self.db.app}.service_heartbeats",
-            [["detector", "detector-1", datetime.now(UTC), json.dumps(stats)]],
+        stats = {"run_seconds": round(seconds, 2), "alerts": created, "tenants": len(self.workers)}
+        self.control.insert(
+            f"{self.control.app}.service_heartbeats",
+            [["detector", self.settings.instance_name or "detector-1", datetime.now(UTC),
+              json.dumps(stats)]],
             ["service", "instance", "ts", "stats"],
-        )
+        )  # fmt: skip
 
     def run(self) -> None:
-        self._start(self._sync_loop)
+        threading.Thread(target=self._background, daemon=True).start()
         while not self.stop.is_set():
-            started = time.monotonic()
+            started, created = time.monotonic(), 0
             try:
-                self.engine.rules.ensure_builtin()
-                created = self.tick()
-                self._heartbeat(time.monotonic() - started, len(created))
+                if self.is_leader():
+                    for worker in self.refresh():
+                        created += self._run_one(worker)
+                    self._heartbeat(time.monotonic() - started, created)
                 HEALTH_FILE.touch()
             except AppError as exc:
                 logger.error("run_failed", extra={"code": exc.code})
@@ -136,21 +195,32 @@ class Detector:
                 logger.exception("run_failed")
             elapsed = time.monotonic() - started
             self.stop.wait(max(1.0, self.settings.detection_interval_seconds - elapsed))
+        self.close()
 
-    def _start(self, target: Callable[[], None]) -> None:
-        threading.Thread(target=target, daemon=True).start()
+    @staticmethod
+    def _run_one(worker: Worker) -> int:
+        """The trouble of one tenant is not the trouble of the next."""
+        try:
+            return len(worker.tick())
+        except AppError as exc:
+            logger.error("tenant_failed", extra={"tenant": worker.db.app, "code": exc.code})
+        except Exception:
+            logger.exception("tenant_failed", extra={"tenant": worker.db.app})
+        return 0
 
-    def _sync_loop(self) -> None:
-        if self.intel.opencti() is None:
-            return
-        while not self.stop.is_set():
-            try:
-                self.intel.sync_opencti()
-            except (IntelError, AppError) as exc:
-                logger.error("opencti_sync_failed", extra={"error": str(exc)})
-            except Exception:
-                logger.exception("opencti_sync_failed")
-            self.stop.wait(self.settings.opencti_sync_minutes * 60)
+    def _background(self) -> None:
+        while not self.stop.wait(20):
+            if self._leader is not None:
+                for worker in list(self.workers.values()):
+                    worker.background()
+
+    def close(self) -> None:
+        if self._leader:
+            self._leader.close()
+        for worker in self.workers.values():
+            worker.db.close()
+        self.control.close()
+        self.pool.close()
 
 
 def main(argv: list[str]) -> int:
@@ -162,8 +232,11 @@ def main(argv: list[str]) -> int:
     configure_logging(settings.log_level)
     detector = Detector(settings)
     if "--once" in argv:
-        detector.engine.rules.ensure_builtin()
-        logger.info("run_done", extra={"alerts": len(detector.tick())})
+        for worker in detector.refresh():
+            alerts = len(worker.tick())
+            worker.background()
+            logger.info("run_done", extra={"tenant": worker.db.app, "alerts": alerts})
+        detector.close()
         return 0
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: detector.stop.set())

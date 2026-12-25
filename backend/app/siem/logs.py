@@ -60,7 +60,7 @@ class LogSearchService:
         self.table = f"{db.analytics}.security_events AS e"
 
     @staticmethod
-    def _where(query: str, time_range: TimeRange) -> tuple[str, dict[str, Any]]:
+    def where(query: str, time_range: TimeRange) -> tuple[str, dict[str, Any]]:
         sql = SqlBuilder()
         kind = "DateTime64(3, 'UTC')"
         try:
@@ -79,7 +79,7 @@ class LogSearchService:
             raise BadRequestError(
                 f"Paging stops after {MAX_OFFSET:,} events. Narrow the time range or the search."
             )
-        where, params = self._where(q.query, q.range)
+        where, params = self.where(q.query, q.range)
         direction = "DESC" if q.descending else "ASC"
         rows = self.db.query(
             f"SELECT {', '.join(f'e.{c} AS {c}' for c in LIST_COLUMNS)} FROM {self.table} "
@@ -111,7 +111,7 @@ class LogSearchService:
     ) -> FieldValues:
         if field not in FIELDS or not FIELDS[field].groupable:
             raise BadRequestError(f"{field} is not a field that can be counted.")
-        where, params = self._where(query, time_range)
+        where, params = self.where(query, time_range)
         rows = self.db.query(
             f"SELECT toString(e.{field}) AS v, count() AS n FROM {self.table} WHERE {where} "
             "AND v NOT IN ('', '0') GROUP BY v ORDER BY n DESC, v LIMIT {limit:UInt32}",
@@ -137,7 +137,7 @@ class LogSearchService:
         return rows[0]
 
     def export(self, q: LogQuery, max_rows: int) -> tuple[list[str], Iterator[list[Any]]]:
-        where, params = self._where(q.query, q.range)
+        where, params = self.where(q.query, q.range)
         columns = [c for c in COLUMNS if c not in ("retention_days",)]
         result = self.db.query(
             f"SELECT {', '.join(f'e.{c} AS {c}' for c in columns)} FROM {self.table} WHERE {where} "

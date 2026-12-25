@@ -25,13 +25,24 @@ Params = Sequence[Any] | dict[str, Any] | None
 Pool = ConnectionPool[Any]
 
 
+def _parameters(settings: PostgresSettings) -> dict[str, Any]:
+    return {
+        "host": settings.postgres_host, "port": settings.postgres_port,
+        "dbname": settings.postgres_db, "user": settings.postgres_app_user,
+        "password": settings.postgres_app_password.get_secret_value(), "connect_timeout": 5,
+    }  # fmt: skip
+
+
+def connect(settings: PostgresSettings) -> psycopg.Connection[Any]:
+    """A connection of its own, for a lock that lasts as long as the process."""
+    return psycopg.connect(**_parameters(settings), autocommit=True, keepalives_idle=10)
+
+
 def open_pool(settings: PostgresSettings, size: int = 10) -> Pool:
     return ConnectionPool(
         min_size=0, max_size=size, timeout=5, open=True, kwargs={
-            "host": settings.postgres_host, "port": settings.postgres_port,
-            "dbname": settings.postgres_db, "user": settings.postgres_app_user,
-            "password": settings.postgres_app_password.get_secret_value(),
-            "connect_timeout": 5, "row_factory": dict_row, "options": "-c statement_timeout=30000",
+            **_parameters(settings), "row_factory": dict_row,
+            "options": "-c statement_timeout=30000",
         }, check=ConnectionPool.check_connection,
     )  # fmt: skip
 

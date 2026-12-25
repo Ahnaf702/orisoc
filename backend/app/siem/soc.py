@@ -233,7 +233,8 @@ class SocService:
         rows = self.db.query(
             "SELECT service, instance, max(ts) AS last, argMax(stats, ts), "
             "dateDiff('second', last, now64(3)) AS age "
-            f"FROM {self.db.app}.service_heartbeats GROUP BY service, instance ORDER BY service",
+            f"FROM {self.db.app}.service_heartbeats WHERE service != 'retro' "
+            "GROUP BY service, instance ORDER BY service",
             account="rw",
         ).rows
         limits = {"collector": 60, "detector": 600, "opencti": 86_400}

@@ -4,7 +4,8 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Context, require
-from app.siem.detections import GROUPABLE, Rule, RuleInput
+from app.siem import rulebook
+from app.siem.detections import GROUPABLE, Rule, RuleInput, RuleVersion
 
 router = APIRouter(prefix="/detections", tags=["detections"])
 Reader = Annotated[Context, Depends(require("detections:read"))]
@@ -19,6 +20,18 @@ def list_rules(context: Reader) -> list[Rule]:
 @router.get("/fields")
 def groupable_fields(context: Reader) -> list[str]:
     return list(GROUPABLE)
+
+
+@router.get("/coverage")
+def coverage(context: Reader) -> dict[str, Any]:
+    """ATT&CK techniques per tactic, with the number of enabled rules that look for each."""
+    rules = [r for r in context.services.rules.all() if r.is_enabled]
+    return {"tactics": rulebook.tactics(), "techniques": rulebook.coverage(rules)}
+
+
+@router.get("/{rule_id}/history")
+def rule_history(context: Reader, rule_id: UUID) -> list[RuleVersion]:
+    return context.services.rules.history(rule_id)
 
 
 @router.post("", status_code=201)

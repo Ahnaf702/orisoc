@@ -180,6 +180,8 @@ def _kerberos(data: Mapping[str, Any], event: Parsed) -> None:
         severity="low" if failed else "informational",
         fields={"service": data.get("ServiceName")},
     )  # fmt: skip
+    if event["event_code"] == "4769":  # a ticket for a service: that is the target
+        event["target_user"] = data.get("ServiceName")
 
 
 def _simple(
@@ -298,25 +300,67 @@ def _sysmon(code: int, data: Mapping[str, Any], event: Parsed) -> None:
         user=data.get("User"), user_domain="", process=data.get("Image"),
         process_path=data.get("Image"), file_hash=_hash(data.get("Hashes")), outcome="success",
     )  # fmt: skip
-    if code == 1:
-        event.update(
-            category="process", action="process_start", command_line=data.get("CommandLine"),
-            parent_process=data.get("ParentImage"),
-            message=f"Process started: {data.get('Image')}",
-        )  # fmt: skip
-    elif code == 3:
-        event.update(
-            category="network", action="connection_allowed", src_ip=data.get("SourceIp"),
-            src_port=data.get("SourcePort"), dst_ip=data.get("DestinationIp"),
-            dst_port=data.get("DestinationPort"), protocol=data.get("Protocol"),
-            domain=data.get("DestinationHostname"),
-            message=f"Network connection by {data.get('Image')}",
-        )  # fmt: skip
-    elif code == 11:
-        event.update(category="file", action="file_changed", file_path=data.get("TargetFilename"),
-                     message=f"File created: {data.get('TargetFilename')}")  # fmt: skip
-    elif code == 22:
-        event.update(category="dns", action="dns_query", domain=data.get("QueryName"),
-                     message=f"DNS query: {data.get('QueryName')}")  # fmt: skip
-    else:
-        event["category"] = "process"
+    if handler := _SYSMON.get(code):
+        handler(data, event)
+
+
+def _sysmon_process(data: Mapping[str, Any], event: Parsed) -> None:
+    event.update(
+        category="process", action="process_start", command_line=data.get("CommandLine"),
+        parent_process=data.get("ParentImage"), message=f"Process started: {data.get('Image')}",
+    )  # fmt: skip
+
+
+def _sysmon_connection(data: Mapping[str, Any], event: Parsed) -> None:
+    event.update(
+        category="network", action="connection_allowed", src_ip=data.get("SourceIp"),
+        src_port=data.get("SourcePort"), dst_ip=data.get("DestinationIp"),
+        dst_port=data.get("DestinationPort"), protocol=data.get("Protocol"),
+        domain=data.get("DestinationHostname"),
+        message=f"{data.get('Image')} connected to {data.get('DestinationIp')}",
+    )  # fmt: skip
+
+
+def _sysmon_image(data: Mapping[str, Any], event: Parsed) -> None:
+    event.update(
+        category="process", action="image_loaded", file_path=data.get("ImageLoaded"),
+        fields={"signed": str(data.get("Signed", "")).lower(),
+                "signature_status": str(data.get("SignatureStatus", "")).lower()},
+        message=f"{data.get('Image')} loaded {data.get('ImageLoaded')}",
+    )  # fmt: skip
+
+
+def _sysmon_access(data: Mapping[str, Any], event: Parsed) -> None:
+    """8 starts a thread in another process, 10 opens it."""
+    injected = event["event_code"] == "8"
+    event.update(
+        category="process", action="process_injected" if injected else "process_accessed",
+        user=data.get("SourceUser"), process=data.get("SourceImage"),
+        process_path=data.get("SourceImage"), file_path=data.get("TargetImage"),
+        message=f"{data.get('SourceImage')} {'started a thread in' if injected else 'opened'} "
+                f"{data.get('TargetImage')}",
+    )  # fmt: skip
+
+
+def _sysmon_file(data: Mapping[str, Any], event: Parsed) -> None:
+    event.update(category="file", action="file_changed", file_path=data.get("TargetFilename"),
+                 message=f"File written: {data.get('TargetFilename')}")  # fmt: skip
+
+
+def _sysmon_registry(data: Mapping[str, Any], event: Parsed) -> None:
+    event.update(
+        category="configuration", action="registry_changed", file_path=data.get("TargetObject"),
+        command_line=data.get("Details"), message=f"Registry changed: {data.get('TargetObject')}",
+    )  # fmt: skip
+
+
+def _sysmon_dns(data: Mapping[str, Any], event: Parsed) -> None:
+    event.update(category="dns", action="dns_query", domain=data.get("QueryName"),
+                 message=f"DNS query for {data.get('QueryName')}")  # fmt: skip
+
+
+_SYSMON: dict[int, Callable[[Mapping[str, Any], Parsed], None]] = {
+    1: _sysmon_process, 3: _sysmon_connection, 7: _sysmon_image, 8: _sysmon_access,
+    10: _sysmon_access, 11: _sysmon_file, 12: _sysmon_registry, 13: _sysmon_registry,
+    14: _sysmon_registry, 22: _sysmon_dns, 23: _sysmon_file, 26: _sysmon_file,
+}  # fmt: skip

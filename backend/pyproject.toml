@@ -16,10 +16,19 @@ dependencies = [
     "argon2-cffi>=25.1,<26",
     "python-multipart>=0.0.37,<0.1",
     "google-re2>=1.1.20251105",
+    "psycopg[binary,pool]>=3.3,<4",
+    "pyyaml>=6,<7",
+    "scikit-learn>=1.9,<2",
+    "fpdf2>=2.9,<3",
+    "nats-py>=2.17,<3",
+    "aiokafka>=0.15,<0.16",
+    "pyvmomi>=9.1,<10",
+    "prometheus-client>=0.27,<0.28",
+    "pymysql>=1.1,<2",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2,<10", "pytest-cov>=7,<8", "ruff>=0.17,<0.18", "mypy>=2.5,<3", "graphql-core>=3.3,<4"]
+dev = ["pytest>=9.2,<10", "pytest-cov>=7,<8", "ruff>=0.17,<0.18", "mypy>=2.5,<3", "graphql-core>=3.3,<4", "pyftpdlib>=2,<3", "types-pyyaml>=6,<7", "types-pymysql>=1.1,<2"]
 
 [build-system]
 requires = ["setuptools>=80"]
@@ -56,5 +65,5 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["clickhouse_connect.*", "re2.*", "graphql.*"]
+module = ["clickhouse_connect.*", "re2.*", "graphql.*", "sklearn.*", "aiokafka.*", "pyVim.*", "pyVmomi.*", "pyftpdlib.*"]
 ignore_missing_imports = true

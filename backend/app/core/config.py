@@ -74,6 +74,7 @@ class ServiceSettings(ClickHouseSettings):
     """Shared by the API, the collector and the detector."""
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    instance_name: str = Field(default="", max_length=60)  # when several run
     siem_retention_days: int = Field(default=90, ge=1, le=3650)
 
 
@@ -122,9 +123,30 @@ class IntelSettings(ServiceSettings, PostgresSettings):
     alert_webhook_min_severity: Severity = "high"
     public_url: str = "http://127.0.0.1:8080"
 
+    # Response actions are simulated until this is "live". Live actions need an approval.
+    response_mode: Literal["simulation", "live"] = "simulation"
+    response_webhook_url: SecretStr = SecretStr("")
+    response_webhook_secret: SecretStr = SecretStr("")
+    response_self_approval: bool = False
+    response_approval_hours: int = Field(default=24, ge=1, le=168)
+    # Comma-separated addresses, networks, domains, hosts and users that no action may touch.
+    response_protected: str = ""
+    response_approved_programs: str = ""
+
+    behavior_interval_minutes: int = Field(default=60, ge=5, le=1440)
+    behavior_history_days: int = Field(default=21, ge=7, le=90)
+    behavior_alert_score: int = Field(default=80, ge=50, le=101)
+
     detection_interval_seconds: int = Field(default=60, ge=5, le=3600)
     detection_lateness_seconds: int = Field(default=300, ge=0, le=3600)
     detection_backfill_hours: int = Field(default=24, ge=0, le=168)
+
+
+class InputSettings(IntelSettings):
+    """For the service that fetches logs from elsewhere."""
+
+    secrets_dir: Path = Path("/run/vigitara-secrets")
+    import_dir: Path = Path("/import")
 
 
 class Settings(IntelSettings):

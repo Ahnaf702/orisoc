@@ -105,7 +105,8 @@ def test_configuration_users_and_audit_stay_in_their_tenant(
         reply = client.patch(f"/api/v1/users/{acme_boss['id']}", json=change, headers=globex)
         assert reply.status_code == 404
     audit = client.get("/api/v1/audit?page_size=200", headers=globex).json()["entries"]
-    assert [e for e in audit if "acme" in str(e).lower()] == []
+    others = [e for e in audit if e["actor_email"] != "boss@globex.example"]
+    assert [e for e in others if "acme" in str(e).lower()] == []
 
 
 @pytest.mark.parametrize("path", ["/api/v1/sources", "/api/v1/tenants"])

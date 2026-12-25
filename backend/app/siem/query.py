@@ -90,6 +90,8 @@ def _unquote(value: str) -> str:
 def _field_term(match: re.Match[str], negate: bool) -> Term:
     name = match["field"].lower()
     name = ALIASES.get(name, name)
+    if name.startswith("fields."):
+        name = "fields." + match["field"][7:]  # vendors write LogonType, and so does the map
     if not name.startswith("fields.") and name not in FIELDS:
         raise QueryError(
             f"There is no field named {match['field']}. Put text that has a colon in quotes."

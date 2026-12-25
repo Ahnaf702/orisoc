@@ -129,6 +129,14 @@ class RuleInput(BaseModel):
     # New events join an open alert of the same group until it has been quiet for this long.
     suppress_minutes: int = Field(default=60, ge=0, le=10_080)
     response: str = Field(default="", max_length=2000)
+    # How likely it is that an alert of this rule is a real problem.
+    confidence: int = Field(default=60, ge=1, le=100)
+    sources: list[Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,60}$")]] = Field(
+        default_factory=list, max_length=20
+    )
+    false_positives: str = Field(default="", max_length=2000)
+    investigation: str = Field(default="", max_length=2000)
+    code: str = Field(default="", max_length=20)
 
 
 class Rule(RuleInput):
@@ -142,148 +150,24 @@ class Rule(RuleInput):
     alerts_7d: int = 0
 
 
-def _rule(name: str, severity: Severity, mitre: list[str], description: str, response: str,
-          logic: dict[str, Any], suppress: int = 60, enabled: bool = True) -> Rule:  # fmt: skip
-    return Rule.model_validate({
-        "id": uuid5(_BUILTIN_NAMESPACE, name), "name": name, "severity": severity, "mitre": mitre,
-        "description": description, "response": response, "logic": logic, "is_builtin": True,
-        "suppress_minutes": suppress, "is_enabled": enabled,
-    })  # fmt: skip
+def builtin_rules() -> tuple[Rule, ...]:
+    """The library from rules/. The id comes from the name, so it is the same everywhere."""
+    from app.siem.rulebook import load
+
+    fields = set(RuleInput.model_fields)
+    return tuple(
+        Rule(id=uuid5(_BUILTIN_NAMESPACE, r.name), is_builtin=True, **r.model_dump(include=fields))
+        for r in load()
+    )
 
 
-def _threshold(query: str, by: list[str], count: int, minutes: int, **extra: Any) -> dict[str, Any]:
-    return {"type": "threshold", "query": query, "group_by": by, "threshold": count,
-            "window_minutes": minutes, **extra}  # fmt: skip
+class RuleVersion(BaseModel):
+    version: int
+    ts: datetime
+    actor: str
+    is_deleted: bool
+    rule: RuleInput
 
-
-BUILTIN_RULES: tuple[Rule, ...] = (
-    _rule(
-        "Brute force from one address", "medium", ["T1110.001"],
-        "Ten or more failed logons from one source address within five minutes.",
-        "Check whether a logon succeeded afterwards. Block the address if it is external.",
-        _threshold("action:logon outcome:failure", ["src_ip"], 10, 5),
-    ),
-    _rule(
-        "Password spray", "high", ["T1110.003"],
-        "Failed logons for eight or more different users from one address within ten minutes.",
-        "List the users that were tried and look for a successful logon from the same address.",
-        _threshold("action:logon outcome:failure", ["src_ip"], 8, 10, metric="distinct",
-                   field="user"),
-    ),
-    _rule(
-        "Successful logon after brute force", "critical", ["T1110", "T1078"],
-        "Five failed logons and then a successful one from the same address within 30 minutes.",
-        "Treat the account as compromised: end its sessions, reset the password, and review what "
-        "it did after the logon.",
-        {"type": "sequence", "window_minutes": 30, "steps": [
-            {"query": "action:logon outcome:failure", "by": "src_ip", "count": 5},
-            {"query": "action:logon outcome:success", "by": "src_ip"},
-        ]},
-    ),
-    _rule(
-        "New account added to a group", "high", ["T1136", "T1098"],
-        "An account was created and then added to a group within one hour.",
-        "Confirm the change with the person who made it. Disable the account if nobody did.",
-        {"type": "sequence", "window_minutes": 60, "steps": [
-            {"query": "action:account_created", "by": "target_user"},
-            {"query": "action:group_member_added severity>=medium", "by": "target_user"},
-        ]},
-    ),
-    _rule(
-        "Privileged command soon after remote logon failures", "high", ["T1078", "T1548"],
-        "Three failed logons for a user, a successful one, and then use of higher privileges.",
-        "Ask the user whether this was them. If not, isolate the host and reset the password.",
-        {"type": "sequence", "window_minutes": 30, "steps": [
-            {"query": "action:logon outcome:failure", "by": "user", "count": 3},
-            {"query": "action:logon outcome:success", "by": "user"},
-            {"query": "action:privilege_use outcome:success source_type:linux", "by": "user"},
-        ]},
-    ),
-    _rule(
-        "Traffic to or from a known-bad address", "high", ["T1071"],
-        "An event matched an indicator from threat intelligence, and nothing blocked it.",
-        "Isolate the internal host, then find the process that made the connection.",
-        _threshold("threat_indicator:* -outcome:failure", ["threat_indicator", "src_ip"], 1, 5),
-        suppress=240,
-    ),
-    _rule(
-        "Port scan", "medium", ["T1046"],
-        "One address was denied on 25 or more different ports within five minutes.",
-        "For an internal address, find out what runs on that computer.",
-        _threshold("action:connection_denied", ["src_ip"], 25, 5, metric="distinct",
-                   field="dst_port"),
-        suppress=240,
-    ),
-    _rule(
-        "Large upload to the internet", "medium", ["T1048", "T1567"],
-        "One internal address sent more than 1 GB to one external address within an hour.",
-        "Check the destination and the user. Backups to the cloud are a common harmless cause.",
-        _threshold("direction:outbound bytes_out>0", ["src_ip", "dst_ip"], 10**9, 60, metric="sum",
-                   field="bytes_out"),
-        suppress=720,
-    ),
-    _rule(
-        "Log deleted or logging turned off", "critical", ["T1070.001", "T1562.008"],
-        "An event log was cleared, or audit logging was stopped.",
-        "Find out who did it. Use the copies in this platform for the time before.",
-        _threshold("action:log_cleared,logging_disabled outcome:success", ["host", "user"], 1, 5),
-    ),
-    _rule(
-        "Suspicious PowerShell command line", "high", ["T1059.001", "T1027"],
-        "PowerShell started with an encoded command, a hidden window or a download.",
-        "Decode the command and check the parent process.",
-        _threshold(
-            "action:process_start process:powershell.exe,pwsh.exe "
-            "command_line:*-enc*,*downloadstring*,"
-            '*frombase64string*,"*-w hidden*","*-windowstyle hidden*"', ["host", "user"], 1, 5,
-        ),
-    ),
-    _rule(
-        "New Windows service", "low", ["T1543.003"],
-        "A service was installed. Common during maintenance, and a common way to stay on a host.",
-        "Compare the service path with the software that is approved for this host.",
-        _threshold("action:service_installed", ["host"], 1, 5), suppress=240,
-    ),
-    _rule(
-        "Cloud root account used", "high", ["T1078.004"],
-        "Somebody signed in with the root user of an AWS account.",
-        "Confirm it with the account owner. Daily work should never need the root user.",
-        _threshold("source_type:aws_cloudtrail action:logon user:root outcome:success",
-                   ["host"], 1, 5),
-    ),
-    _rule(
-        "Web attack patterns", "medium", ["T1190"],
-        "Five or more requests with SQL injection, path traversal or scanner signs.",
-        "Check the status codes: a 200 after such a request needs a closer look.",
-        _threshold(
-            "category:web url:*union*select*,*../..*,*%2e%2e%2f*,*/etc/passwd*,"
-            "*<script*,*%3cscript*,"
-            "*wp-login.php*,*/.env*,*cmd.exe*", ["src_ip"], 5, 10,
-        ),
-        suppress=240,
-    ),
-    _rule(
-        "Threat reported by a security product", "high", ["T1204"],
-        "A firewall, IDS or endpoint product reported a threat of high severity.",
-        "Check in the product whether the threat was removed or only reported.",
-        _threshold("action:threat_detected severity>=high", ["rule_name", "host"], 1, 5),
-        suppress=240,
-    ),
-    _rule(
-        "Sign-in from a new country", "medium", ["T1078"],
-        "A user signed in from a country that the user has not used in the last 14 days.",
-        "Ask the user. Travel and VPN services are common harmless causes.",
-        {"type": "first_seen", "query": "action:logon outcome:success src_country:*",
-         "field": "src_country", "group_by": "user", "history_days": 14},
-        suppress=1440,
-    ),
-    _rule(
-        "Many account lockouts", "medium", ["T1110"],
-        "Five or more accounts were locked within ten minutes.",
-        "Look for one address or computer behind the failed logons.",
-        _threshold("action:account_locked", [], 5, 10, metric="distinct", field="target_user"),
-    ),
-)  # fmt: skip
 
 _COLUMNS = ["id", "name", "description", "severity", "is_enabled", "is_builtin", "is_deleted",
             "definition", "updated_by", "updated_at", "version"]  # fmt: skip
@@ -296,17 +180,51 @@ class RuleService:
         self._lock = threading.Lock()
 
     def ensure_builtin(self) -> int:
-        """Add missing built-in rules. Rules that exist, or that were deleted, stay as they are."""
+        """Add new built-in rules, and update those that nobody has changed. Rules that a person
+        changed or deleted stay as they are. Returns the number of rules that were written."""
         known = {
-            row[0]
-            for row in self.db.query(f"SELECT DISTINCT id FROM {self.table}", account="rw").rows
-        }
-        missing = [r for r in BUILTIN_RULES if r.id not in known]
-        now = datetime.now(UTC)
-        if missing:
-            rows = [self._row(r.model_copy(update={"updated_at": now})) for r in missing]
-            self.db.insert(self.table, rows, _COLUMNS)
-        return len(missing)
+            row[0]: row[1:]
+            for row in self.db.query(
+                "SELECT id, definition, updated_by, is_deleted, description, severity "
+                f"FROM {self.table} FINAL", account="rw",
+            ).rows
+        }  # fmt: skip
+        now, write = datetime.now(UTC), []
+        for rule in builtin_rules():
+            definition = json.dumps(self._definition(rule))
+            if rule.id in known:
+                before, author, deleted, description, severity = known[rule.id]
+                same = (before, description, severity) == (
+                    definition, rule.description, rule.severity,
+                )  # fmt: skip
+                if author != "system" or deleted or same:
+                    continue
+            write.append(rule.model_copy(update={"updated_at": now}))
+        if write:
+            self._insert(write)
+        return len(write)
+
+    def _insert(self, rules: list[Rule], *, deleted: bool = False) -> None:
+        self.db.insert(self.table, [self._row(r, deleted=deleted) for r in rules], _COLUMNS)
+        self.db.insert(
+            f"{self.db.app}.rule_history",
+            [[r.id, r.updated_at, r.updated_by, deleted,
+              r.model_dump_json(include=set(RuleInput.model_fields))] for r in rules],
+            ["rule_id", "ts", "actor", "is_deleted", "definition"],
+        )  # fmt: skip
+
+    def history(self, rule_id: UUID) -> list[RuleVersion]:
+        """Every version of a rule, the newest first."""
+        rows = self.db.query(
+            f"SELECT ts, actor, is_deleted, definition FROM {self.db.app}.rule_history "
+            "WHERE rule_id = {id:UUID} ORDER BY ts DESC LIMIT 100",
+            {"id": str(rule_id)}, account="rw",
+        ).rows  # fmt: skip
+        return [
+            RuleVersion(version=len(rows) - i, ts=ts, actor=actor, is_deleted=gone,
+                        rule=RuleInput.model_validate_json(definition))
+            for i, (ts, actor, gone, definition) in enumerate(rows)
+        ]  # fmt: skip
 
     def all(self) -> list[Rule]:
         rows = self.db.query(
@@ -341,7 +259,7 @@ class RuleService:
             self._unique(data.name, None)
             rule = Rule(id=uuid4(), updated_by=actor, updated_at=datetime.now(UTC),
                         **data.model_dump())  # fmt: skip
-            self.db.insert(self.table, [self._row(rule)], _COLUMNS)
+            self._insert([rule])
         return rule
 
     def update(self, rule_id: UUID, data: RuleInput, actor: str) -> Rule:
@@ -350,13 +268,13 @@ class RuleService:
             self._unique(data.name, rule_id)
             rule = Rule(id=rule_id, is_builtin=current.is_builtin, updated_by=actor,
                         updated_at=datetime.now(UTC), **data.model_dump())  # fmt: skip
-            self.db.insert(self.table, [self._row(rule)], _COLUMNS)
+            self._insert([rule])
         return rule
 
     def delete(self, rule_id: UUID, actor: str) -> str:
         rule = self.get(rule_id)
         changed = rule.model_copy(update={"updated_by": actor, "updated_at": datetime.now(UTC)})
-        self.db.insert(self.table, [self._row(changed, deleted=True)], _COLUMNS)
+        self._insert([changed], deleted=True)
         return rule.name
 
     def _unique(self, name: str, rule_id: UUID | None) -> None:
@@ -364,10 +282,14 @@ class RuleService:
             raise ConflictError("A rule with this name already exists.")
 
     @staticmethod
+    def _definition(r: Rule) -> dict[str, Any]:
+        """What has no column of its own."""
+        names = {"logic", "mitre", "response", "suppress_minutes", "confidence", "sources",
+                 "false_positives", "investigation", "code"}  # fmt: skip
+        return r.model_dump(include=names)
+
+    @staticmethod
     def _row(r: Rule, *, deleted: bool = False) -> list[Any]:
-        definition = {
-            "logic": r.logic.model_dump(), "mitre": r.mitre, "response": r.response,
-            "suppress_minutes": r.suppress_minutes,
-        }  # fmt: skip
         return [r.id, r.name, r.description, r.severity, r.is_enabled, r.is_builtin, deleted,
-                json.dumps(definition), r.updated_by, r.updated_at, time.time_ns()]  # fmt: skip
+                json.dumps(RuleService._definition(r)), r.updated_by, r.updated_at,
+                time.time_ns()]  # fmt: skip

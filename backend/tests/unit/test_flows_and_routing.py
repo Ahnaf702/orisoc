@@ -1,5 +1,6 @@
 """Network flows, SNMP traps, routing, and the in-memory search."""
 
+import contextlib
 import socket
 import struct
 from datetime import UTC, datetime
@@ -117,10 +118,8 @@ def test_random_packets_never_crash_the_decoders() -> None:
             data[generator.randrange(len(data))] = generator.randrange(256)
         data = data[: generator.randint(0, len(data))]
         for decode in (lambda d: decoder.decode(d, "x"), snmp.decode):
-            try:
+            with contextlib.suppress(FlowError, snmp.SnmpError):
                 decode(bytes(data))
-            except (FlowError, snmp.SnmpError):
-                pass
 
 
 # --- SNMP ---
@@ -227,7 +226,7 @@ def test_forwarding_sends_the_original_and_survives_a_dead_target() -> None:
     {"query": "user:a", "action": "forward"}, {"query": "user:a", "action": "forward", "host": "a b"},
 ])  # fmt: skip
 def test_bad_routing_rules_are_refused(values: dict[str, Any]) -> None:
-    with pytest.raises(ValueError, match="value|match"):
+    with pytest.raises(ValueError, match=r"value|match"):
         RoutingInput(name="x1", **values)
 
 

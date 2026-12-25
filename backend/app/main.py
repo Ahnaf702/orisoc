@@ -18,14 +18,21 @@ from app import __version__
 from app.api import (
     admin,
     alerts,
+    assets,
     assistant,
     auth,
+    behavior,
+    cases,
+    collection,
     dashboards,
     detections,
     events,
+    hunting,
     ingest,
     intel,
     logs,
+    reports,
+    response,
     soc,
     sources,
 )
@@ -132,6 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for module in (
         auth, dashboards, events, ingest, assistant, admin,
         soc, logs, alerts, detections, intel, sources,
+        cases, assets, behavior, response, hunting, reports, collection,
     ):  # fmt: skip
         api.include_router(module.router)
     app.include_router(api)

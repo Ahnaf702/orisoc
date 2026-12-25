@@ -24,7 +24,7 @@ from app.core.clickhouse import Database
 from app.core.config import CollectorSettings, IntelSettings, Settings
 from app.core.errors import AppError, UpstreamError
 from app.siem.collector import Collector
-from app.siem.detector import Detector, Notifier, enrich
+from app.siem.detector import Notifier, Worker, enrich
 from app.siem.engine import Engine
 from app.siem.intel import IntelResult, IntelService, OpenCTIProvider
 from app.siem.summary import AlertSummarizer
@@ -572,7 +572,7 @@ def test_detector_notifies(settings: Settings, services: Services) -> None:
     notifier.send(low)
     assert len(sent) == 1
     assert f"https://siem.example/alerts/{high.id}" in json.dumps(sent[0][1])
-    assert Detector(settings, services.db).tick() == []
+    assert Worker(settings, services.db, services.pg).tick() == []
 
 
 # --- threat intelligence ---------------------------------------------------------------------

@@ -1,0 +1,161 @@
+# Ways to stay on a computer after a restart
+defaults:
+  sources: [windows]
+  event: {category: configuration, outcome: success, host: ws-021, user: alice, source_type: windows}
+rules:
+  - id: VGT-PERS-001
+    name: New Windows service
+    severity: low
+    confidence: 50
+    mitre: [T1543.003]
+    description: A service was installed. Common during maintenance, and a common way to stay on a host.
+    false_positives: Every installation of software with a service.
+    investigation: Compare the path with the software that was installed at that time.
+    response: Compare the service path with the software that is approved for this host.
+    suppress_minutes: 240
+    logic: {query: "action:service_installed", group_by: [host]}
+    tests:
+      fires:
+        - [{action: service_installed}]
+      quiet:
+        - [{action: task_created}]
+  - id: VGT-PERS-002
+    name: Service that starts a command interpreter
+    severity: critical
+    confidence: 90
+    mitre: [T1543.003, T1569.002]
+    description: The path of a new service holds cmd, PowerShell or a pipe. PsExec-like tools do this.
+    false_positives: Very rare.
+    investigation: Look for a network logon in the minute before.
+    response: Isolate the computer and check the one from which the logon came.
+    logic: {query: 'action:service_installed command_line:*cmd.exe*,*powershell*,*%comspec%*,*\pipe\*,*\admin$*,*rundll32*', group_by: [host]}
+    tests:
+      fires:
+        - [{action: service_installed, command_line: '%COMSPEC% /b /c start /b /min powershell -nop'}]
+      quiet:
+        - [{action: service_installed, command_line: 'C:\Program Files\Agent\agent.exe'}]
+  - id: VGT-PERS-003
+    name: Remote execution with PsExec
+    severity: high
+    confidence: 80
+    mitre: [T1569.002, T1021.002]
+    description: The service of PsExec was installed.
+    false_positives: Administrators who use PsExec.
+    investigation: See from which computer the logon came.
+    response: Ask the administrators. Isolate both computers if nobody did it.
+    logic: {query: 'action:service_installed command_line:*psexesvc*,*paexec*,*remcomsvc*', group_by: [host]}
+    tests:
+      fires:
+        - [{action: service_installed, command_line: '%SystemRoot%\PSEXESVC.exe'}]
+      quiet:
+        - [{action: service_installed, command_line: 'C:\Windows\system32\svchost.exe -k x'}]
+  - id: VGT-PERS-004
+    name: Program added to autostart
+    severity: medium
+    confidence: 60
+    mitre: [T1547.001]
+    description: A Run key in the registry was changed.
+    false_positives: Many programs start themselves this way.
+    investigation: The new value is in command_line.
+    response: Remove the entry if the program is unknown, and get the file.
+    suppress_minutes: 720
+    logic: {query: 'action:registry_changed file_path:*\currentversion\run\*,*\currentversion\runonce\* command_line:*\appdata\*,*\temp\*,*\public\*,*powershell*,*\programdata\*', group_by: [host, process]}
+    tests:
+      fires:
+        - [{action: registry_changed, process: a.exe, file_path: 'HKU\S-1\Software\Microsoft\Windows\CurrentVersion\Run\upd', command_line: 'C:\Users\alice\AppData\a.exe'}]
+      quiet:
+        - [{action: registry_changed, process: setup.exe, file_path: 'HKLM\Software\Microsoft\Windows\CurrentVersion\Run\x', command_line: 'C:\Program Files\X\x.exe'}]
+  - id: VGT-PERS-005
+    name: Suspicious scheduled task
+    severity: high
+    confidence: 75
+    mitre: [T1053.005]
+    description: A task was created that starts a script engine or a file in a public folder.
+    false_positives: Scripts of administrators.
+    investigation: Read the task and the file that it starts.
+    response: Turn the task off, and get the file.
+    logic: {query: 'action:process_start process:schtasks.exe command_line:*/create* command_line:*powershell*,*mshta*,*wscript*,*\temp\*,*\public\*,*\appdata\*,*http*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{action: process_start, process: schtasks.exe, command_line: 'schtasks /create /tn upd /tr "powershell -w hidden -f C:\Users\Public\a.ps1" /sc minute'}]
+      quiet:
+        - [{action: process_start, process: schtasks.exe, command_line: schtasks /query}]
+  - id: VGT-PERS-006
+    name: Scheduled task created
+    severity: low
+    confidence: 45
+    mitre: [T1053.005]
+    description: A new scheduled task on a Windows computer (event 4698).
+    false_positives: Updates and installations.
+    investigation: The definition of the task is in the fields of the event.
+    response: Compare it with the software on this computer.
+    suppress_minutes: 720
+    logic: {query: "source_type:windows action:task_created", group_by: [host, user]}
+    tests:
+      fires:
+        - [{action: task_created}]
+      quiet:
+        - [{action: task_created, source_type: linux}]
+  - id: VGT-PERS-007
+    name: Cron job or systemd unit changed from the command line
+    severity: medium
+    confidence: 55
+    mitre: [T1053.003, T1543.002]
+    sources: [linux]
+    description: A command changed cron or enabled a new service on Linux.
+    false_positives: Administrators and configuration management.
+    investigation: Read the file that was written.
+    response: Confirm it with the owner of the server.
+    suppress_minutes: 720
+    logic: {query: 'source_type:linux action:process_start,privilege_use command_line:"*crontab -e*",*/etc/cron*,"*systemctl enable*",*/etc/systemd/system/*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: linux, action: privilege_use, command_line: /usr/bin/tee /etc/cron.d/upd}]
+      quiet:
+        - [{source_type: linux, action: privilege_use, command_line: systemctl status nginx}]
+  - id: VGT-PERS-008
+    name: SSH key added from the command line
+    severity: high
+    confidence: 65
+    mitre: [T1098.004]
+    sources: [linux]
+    description: A command wrote to authorized_keys, which gives access without a password.
+    false_positives: Configuration management, and administrators who set up access.
+    investigation: Compare the key with the list of your administrators.
+    response: Remove the key if nobody knows it, and look at the logons with it.
+    logic: {query: 'source_type:linux action:process_start,privilege_use command_line:*authorized_keys*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: linux, action: process_start, command_line: tee -a /root/.ssh/authorized_keys}]
+      quiet:
+        - [{source_type: linux, action: process_start, command_line: ls /root/.ssh}]
+  - id: VGT-PERS-009
+    name: Accessibility program replaced
+    severity: critical
+    confidence: 90
+    mitre: [T1546.008]
+    description: Sticky keys or a similar program was changed so that it opens a shell at the logon screen.
+    false_positives: None known.
+    investigation: Check who has used remote desktop on this computer.
+    response: Isolate the computer and restore the file.
+    logic: {query: 'action:registry_changed,file_changed file_path:*\sethc.exe*,*\utilman.exe*,*\osk.exe*,*\narrator.exe* -process:trustedinstaller.exe,tiworker.exe', group_by: [host]}
+    tests:
+      fires:
+        - [{action: registry_changed, process: reg.exe, file_path: 'HKLM\...\Image File Execution Options\sethc.exe\Debugger'}]
+      quiet:
+        - [{action: file_changed, process: tiworker.exe, file_path: 'C:\Windows\System32\sethc.exe'}]
+  - id: VGT-PERS-010
+    name: File written to the startup folder
+    severity: medium
+    confidence: 65
+    mitre: [T1547.001]
+    description: A script or program was placed in a folder whose content starts at logon.
+    false_positives: Some installers.
+    investigation: Get the file and look up its hash.
+    response: Delete the file if it is unknown.
+    logic: {query: 'action:file_changed file_path:"*\\start menu\\programs\\startup\\*"', group_by: [host, process]}
+    tests:
+      fires:
+        - [{action: file_changed, process: a.exe, file_path: 'C:\Users\alice\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\u.vbs'}]
+      quiet:
+        - [{action: file_changed, process: a.exe, file_path: 'C:\Users\alice\Documents\u.docx'}]

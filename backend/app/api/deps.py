@@ -24,10 +24,20 @@ from app.services.roles import RoleService
 from app.services.saved_views import SavedViewService
 from app.services.users import Permission, User, UserService
 from app.siem.alerts import AlertService
+from app.siem.assets import AssetService
+from app.siem.behavior import BehaviorService
+from app.siem.cases import CaseService
 from app.siem.detections import RuleService
 from app.siem.engine import Engine
+from app.siem.hunts import HuntService
 from app.siem.intel import IntelService
+from app.siem.investigation import Investigator
 from app.siem.logs import LogSearchService
+from app.siem.netflow_view import NetworkService
+from app.siem.notify import Notifier
+from app.siem.reports import ReportService
+from app.siem.response import ResponseService
+from app.siem.routing import RoutingService
 from app.siem.soc import SocService
 from app.siem.sources import PipelineRuntime, SourceService, tenant_of_key
 from app.siem.summary import AlertSummarizer
@@ -63,6 +73,15 @@ class Services:
     pipeline: PipelineRuntime
     summarizer: AlertSummarizer
     pg: Postgres
+    assets: AssetService
+    behavior: BehaviorService
+    cases: CaseService
+    response: ResponseService
+    routing: RoutingService
+    hunts: HuntService
+    network: NetworkService
+    reports: ReportService
+    investigator: Investigator
     roles: RoleService
     limiter: RateLimit
 
@@ -131,7 +150,23 @@ def _build(platform: Platform, tenant: str) -> Services:
     schemas = SchemaRegistry(db)
     provider = create_provider(settings)
     alerts = AlertService(db)
+    logs = LogSearchService(db)
+    assets = AssetService(pg, db)
+    behavior = BehaviorService(db, settings)
+    cases = CaseService(pg, alerts, logs)
+    intel = IntelService(db, settings)
     return Services(
+        assets=assets,
+        behavior=behavior,
+        cases=cases,
+        response=ResponseService(
+            pg, settings, escalate=cases.escalate, notify=Notifier(settings).message
+        ),
+        routing=RoutingService(db),
+        hunts=HuntService(pg, logs),
+        network=NetworkService(db, pg),
+        reports=ReportService(pg, db, settings),
+        investigator=Investigator(logs, alerts, cases, assets, behavior, intel, provider, settings),
         tenant=tenant,
         platform=platform,
         pg=pg,
@@ -149,9 +184,9 @@ def _build(platform: Platform, tenant: str) -> Services:
         assistant=AssistantService(db, provider, schemas, settings),
         alerts=alerts,
         rules=RuleService(db),
-        engine=Engine(db, settings),
-        intel=IntelService(db, settings),
-        logs=LogSearchService(db),
+        engine=Engine(db, settings, assets=assets, behavior=behavior),
+        intel=intel,
+        logs=logs,
         soc=SocService(db),
         sources=SourceService(db, tenant),
         pipeline=PipelineRuntime(db, "http-intake", retention_days=settings.siem_retention_days),

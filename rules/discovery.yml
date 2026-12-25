@@ -1,0 +1,88 @@
+# Looking around after the first access
+defaults:
+  sources: [windows, linux]
+  event: {category: process, action: process_start, outcome: success, host: ws-021, user: alice, source_type: windows}
+rules:
+  - id: VGT-DISC-001
+    name: Many discovery commands in a short time
+    severity: high
+    confidence: 70
+    mitre: [T1087, T1082, T1016, T1033]
+    sources: [windows]
+    description: Five different tools that ask about users, computers and networks within ten minutes.
+    false_positives: Administrators, and logon scripts.
+    investigation: Read the commands in order. The parent process shows where the session came from.
+    response: Ask the user. Isolate the computer if it was not them.
+    logic: {query: "action:process_start process:whoami.exe,net.exe,net1.exe,nltest.exe,ipconfig.exe,systeminfo.exe,tasklist.exe,netstat.exe,arp.exe,quser.exe,dsquery.exe,nslookup.exe,route.exe,hostname.exe", group_by: [host, user], metric: distinct, field: process, threshold: 5, window_minutes: 10}
+    tests:
+      fires:
+        - [{process: whoami.exe}, {after: 10, process: net.exe}, {after: 10, process: nltest.exe}, {after: 10, process: ipconfig.exe}, {after: 10, process: systeminfo.exe}]
+      quiet:
+        - [{process: ipconfig.exe, repeat: 20, every: 5}]
+  - id: VGT-DISC-002
+    name: Query for domain administrators
+    severity: high
+    confidence: 80
+    mitre: [T1069.002, T1087.002]
+    sources: [windows]
+    description: Somebody listed the members of an administrators group of the domain.
+    false_positives: Administrators.
+    investigation: See what else the account did in the same hour.
+    response: Ask the user.
+    logic: {query: 'action:process_start command_line:"*domain admins*","*enterprise admins*",*domain_trusts*,*/dclist*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{process: net.exe, command_line: 'net group "Domain Admins" /domain'}]
+      quiet:
+        - [{process: net.exe, command_line: 'net use Z: \\srv\share'}]
+  - id: VGT-DISC-003
+    name: Port scan
+    severity: medium
+    confidence: 70
+    mitre: [T1046]
+    sources: [fortigate, paloalto, cisco, linux]
+    description: One address was denied on 25 or more different ports within five minutes.
+    false_positives: Vulnerability scanners. Exclude their addresses.
+    investigation: An internal source is more serious than an external one.
+    response: For an internal address, find out what runs on that computer.
+    suppress_minutes: 240
+    logic: {query: "action:connection_denied", group_by: [src_ip], metric: distinct, field: dst_port, threshold: 25, window_minutes: 5}
+    tests:
+      fires:
+        - [{action: connection_denied, src_ip: 10.0.5.20, repeat: 25, every: 2, vary: dst_port}]
+      quiet:
+        - [{action: connection_denied, src_ip: 10.0.5.20, dst_port: 445, repeat: 90, every: 2}]
+  - id: VGT-DISC-004
+    name: Internal network sweep
+    severity: high
+    confidence: 70
+    mitre: [T1018, T1046]
+    sources: [flow, fortigate, paloalto, cisco]
+    description: One internal address reached 100 or more internal addresses within ten minutes.
+    false_positives: Monitoring, inventory and vulnerability scanners.
+    investigation: One port on all targets means a search for a certain service.
+    response: Isolate the computer if it has no such task.
+    suppress_minutes: 720
+    logic: {query: "category:network direction:internal", group_by: [src_ip], metric: distinct, field: dst_ip, threshold: 100, window_minutes: 10}
+    tests:
+      fires:
+        - [{category: network, direction: internal, src_ip: 10.0.5.20, repeat: 100, every: 2, vary: dst_ip}]
+      quiet:
+        - [{category: network, direction: internal, src_ip: 10.0.5.20, dst_ip: 10.0.1.1, repeat: 300, every: 1}]
+  - id: VGT-DISC-005
+    name: Scan of many ports in network flows
+    severity: medium
+    confidence: 70
+    mitre: [T1046]
+    sources: [flow]
+    description: One address contacted 100 or more ports of one other address within five minutes.
+    false_positives: Vulnerability scanners, and passive FTP servers.
+    investigation: Small flows without an answer are typical of a scan.
+    response: Find out what runs on the source computer.
+    suppress_minutes: 240
+    logic: {query: "source_type:flow", group_by: [src_ip, dst_ip], metric: distinct, field: dst_port, threshold: 100, window_minutes: 5}
+    tests:
+      fires:
+        - [{source_type: flow, src_ip: 10.0.5.20, dst_ip: 10.0.1.1, repeat: 100, every: 1, vary: dst_port}]
+      quiet:
+        - [{source_type: flow, src_ip: 10.0.5.20, dst_ip: 10.0.1.1, dst_port: 443, repeat: 200, every: 1}]

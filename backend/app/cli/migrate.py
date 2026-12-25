@@ -222,6 +222,7 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
                 "service_heartbeats",
                 "tenants",
                 "routing_rules",
+                "rule_history",
             )
         ),
     ]

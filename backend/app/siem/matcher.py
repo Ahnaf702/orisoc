@@ -7,6 +7,7 @@ give the same answer as the SQL in query.py; a test compares the two.
 import ipaddress
 import re
 from collections.abc import Callable, Mapping
+from functools import lru_cache
 from typing import Any
 
 from app.siem.query import _STAR, QueryError, Term, parse_query
@@ -22,6 +23,13 @@ _COMPARE: dict[str, Callable[[int, int], bool]] = {
 
 def compile_query(query: str) -> Test:
     tests = [_term(t) for t in parse_query(query)]
+    return lambda event: all(test(event) for test in tests)
+
+
+@lru_cache(maxsize=2000)
+def compile_terms(query: str, names: tuple[str, ...]) -> Test:
+    """Only the terms about these fields. The full query cannot match where this one does not."""
+    tests = [_term(t) for t in parse_query(query) if t.field in names]
     return lambda event: all(test(event) for test in tests)
 
 

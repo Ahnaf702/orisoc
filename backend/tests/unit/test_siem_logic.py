@@ -14,7 +14,7 @@ from pydantic import SecretStr, ValidationError
 
 from app.core.config import IntelSettings
 from app.siem.collector import MAX_MESSAGE, Framer, Spool
-from app.siem.detections import BUILTIN_RULES, RuleInput
+from app.siem.detections import RuleInput, builtin_rules
 from app.siem.engine import (
     Bucket,
     Episode,
@@ -166,10 +166,10 @@ def test_close_episodes_become_one() -> None:
 
 
 def test_builtin_rules_are_complete() -> None:
-    assert len(BUILTIN_RULES) >= 15
-    names = [r.name for r in BUILTIN_RULES]
+    assert len(builtin_rules()) >= 15
+    names = [r.name for r in builtin_rules()]
     assert len(set(names)) == len(names)
-    for rule in BUILTIN_RULES:
+    for rule in builtin_rules():
         assert rule.description
         assert rule.response
         assert rule.mitre or "threat" in rule.name.lower() or "known-bad" in rule.name

@@ -1,0 +1,282 @@
+# Sign-ins: guessing, spraying, taken accounts. Format: docs/DETECTION_RULE_CATALOG.md
+defaults:
+  sources: [linux, windows, microsoft_cloud, okta, aws_cloudtrail, fortigate]
+  event: {category: authentication, action: logon, outcome: failure, user: alice, src_ip: 203.0.113.9, host: web-01}
+rules:
+  - id: VGT-AUTH-001
+    name: Brute force from one address
+    severity: medium
+    confidence: 65
+    mitre: [T1110.001]
+    description: Ten or more failed logons from one source address within five minutes.
+    false_positives: A service with an old password, or many users behind one proxy address.
+    investigation: See which accounts were tried, and whether a logon succeeded afterwards.
+    response: Check whether a logon succeeded afterwards. Block the address if it is external.
+    logic: {query: "action:logon outcome:failure", group_by: [src_ip], threshold: 10, window_minutes: 5}
+    tests:
+      fires:
+        - [{repeat: 10, every: 20}]
+      quiet:
+        - [{repeat: 9, every: 20}]
+        - [{repeat: 12, every: 120}]
+  - id: VGT-AUTH-002
+    name: Password spray
+    severity: high
+    confidence: 75
+    mitre: [T1110.003]
+    description: Failed logons for eight or more different users from one address within ten minutes.
+    false_positives: A mail gateway or a VPN device that signs in for many users.
+    investigation: List the accounts, and look for a success from the same address in the next hours.
+    response: List the users that were tried and look for a successful logon from the same address.
+    logic: {query: "action:logon outcome:failure", group_by: [src_ip], metric: distinct, field: user, threshold: 8, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 8, every: 30, vary: user}]
+      quiet:
+        - [{repeat: 30, every: 10}]
+  - id: VGT-AUTH-003
+    name: Successful logon after brute force
+    severity: critical
+    confidence: 85
+    mitre: [T1110, T1078]
+    description: Five failed logons and then a successful one from the same address within 30 minutes.
+    false_positives: A person who forgot the password and remembered it at the sixth try.
+    investigation: Compare the address with earlier logons of the user, then follow the session.
+    response: >-
+      Treat the account as compromised: end its sessions, reset the password, and review what it did after the
+      logon.
+    logic: {type: sequence, window_minutes: 30, steps: [{query: "action:logon outcome:failure", by: src_ip, count: 5}, {query: "action:logon outcome:success", by: src_ip}]}
+    tests:
+      fires:
+        - [{repeat: 5, every: 10}, {after: 30, outcome: success}]
+      quiet:
+        - [{outcome: success}, {after: 30, repeat: 5, every: 10}]
+        - [{repeat: 4, every: 10}, {after: 30, outcome: success}]
+  - id: VGT-AUTH-004
+    name: Privileged command soon after remote logon failures
+    severity: high
+    confidence: 70
+    mitre: [T1078, T1548]
+    sources: [linux]
+    description: Three failed logons for a user, a successful one, and then use of higher privileges.
+    false_positives: An administrator who mistyped a password three times.
+    investigation: Read the commands that ran with higher privileges.
+    response: Ask the user whether this was them. If not, isolate the host and reset the password.
+    logic: {type: sequence, window_minutes: 30, steps: [{query: "action:logon outcome:failure", by: user, count: 3}, {query: "action:logon outcome:success", by: user}, {query: "action:privilege_use outcome:success source_type:linux", by: user}]}
+    tests:
+      fires:
+        - [{repeat: 3, every: 10}, {after: 20, outcome: success}, {after: 60, action: privilege_use, outcome: success, source_type: linux}]
+      quiet:
+        - [{repeat: 3, every: 10}, {after: 20, outcome: success}]
+  - id: VGT-AUTH-005
+    name: Sign-in from a new country
+    severity: medium
+    confidence: 50
+    mitre: [T1078]
+    sources: [microsoft_cloud, okta, fortigate]
+    description: A user signed in from a country that the user has not used in the last 14 days.
+    false_positives: Travel, VPN services and mobile networks.
+    investigation: Compare the device and the application with earlier sign-ins of the user.
+    response: Ask the user. Travel and VPN services are common harmless causes.
+    suppress_minutes: 1440
+    logic: {type: first_seen, query: "action:logon outcome:success src_country:*", field: src_country, group_by: user, history_days: 14}
+    tests:
+      fires:
+        - [{days_ago: 3, outcome: success, src_country: BD}, {outcome: success, src_country: NL}]
+      quiet:
+        - [{days_ago: 3, outcome: success, src_country: BD}, {outcome: success, src_country: BD}]
+        - [{outcome: success, src_country: NL}]
+  - id: VGT-AUTH-006
+    name: Many account lockouts
+    severity: medium
+    confidence: 70
+    mitre: [T1110]
+    sources: [windows]
+    description: Five or more accounts were locked within ten minutes.
+    false_positives: An application with old passwords after a password change.
+    investigation: The field fields.caller_computer names the computer that caused each lockout.
+    response: Look for one address or computer behind the failed logons.
+    logic: {query: "action:account_locked", group_by: [], metric: distinct, field: target_user, threshold: 5, window_minutes: 10}
+    tests:
+      fires:
+        - [{action: account_locked, repeat: 5, every: 60, vary: target_user}]
+      quiet:
+        - [{action: account_locked, target_user: bob, repeat: 9, every: 30}]
+  - id: VGT-AUTH-007
+    name: Distributed password guessing against one account
+    severity: high
+    confidence: 75
+    mitre: [T1110.001]
+    description: Failed logons for one user from six or more addresses within 15 minutes.
+    false_positives: A phone that changes networks while it holds an old password.
+    investigation: Look at the networks of the addresses. Rented servers point to an attack.
+    response: Reset the password, and require a second factor for this account.
+    logic: {query: "action:logon outcome:failure user:*", group_by: [user], metric: distinct, field: src_ip, threshold: 6, window_minutes: 15}
+    tests:
+      fires:
+        - [{repeat: 6, every: 60, vary: src_ip}]
+      quiet:
+        - [{repeat: 20, every: 20}]
+  - id: VGT-AUTH-008
+    name: Successful logon after password spray
+    severity: critical
+    confidence: 80
+    mitre: [T1110.003, T1078]
+    description: Twenty failed logons from one address, then a success from it, within two hours.
+    false_positives: A shared proxy address with many users.
+    investigation: The account of the last step is the one that got in. Follow it from there.
+    response: End the sessions of the account, reset its password, and block the address.
+    logic: {type: sequence, window_minutes: 120, steps: [{query: "action:logon outcome:failure", by: src_ip, count: 20}, {query: "action:logon outcome:success", by: src_ip}]}
+    tests:
+      fires:
+        - [{repeat: 20, every: 60, vary: user}, {after: 120, outcome: success, user: bob}]
+      quiet:
+        - [{repeat: 20, every: 60, vary: user}, {after: 120, outcome: success, src_ip: 10.0.0.8}]
+  - id: VGT-AUTH-009
+    name: Direct root logon over SSH
+    severity: medium
+    confidence: 70
+    mitre: [T1078.003]
+    sources: [linux]
+    description: Somebody signed in as root from an external address.
+    false_positives: Hosting providers and older backup scripts.
+    investigation: Check whether PermitRootLogin is needed on this server.
+    response: Confirm it with the owner, then turn off root logon and use personal accounts with sudo.
+    logic: {query: "source_type:linux action:logon outcome:success user:root direction:inbound,external", group_by: [host, src_ip]}
+    tests:
+      fires:
+        - [{source_type: linux, outcome: success, user: root, direction: inbound}]
+      quiet:
+        - [{source_type: linux, outcome: success, user: root, direction: internal}]
+        - [{source_type: linux, user: root, direction: inbound}]
+  - id: VGT-AUTH-010
+    name: Remote desktop logon from the internet
+    severity: high
+    confidence: 80
+    mitre: [T1021.001, T1133]
+    sources: [windows]
+    description: A remote interactive logon to Windows from a public address.
+    false_positives: Servers that are published on purpose. They should be behind a gateway.
+    investigation: Check the firewall rule that lets port 3389 in.
+    response: Close the port on the firewall and check the account.
+    logic: {query: "source_type:windows action:logon outcome:success fields.LogonType:10 -src_ip:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8 src_ip:*", group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: windows, outcome: success, fields: {LogonType: "10"}}]
+      quiet:
+        - [{source_type: windows, outcome: success, src_ip: 10.0.5.20, fields: {LogonType: "10"}}]
+        - [{source_type: windows, outcome: success, fields: {LogonType: "3"}}]
+  - id: VGT-AUTH-011
+    name: Password sent in clear text over the network
+    severity: medium
+    confidence: 75
+    mitre: [T1552]
+    sources: [windows]
+    description: Windows logon type 8, where the password travels without encryption.
+    false_positives: Older web applications with basic authentication on IIS.
+    investigation: Find the application on this host that signs users in.
+    response: Move the application to HTTPS with modern authentication, and change the passwords.
+    suppress_minutes: 1440
+    logic: {query: "source_type:windows action:logon outcome:success fields.LogonType:8", group_by: [host]}
+    tests:
+      fires:
+        - [{source_type: windows, outcome: success, fields: {LogonType: "8"}}]
+      quiet:
+        - [{source_type: windows, outcome: success, fields: {LogonType: "2"}}]
+  - id: VGT-AUTH-012
+    name: Kerberos password guessing
+    severity: high
+    confidence: 70
+    mitre: [T1110.003]
+    sources: [windows]
+    description: Kerberos pre-authentication failed for ten accounts from one address in ten minutes.
+    false_positives: A terminal server after a change of the password policy.
+    investigation: Tools such as Kerbrute use this way because it writes no logon failures.
+    response: Isolate the source computer and look for the tool.
+    logic: {query: "source_type:windows event_code:4771", group_by: [src_ip], metric: distinct, field: user, threshold: 10, window_minutes: 10}
+    tests:
+      fires:
+        - [{source_type: windows, event_code: "4771", repeat: 10, every: 5, vary: user}]
+      quiet:
+        - [{source_type: windows, event_code: "4771", repeat: 40, every: 5}]
+  - id: VGT-AUTH-013
+    name: Risky cloud sign-in
+    severity: high
+    confidence: 70
+    mitre: [T1078.004]
+    sources: [microsoft_cloud]
+    description: Entra ID rated a successful sign-in as high risk.
+    false_positives: New VPN services and shared exit addresses.
+    investigation: Look at the application, the device and the changes to the mailbox afterwards.
+    response: End the sessions, reset the password, and check mailbox rules and app consents.
+    logic: {query: "source_type:microsoft_cloud action:logon outcome:success severity>=high", group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, outcome: success, severity: high}]
+      quiet:
+        - [{source_type: microsoft_cloud, outcome: success, severity: low}]
+  - id: VGT-AUTH-014
+    name: Repeated push requests for a second factor
+    severity: high
+    confidence: 65
+    mitre: [T1621]
+    sources: [okta, microsoft_cloud]
+    description: Eight or more failed sign-ins of a cloud user within ten minutes, followed by a success.
+    false_positives: A user with a new phone.
+    investigation: Ask the user whether requests appeared that they did not start.
+    response: End the sessions, reset the password, and turn on number matching.
+    logic: {type: sequence, window_minutes: 20, steps: [{query: "source_type:okta,microsoft_cloud action:logon outcome:failure", by: user, count: 8}, {query: "source_type:okta,microsoft_cloud action:logon outcome:success", by: user}]}
+    tests:
+      fires:
+        - [{source_type: okta, repeat: 8, every: 20}, {after: 20, source_type: okta, outcome: success}]
+      quiet:
+        - [{source_type: okta, repeat: 7, every: 20}, {after: 20, source_type: okta, outcome: success}]
+  - id: VGT-AUTH-015
+    name: Many logons to different computers
+    severity: medium
+    confidence: 60
+    mitre: [T1021, T1078]
+    sources: [windows, linux]
+    description: One user signed in to 15 or more computers within ten minutes.
+    false_positives: Vulnerability scanners, software distribution and backup accounts.
+    investigation: Compare with the usual number of computers under Behavior.
+    response: If it is not a service account with this task, lock it and look at the first computer.
+    suppress_minutes: 720
+    logic: {query: "source_type:windows,linux action:logon outcome:success user:*", group_by: [user], metric: distinct, field: host, threshold: 15, window_minutes: 10}
+    tests:
+      fires:
+        - [{source_type: windows, outcome: success, repeat: 15, every: 10, vary: host}]
+      quiet:
+        - [{source_type: windows, outcome: success, repeat: 60, every: 5}]
+  - id: VGT-AUTH-016
+    name: Logon with a disabled or expired account
+    severity: medium
+    confidence: 65
+    mitre: [T1078.002]
+    sources: [windows]
+    description: Three tries to use an account that is disabled, expired or restricted.
+    false_positives: Tasks that still run under the account of a person who left.
+    investigation: The sub status says why Windows refused it.
+    response: Find the computer that still uses the account and remove the stored password.
+    logic: {query: "source_type:windows action:logon outcome:failure fields.SubStatus:0xC0000072,0xC0000193,0xC000006E", group_by: [user, src_ip], threshold: 3, window_minutes: 30}
+    tests:
+      fires:
+        - [{source_type: windows, fields: {SubStatus: "0xC0000072"}, repeat: 3, every: 60}]
+      quiet:
+        - [{source_type: windows, fields: {SubStatus: "0xC000006A"}, repeat: 9, every: 60}]
+  - id: VGT-AUTH-017
+    name: Network device logon failures
+    severity: medium
+    confidence: 65
+    mitre: [T1110, T1078]
+    sources: [snmp_trap, cisco, fortigate, paloalto]
+    description: Five failed logons or SNMP requests with a wrong community on network devices.
+    false_positives: A monitoring system with old credentials.
+    investigation: The source address shows who asks. Monitoring servers are the usual cause.
+    response: Restrict management access to the addresses of the administrators.
+    logic: {query: "source_type:snmp_trap,cisco,fortigate,paloalto action:logon outcome:failure", group_by: [host], threshold: 5, window_minutes: 10}
+    tests:
+      fires:
+        - [{source_type: snmp_trap, repeat: 5, every: 30}]
+      quiet:
+        - [{source_type: linux, repeat: 5, every: 30}]

@@ -51,6 +51,9 @@ class Alert(BaseModel):
     entities: dict[str, list[str]] = {}
     evidence: list[Evidence] = []
     threat_score: int = 0
+    confidence: int = 60
+    risk_score: int = 0
+    risk_reasons: list[str] = []
     created_at: datetime
     updated_at: datetime
     acknowledged_at: datetime | None = None
@@ -109,6 +112,7 @@ class AlertService:
         for row in rows:
             row["entities"] = json.loads(row["entities"] or "{}")
             row["evidence"] = json.loads(row["evidence"] or "[]")
+            row["risk_reasons"] = json.loads(row["risk_reasons"] or "[]")
         return [Alert(**row) for row in rows]
 
     def get(self, alert_id: UUID) -> Alert:
@@ -116,6 +120,13 @@ class AlertService:
         if not found:
             raise NotFoundError("This alert does not exist.")
         return found[0]
+
+    def many(self, ids: list[UUID]) -> list[Alert]:
+        if not ids:
+            return []
+        return self._select(
+            "id IN {ids:Array(UUID)}", {"ids": [str(i) for i in ids]}, "ORDER BY first_seen, id"
+        )
 
     def page(
         self, *, page: int = 1, page_size: int = 50, status: list[str] | None = None,
@@ -212,6 +223,7 @@ class AlertService:
         row = alert.model_dump()
         row["entities"] = json.dumps(alert.entities)
         row["evidence"] = json.dumps([e.model_dump(mode="json") for e in alert.evidence])
+        row["risk_reasons"] = json.dumps(alert.risk_reasons)
         row["version"] = time.time_ns()
         self.db.insert(f"{self.db.app}.alerts", [[row[c] for c in COLUMNS]], COLUMNS)
 

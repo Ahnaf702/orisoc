@@ -1,0 +1,130 @@
+# Accounts, groups and rights
+defaults:
+  sources: [windows, linux, microsoft_cloud, okta]
+  event: {category: identity, outcome: success, user: alice, target_user: newuser, host: dc01}
+rules:
+  - id: VGT-IDEN-001
+    name: New account added to a group
+    severity: high
+    confidence: 70
+    mitre: [T1136, T1098]
+    description: An account was created and then added to a group within one hour.
+    false_positives: Normal work of the help desk.
+    investigation: See who created the account and from which computer.
+    response: Confirm the change with the person who made it. Disable the account if nobody did.
+    logic: {type: sequence, window_minutes: 60, steps: [{query: "action:account_created", by: target_user}, {query: "action:group_member_added severity>=medium", by: target_user}]}
+    tests:
+      fires:
+        - [{action: account_created}, {after: 300, action: group_member_added, severity: high}]
+      quiet:
+        - [{action: account_created}, {after: 300, action: group_member_added, severity: low}]
+  - id: VGT-IDEN-002
+    name: Member added to a privileged group
+    severity: high
+    confidence: 75
+    mitre: [T1098.007]
+    sources: [windows]
+    description: Somebody was added to a group such as Domain Admins or Administrators.
+    false_positives: Planned changes. They should have a ticket.
+    investigation: Compare the time with the change calendar.
+    response: Confirm it with the owner of the group, and remove the member if nobody asked for it.
+    logic: {query: "source_type:windows action:group_member_added severity>=high", group_by: [host, target_user]}
+    tests:
+      fires:
+        - [{source_type: windows, action: group_member_added, severity: high}]
+      quiet:
+        - [{source_type: windows, action: group_member_added, severity: low}]
+  - id: VGT-IDEN-003
+    name: Account created and deleted within a day
+    severity: high
+    confidence: 75
+    mitre: [T1136, T1070]
+    description: An account existed for less than 24 hours. Attackers remove what they no longer need.
+    false_positives: Tests by administrators.
+    investigation: List everything that the account did between the two events.
+    response: Find out who created it, and check the computers on which it signed in.
+    logic: {type: sequence, window_minutes: 1440, steps: [{query: "action:account_created", by: target_user}, {query: "action:account_deleted", by: target_user}]}
+    tests:
+      fires:
+        - [{action: account_created}, {after: 7200, action: account_deleted}]
+      quiet:
+        - [{action: account_deleted}, {after: 7200, action: account_created}]
+  - id: VGT-IDEN-004
+    name: Many accounts changed by one person
+    severity: medium
+    confidence: 60
+    mitre: [T1098, T1531]
+    description: One user changed, locked or deleted 20 or more accounts within 30 minutes.
+    false_positives: Synchronization accounts and scripts of the identity team.
+    investigation: Check whether the accounts belong to one project or are spread at random.
+    response: Stop the account until the owner has confirmed the change.
+    logic: {query: "action:account_deleted,account_changed,password_changed", group_by: [user], metric: distinct, field: target_user, threshold: 20, window_minutes: 30}
+    tests:
+      fires:
+        - [{action: account_deleted, repeat: 20, every: 10, vary: target_user}]
+      quiet:
+        - [{action: account_changed, repeat: 40, every: 10}]
+  - id: VGT-IDEN-005
+    name: Local account created on a server
+    severity: medium
+    confidence: 60
+    mitre: [T1136.001]
+    sources: [linux]
+    description: A new account appeared on a Linux system.
+    false_positives: Package installations create system accounts.
+    investigation: See whether a package was installed at the same time.
+    response: Confirm it with the owner of the server.
+    logic: {query: "source_type:linux action:account_created", group_by: [host, target_user]}
+    tests:
+      fires:
+        - [{source_type: linux, action: account_created}]
+      quiet:
+        - [{source_type: windows, action: account_created}]
+  - id: VGT-IDEN-006
+    name: Account added to the sudo group
+    severity: high
+    confidence: 75
+    mitre: [T1098.007, T1548.003]
+    sources: [linux]
+    description: A user was added to sudo, wheel, admin or docker, which all lead to root.
+    false_positives: Planned changes.
+    investigation: Read the commands that the user has run since then.
+    response: Confirm it with the owner of the server, and remove the membership if nobody asked.
+    logic: {query: "source_type:linux action:group_member_added fields.group:sudo,wheel,admin,docker,root", group_by: [host, target_user]}
+    tests:
+      fires:
+        - [{source_type: linux, action: group_member_added, fields: {group: sudo}}]
+      quiet:
+        - [{source_type: linux, action: group_member_added, fields: {group: video}}]
+  - id: VGT-IDEN-007
+    name: Password of an administrator reset by another user
+    severity: medium
+    confidence: 60
+    mitre: [T1098]
+    sources: [windows]
+    description: The password of an account with admin in its name was reset.
+    false_positives: Regular password changes by the help desk.
+    investigation: See which computers the account has used since the reset.
+    response: Ask the administrator whether they wanted this.
+    logic: {query: "source_type:windows event_code:4724 target_user:*admin*", group_by: [target_user, user]}
+    tests:
+      fires:
+        - [{source_type: windows, event_code: "4724", action: password_changed, target_user: administrator}]
+      quiet:
+        - [{source_type: windows, event_code: "4723", action: password_changed, target_user: administrator}]
+  - id: VGT-IDEN-008
+    name: Repeated failures to gain higher rights
+    severity: medium
+    confidence: 65
+    mitre: [T1548.003]
+    sources: [linux]
+    description: Five failed uses of sudo or su on one host within ten minutes.
+    false_positives: A user who is new to the server.
+    investigation: See how the user signed in, and which commands were tried.
+    response: Ask the user. If it was not them, lock the account.
+    logic: {query: "source_type:linux action:privilege_use outcome:failure", group_by: [host, user], threshold: 5, window_minutes: 10}
+    tests:
+      fires:
+        - [{source_type: linux, action: privilege_use, outcome: failure, repeat: 5, every: 30}]
+      quiet:
+        - [{source_type: linux, action: privilege_use, outcome: success, repeat: 9, every: 30}]

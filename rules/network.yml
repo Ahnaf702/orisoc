@@ -1,0 +1,200 @@
+# Traffic: known-bad addresses, forbidden protocols, command and control, exfiltration
+defaults:
+  sources: [flow, fortigate, paloalto, cisco, linux]
+  event: {category: network, action: connection_allowed, outcome: success, src_ip: 10.0.5.20, dst_ip: 203.0.113.5, dst_port: 443, protocol: tcp, direction: outbound}
+rules:
+  - id: VGT-NETW-001
+    name: Traffic to or from a known-bad address
+    severity: high
+    confidence: 80
+    mitre: [T1071]
+    description: An event matched an indicator from threat intelligence, and nothing blocked it.
+    false_positives: Old indicators, and shared addresses of large providers.
+    investigation: Look up the indicator, and see which other computers contacted it.
+    response: Isolate the internal host, then find the process that made the connection.
+    suppress_minutes: 240
+    logic: {query: "threat_indicator:* -outcome:failure", group_by: [threat_indicator, src_ip]}
+    tests:
+      fires:
+        - [{threat_indicator: 203.0.113.5, threat_score: 90}]
+      quiet:
+        - [{threat_indicator: 203.0.113.5, outcome: failure}]
+        - [{}]
+  - id: VGT-NETW-002
+    name: Large upload to the internet
+    severity: medium
+    confidence: 60
+    mitre: [T1048, T1567]
+    description: One internal address sent more than 1 GB to one external address within an hour.
+    false_positives: Backups to the cloud, and video meetings with recordings.
+    investigation: See whom the destination belongs to, and what the user did before.
+    response: Check the destination and the user. Backups to the cloud are a common harmless cause.
+    suppress_minutes: 720
+    logic: {query: "direction:outbound bytes_out>0", group_by: [src_ip, dst_ip], metric: sum, field: bytes_out, threshold: 1000000000, window_minutes: 60}
+    tests:
+      fires:
+        - [{bytes_out: 300000000, repeat: 4, every: 300}]
+      quiet:
+        - [{bytes_out: 1000000, repeat: 50, every: 30}]
+  - id: VGT-NETW-003
+    name: Prohibited protocol leaves the network
+    severity: high
+    confidence: 75
+    mitre: [T1048, T1021]
+    description: File sharing, remote desktop, databases or Telnet from the inside to the internet.
+    false_positives: A few cloud services. Allow them by address.
+    investigation: SMB to the internet also gives password hashes away.
+    response: Block these ports on the firewall for outgoing traffic.
+    suppress_minutes: 720
+    logic: {query: "category:network direction:outbound outcome:success dst_port:23,135,139,445,1433,1521,3306,3389,5432,5900", group_by: [src_ip, dst_port]}
+    tests:
+      fires:
+        - [{dst_port: 445}]
+      quiet:
+        - [{dst_port: 443}]
+        - [{dst_port: 445, outcome: failure}]
+  - id: VGT-NETW-004
+    name: Prohibited protocol comes in from the internet
+    severity: critical
+    confidence: 80
+    mitre: [T1133, T1190]
+    description: The firewall let file sharing, remote desktop, a database or Telnet in from the internet.
+    false_positives: Services that are published on purpose.
+    investigation: Look for logons on the target from this address.
+    response: Close the port on the firewall.
+    suppress_minutes: 720
+    logic: {query: "category:network direction:inbound outcome:success action:connection_allowed dst_port:23,135,139,445,1433,1521,3306,3389,5432,5900,6379,9200,27017", group_by: [dst_ip, dst_port]}
+    tests:
+      fires:
+        - [{direction: inbound, src_ip: 203.0.113.5, dst_ip: 10.0.1.5, dst_port: 3389}]
+      quiet:
+        - [{direction: inbound, src_ip: 203.0.113.5, dst_ip: 10.0.1.5, dst_port: 443}]
+  - id: VGT-NETW-005
+    name: Regular connections to one external address
+    severity: medium
+    confidence: 50
+    mitre: [T1071.001, T1573]
+    description: 100 or more small connections from one computer to one address and port in an hour.
+    false_positives: Update checks, chat clients and monitoring. Exclude the addresses that you know.
+    investigation: Even distances in time point to malware that asks for orders.
+    response: Find the process on the computer that makes the connections.
+    suppress_minutes: 1440
+    logic: {query: "category:network direction:outbound outcome:success -dst_port:53,80,123,443 bytes_out<5000", group_by: [src_ip, dst_ip, dst_port], threshold: 100, window_minutes: 60}
+    tests:
+      fires:
+        - [{dst_port: 8443, bytes_out: 300, repeat: 100, every: 30}]
+      quiet:
+        - [{dst_port: 8443, bytes_out: 300, repeat: 40, every: 60}]
+  - id: VGT-NETW-006
+    name: Port of a common attack tool
+    severity: medium
+    confidence: 50
+    mitre: [T1571]
+    description: Outgoing traffic to a port that remote access malware uses by default.
+    false_positives: Any other service on these ports.
+    investigation: Look up the address, and find the process.
+    response: Block the address if nobody knows it.
+    suppress_minutes: 720
+    logic: {query: "category:network direction:outbound outcome:success dst_port:4444,5555,1337,31337,6666,6667,50050", group_by: [src_ip, dst_ip]}
+    tests:
+      fires:
+        - [{dst_port: 4444}]
+      quiet:
+        - [{dst_port: 8080}]
+  - id: VGT-NETW-007
+    name: DNS tunnel
+    severity: high
+    confidence: 55
+    mitre: [T1071.004, T1048.003]
+    sources: [windows, suricata, json]
+    description: One computer asked for 500 or more different names with several levels in ten minutes.
+    false_positives: Mail servers that check block lists, and DNS servers that answer for others.
+    investigation: Look at the names. A tunnel uses one domain with random-looking parts in front.
+    response: Block the domain and find the process.
+    suppress_minutes: 240
+    logic: {query: "action:dns_query domain:*.*.*", group_by: [host], metric: distinct, field: domain, threshold: 500, window_minutes: 10}
+    tests:
+      fires:
+        - [{action: dns_query, category: dns, host: ws-021, repeat: 500, every: 1, vary: domain}]
+      quiet:
+        - [{action: dns_query, category: dns, host: ws-021, domain: www.example.com, repeat: 900, every: 0.5}]
+  - id: VGT-NETW-008
+    name: Traffic to the Tor network
+    severity: medium
+    confidence: 65
+    mitre: [T1090.003]
+    description: Connections to the usual ports of Tor relays, or a query for an onion address.
+    false_positives: Research by the security team.
+    investigation: Look for tor.exe or a browser with Tor on the computer.
+    response: Ask the user, and block the ports.
+    suppress_minutes: 720
+    logic: {query: "category:network direction:outbound outcome:success dst_port:9001,9030,9050,9150", group_by: [src_ip]}
+    tests:
+      fires:
+        - [{dst_port: 9001}]
+      quiet:
+        - [{dst_port: 9000}]
+  - id: VGT-NETW-009
+    name: Mail sent past the mail server
+    severity: medium
+    confidence: 65
+    mitre: [T1071.003, T1048]
+    description: 20 or more connections to port 25 on the internet from one computer in ten minutes.
+    false_positives: Your mail servers. Exclude their addresses.
+    investigation: Malware that sends spam does this.
+    response: Block port 25 for all but the mail servers, and scan the computer.
+    suppress_minutes: 720
+    logic: {query: "category:network direction:outbound dst_port:25", group_by: [src_ip], threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{dst_port: 25, repeat: 20, every: 10, vary: dst_ip}]
+      quiet:
+        - [{dst_port: 587, repeat: 20, every: 10}]
+  - id: VGT-NETW-010
+    name: ICMP carries data
+    severity: medium
+    confidence: 55
+    mitre: [T1095]
+    sources: [flow]
+    description: More than 20 MB of ICMP from one address within an hour.
+    false_positives: Tests of the network.
+    investigation: Ordinary pings are 64 bytes each.
+    response: Find the process on the computer.
+    logic: {query: "category:network protocol:icmp,icmp6 bytes_out>0", group_by: [src_ip, dst_ip], metric: sum, field: bytes_out, threshold: 20000000, window_minutes: 60}
+    tests:
+      fires:
+        - [{protocol: icmp, bytes_out: 3000000, repeat: 8, every: 60}]
+      quiet:
+        - [{protocol: icmp, bytes_out: 6400, repeat: 60, every: 30}]
+  - id: VGT-NETW-011
+    name: Industrial protocol leaves its zone
+    severity: critical
+    confidence: 70
+    mitre: [T0885, T0886]
+    description: Modbus, S7, DNP3, EtherNet/IP or IEC 104 traffic to or from the internet.
+    false_positives: Remote maintenance by the vendor. It belongs into a VPN.
+    investigation: Find the controller behind the internal address.
+    response: Close the path on the firewall, together with the plant operator.
+    suppress_minutes: 720
+    logic: {query: "category:network direction:outbound,inbound outcome:success dst_port:102,502,2404,20000,44818", group_by: [src_ip, dst_ip]}
+    tests:
+      fires:
+        - [{direction: inbound, src_ip: 203.0.113.5, dst_ip: 10.9.0.5, dst_port: 502}]
+      quiet:
+        - [{direction: internal, src_ip: 10.9.0.1, dst_ip: 10.9.0.5, dst_port: 502}]
+  - id: VGT-NETW-012
+    name: Flood of denied connections
+    severity: medium
+    confidence: 60
+    mitre: [T1498, T1046]
+    description: 5,000 or more denied connections from one address within five minutes.
+    false_positives: A wrong firewall rule after a change.
+    investigation: See whether one target or many are affected.
+    response: Block the address before the firewall if it is external.
+    suppress_minutes: 240
+    logic: {query: "action:connection_denied", group_by: [src_ip], threshold: 5000, window_minutes: 5}
+    tests:
+      fires:
+        - [{action: connection_denied, outcome: failure, repeat: 5000, every: 0.05}]
+      quiet:
+        - [{action: connection_denied, outcome: failure, repeat: 900, every: 0.3}]
