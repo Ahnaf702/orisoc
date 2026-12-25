@@ -61,7 +61,7 @@ export function App() {
     <SessionContext.Provider value={session.data}>
       <div className="shell">
         <nav className="rail" aria-label="Main">
-          <span className="brand">Eventscope</span>
+          <span className="brand">Vigitara</span>
           <div className="rail-links" ref={links}>
             {GROUPS.map((group) => ({ group, items: pages.filter((p) => p.group === group) }))
               .filter(({ items }) => items.length > 0)

@@ -21,7 +21,7 @@ export function Login() {
   return (
     <main className="login">
       <form onSubmit={submit}>
-        <h1>Eventscope</h1>
+        <h1>Vigitara</h1>
         <p>Sign in to see alerts, logs and business events.</p>
         <Field label="Email">
           {(id) => (

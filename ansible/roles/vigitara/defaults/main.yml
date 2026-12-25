@@ -1,0 +1,47 @@
+# The address of the web app, without https://
+vigitara_domain: "{{ ansible_facts.fqdn }}"
+
+# --- First administrator ---
+vigitara_admin_email: ""
+vigitara_admin_name: Administrator
+vigitara_admin_password: ""
+
+# --- HTTPS ---
+# Files on the machine that runs Ansible. Empty: a self-signed certificate is created.
+vigitara_tls_cert: ""
+vigitara_tls_key: ""
+vigitara_self_signed_days: 825
+
+# --- Network ---
+vigitara_http_port: 80
+vigitara_https_port: 443
+vigitara_syslog_port: 514
+vigitara_syslog_tls_port: 6514
+# Docker opens its ports past UFW, so these lists are enforced with Docker's own firewall chain.
+# An empty list allows everybody.
+vigitara_syslog_networks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+vigitara_web_networks: []
+
+# --- Data ---
+# Synthetic data and public demo accounts. For a trial only.
+vigitara_demo: false
+# Any other setting of .env.example, for example {OPENCTI_URL: "https://..."}
+vigitara_settings: {}
+
+# --- Backup ---
+vigitara_backup_enabled: true
+vigitara_backup_dir: /var/backups/vigitara
+vigitara_backup_time: "*-*-* 02:30:00"
+vigitara_backup_keep_days: 14
+# Also stores the settings file with all secrets next to the backups.
+vigitara_backup_settings: false
+
+# --- Build ---
+# Extra "docker compose build" arguments, for example for a company proxy:
+# [--build-arg, "HTTPS_PROXY=http://proxy.company.example:3128"]
+vigitara_build_args: []
+vigitara_keep_releases: 3
+
+# --- Paths ---
+vigitara_home: /opt/vigitara
+vigitara_config: /etc/vigitara

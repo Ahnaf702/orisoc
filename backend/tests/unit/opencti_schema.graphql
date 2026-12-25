@@ -1,4 +1,4 @@
-# The part of the OpenCTI GraphQL schema that Eventscope uses, reduced from
+# The part of the OpenCTI GraphQL schema that Vigitara uses, reduced from
 # opencti-platform/opencti-graphql/config/schema/opencti.graphql and
 # src/modules/indicator/indicator.graphql at tag 7.261224.0 (Apache-2.0, Copyright Filigran SAS).
 

@@ -4,7 +4,7 @@
 # leaves the chain DOCKER-USER to the administrator. These rules use the port that the sender
 # asked for, because the packet already has the port inside the container.
 set -eu
-chain=EVENTSCOPE
+chain=VIGITARA
 
 clear_rules() {
     for tool in iptables ip6tables; do
@@ -39,12 +39,12 @@ for tool in iptables ip6tables; do
     "$tool" -w -N "$chain"
     "$tool" -w -I DOCKER-USER -j "$chain"
 done
-{% if eventscope_syslog_networks %}
-limit udp {{ eventscope_syslog_port }} {{ eventscope_syslog_networks | join(' ') }}
-limit tcp {{ eventscope_syslog_port }} {{ eventscope_syslog_networks | join(' ') }}
-limit tcp {{ eventscope_syslog_tls_port }} {{ eventscope_syslog_networks | join(' ') }}
+{% if vigitara_syslog_networks %}
+limit udp {{ vigitara_syslog_port }} {{ vigitara_syslog_networks | join(' ') }}
+limit tcp {{ vigitara_syslog_port }} {{ vigitara_syslog_networks | join(' ') }}
+limit tcp {{ vigitara_syslog_tls_port }} {{ vigitara_syslog_networks | join(' ') }}
 {% endif %}
-{% if eventscope_web_networks %}
-limit tcp {{ eventscope_https_port }} {{ eventscope_web_networks | join(' ') }}
-limit tcp {{ eventscope_http_port }} {{ eventscope_web_networks | join(' ') }}
+{% if vigitara_web_networks %}
+limit tcp {{ vigitara_https_port }} {{ vigitara_web_networks | join(' ') }}
+limit tcp {{ vigitara_http_port }} {{ vigitara_web_networks | join(' ') }}
 {% endif %}

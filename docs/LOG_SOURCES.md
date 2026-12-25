@@ -80,13 +80,13 @@ With Ansible, for many servers. The logs are encrypted and wait on disk while th
 
 ```sh
 # The server's certificate, or the CA that signed it
-scp siem.company.example:/etc/eventscope/certs/server.crt files/siem-ca.crt
+scp siem.company.example:/etc/vigitara/certs/server.crt files/siem-ca.crt
 
 ansible-playbook forward-logs.yml -i inventory.ini \
   -e forwarder_server=siem.company.example -e forwarder_ca_cert=files/siem-ca.crt
 ```
 
-By hand: copy `agents/rsyslog/60-eventscope.conf` to `/etc/rsyslog.d/`, install `rsyslog-gnutls`, change
+By hand: copy `agents/rsyslog/60-vigitara.conf` to `/etc/rsyslog.d/`, install `rsyslog-gnutls`, change
 the server name and restart rsyslog.
 
 To see commands that people run, install auditd with rules for `execve`, and forward its log.

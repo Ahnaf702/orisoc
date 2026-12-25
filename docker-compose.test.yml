@@ -1,5 +1,5 @@
 # A throwaway ClickHouse for integration tests and benchmarks on this machine.
-name: eventscope-test
+name: vigitara-test
 
 services:
   clickhouse:

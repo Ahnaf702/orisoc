@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-Eventscope becomes a SOC and SIEM platform. The analytics features stay as they were.
+Vigitara becomes a SOC and SIEM platform. The analytics features stay as they were.
 
 **Added**
 

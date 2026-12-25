@@ -52,7 +52,7 @@ Email = Annotated[
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 MIN_PASSWORD = 12
 ALGORITHM = "HS256"
-ISSUER = "eventscope"
+ISSUER = "vigitara"
 
 
 class User(BaseModel):

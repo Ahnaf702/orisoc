@@ -20,11 +20,11 @@ disabled, not deleted, so that the audit log keeps its names.
 Locked out? Create another administrator on the server:
 
 ```sh
-sudo eventscope run --rm -it backend python -m app.cli.create_admin you@company.example "Your Name"
+sudo vigitara run --rm -it backend python -m app.cli.create_admin you@company.example "Your Name"
 ```
 
 There is no single sign-on and no second factor. Restrict who can reach the web app with
-`eventscope_web_networks`, or put a proxy with single sign-on in front of it.
+`vigitara_web_networks`, or put a proxy with single sign-on in front of it.
 
 ## Log sources
 
@@ -40,13 +40,13 @@ parsed. Details are in [Log sources](LOG_SOURCES.md).
 
 ## Storage
 
-Watch the free space on the disk with Docker's data, `/var/lib/docker`. Eventscope raises no alert when a
+Watch the free space on the disk with Docker's data, `/var/lib/docker`. Vigitara raises no alert when a
 disk fills up. At 90% ClickHouse still works; when it is full, new events wait in the collector's spool
 (1 GB) and are then lost.
 
 ```sh
 df -h /var/lib/docker
-sudo eventscope exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "
+sudo vigitara exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "
   SELECT source_name, formatReadableQuantity(count()) AS events, formatReadableSize(sum(length(raw))) AS text
   FROM analytics.security_events WHERE timestamp > now() - INTERVAL 1 DAY GROUP BY 1 ORDER BY count() DESC FORMAT Pretty"'
 ```
@@ -59,9 +59,9 @@ servers. Shorter retention is the second step.
 Under Log sources, Services shows if the collector and the detector are running. On the server:
 
 ```sh
-sudo eventscope ps
-sudo eventscope verify
-sudo eventscope logs --since 1h detector | grep ERROR
+sudo vigitara ps
+sudo vigitara verify
+sudo vigitara logs --since 1h detector | grep ERROR
 ```
 
 | Service | If it stops |
@@ -85,6 +85,6 @@ records but not change them.
 | Every | Do |
 |---|---|
 | Day | Look at silent sources and failed rules |
-| Week | Check that the backup ran: `systemctl status eventscope-backup` |
-| Month | `sudo apt upgrade`, and [upgrade](UPGRADING.md) Eventscope. Review accounts. |
+| Week | Check that the backup ran: `systemctl status vigitara-backup` |
+| Month | `sudo apt upgrade`, and [upgrade](UPGRADING.md) Vigitara. Review accounts. |
 | Three months | Restore a backup on a test machine. Review the rules with the analysts. |

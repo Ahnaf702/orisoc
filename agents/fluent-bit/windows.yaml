@@ -1,8 +1,8 @@
 # C:\Program Files\fluent-bit\conf\fluent-bit.yaml on a Windows computer.
 # The service account must be allowed to read the Security log; Local System is.
 env:
-  EVENTSCOPE_HOST: siem.company.example
-  EVENTSCOPE_KEY: esl_replace_me
+  VIGITARA_HOST: siem.company.example
+  VIGITARA_KEY: esl_replace_me
 
 service:
   flush: 2
@@ -22,14 +22,14 @@ pipeline:
   outputs:
     - name: http
       match: '*'
-      host: ${EVENTSCOPE_HOST}
+      host: ${VIGITARA_HOST}
       port: 443
       uri: /api/v1/logs
       format: json_lines
       json_date_key: date
       json_date_format: iso8601
       compress: gzip
-      header: Authorization Bearer ${EVENTSCOPE_KEY}
+      header: Authorization Bearer ${VIGITARA_KEY}
       tls: on
       tls.verify: on
       retry_limit: no_limits

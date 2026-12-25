@@ -4,7 +4,7 @@
 #      Azure Monitor, Activity log, Export: stream the activity log to it.
 #   2. Create a shared access policy with the Listen right, and put its connection string and
 #      the key into /etc/vector/secrets.json. Then run "vector validate".
-# Each message is a JSON object with a list "records". Eventscope opens the list itself.
+# Each message is a JSON object with a list "records". Vigitara opens the list itself.
 data_dir: /var/lib/vector
 
 # {"key": "esl_...", "event_hub": "Endpoint=sb://..."}, readable by the vector user only
@@ -31,7 +31,7 @@ sources:
       codec: bytes
 
 sinks:
-  eventscope:
+  vigitara:
     type: http
     inputs: [event_hub]
     uri: https://siem.company.example/api/v1/logs
@@ -55,4 +55,4 @@ sinks:
       when_full: block
     # For a private CA or a self-signed certificate:
     # tls:
-    #   ca_file: /etc/vector/eventscope-ca.crt
+    #   ca_file: /etc/vector/vigitara-ca.crt

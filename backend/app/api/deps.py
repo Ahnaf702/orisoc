@@ -27,7 +27,7 @@ from app.siem.soc import SocService
 from app.siem.sources import PipelineRuntime, SourceService
 from app.siem.summary import AlertSummarizer
 
-COOKIE = "eventscope_session"
+COOKIE = "vigitara_session"
 CSRF_HEADER = "x-requested-with"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 

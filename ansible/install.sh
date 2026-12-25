@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install or upgrade Eventscope on this Ubuntu server.
+# Install or upgrade Vigitara on this Ubuntu server.
 #
 #   cp vars.example.yml vars.yml     # change the values
 #   sudo ./install.sh                # further arguments go to ansible-playbook

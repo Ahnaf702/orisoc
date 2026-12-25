@@ -1,5 +1,5 @@
 - name: Apply the buffer size
-  ansible.builtin.command: sysctl -p /etc/sysctl.d/60-eventscope.conf
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/60-vigitara.conf
   changed_when: true
 
 - name: Reload systemd
@@ -8,11 +8,11 @@
 
 - name: Apply the firewall
   ansible.builtin.systemd_service:
-    name: eventscope-firewall
+    name: vigitara-firewall
     state: restarted
     daemon_reload: true
 
 - name: Restart services that read the certificate
-  ansible.builtin.command: /usr/local/bin/eventscope restart frontend collector
+  ansible.builtin.command: /usr/local/bin/vigitara restart frontend collector
   changed_when: true
-  when: eventscope_previous.stat.exists  # otherwise they have just started with it
+  when: vigitara_previous.stat.exists  # otherwise they have just started with it

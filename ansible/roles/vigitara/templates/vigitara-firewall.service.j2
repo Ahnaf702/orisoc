@@ -1,17 +1,17 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Eventscope firewall rules for Docker's ports
+Description=Vigitara firewall rules for Docker's ports
 # Docker creates its chain at every start, so the rules follow it.
 Requires=docker.service
 After=docker.service
 PartOf=docker.service
-Before=eventscope.service
+Before=vigitara.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart={{ eventscope_config }}/firewall.sh start
-ExecStop={{ eventscope_config }}/firewall.sh stop
+ExecStart={{ vigitara_config }}/firewall.sh start
+ExecStop={{ vigitara_config }}/firewall.sh stop
 
 [Install]
 WantedBy=multi-user.target docker.service

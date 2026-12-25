@@ -64,7 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         services.db.close()
 
     app = FastAPI(
-        title="Eventscope API",
+        title="Vigitara API",
         version=__version__,
         lifespan=lifespan,
         docs_url=None if settings.app_env == "production" else "/api/docs",

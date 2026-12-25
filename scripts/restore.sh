@@ -1,7 +1,7 @@
 #!/bin/sh
 # Replace all data with a backup from scripts/backup.sh.
 #
-#   ./scripts/restore.sh backups/eventscope-20261225T023000Z.zip [--yes]
+#   ./scripts/restore.sh backups/vigitara-20261225T023000Z.zip [--yes]
 #
 # The collector keeps receiving during the restore. Its logs wait on disk and are added after.
 # The present data stays until the restore has worked, so there must be room for both.
@@ -38,7 +38,7 @@ docker compose cp "$file" clickhouse:/backups/restore.zip > /dev/null
 docker compose exec -T -u root clickhouse chown clickhouse:clickhouse /backups/restore.zip
 
 # The collector writes to its disk spool while it may not insert. "migrate" gives the right back.
-query "REVOKE INSERT ON analytics.security_events FROM eventscope_ingest" || true
+query "REVOKE INSERT ON analytics.security_events FROM vigitara_ingest" || true
 
 undo() {
     echo "The restore failed. Putting the earlier data back." >&2

@@ -4,7 +4,7 @@ Settings are environment variables. `.env.example` lists all of them with commen
 
 | Installation | Where to change them |
 |---|---|
-| Ansible | `eventscope_settings` in `vars.yml`, then run the playbook. Values that you do not list there can also be changed in `/etc/eventscope/eventscope.env`, followed by `sudo eventscope up -d`. |
+| Ansible | `vigitara_settings` in `vars.yml`, then run the playbook. Values that you do not list there can also be changed in `/etc/vigitara/vigitara.env`, followed by `sudo vigitara up -d`. |
 | Compose | `.env`, then `docker compose up -d` |
 
 Log sources, rules, formats, indicators, event schemas and users are not settings. They are changed in the

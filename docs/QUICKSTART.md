@@ -11,17 +11,17 @@ five minutes, mostly for downloads.
 
 ## 1. Get the code
 
-Copy or clone this repository to the server, for example to `~/eventscope`.
+Copy or clone this repository to the server, for example to `~/vigitara`.
 
 ## 2. Set the domain and the administrator
 
 ```sh
-cd ~/eventscope/ansible
+cd ~/vigitara/ansible
 cp vars.example.yml vars.yml
 nano vars.yml
 ```
 
-Set `eventscope_domain` and `eventscope_admin_email`. Check `eventscope_syslog_networks`: only these
+Set `vigitara_domain` and `vigitara_admin_email`. Check `vigitara_syslog_networks`: only these
 networks can send syslog.
 
 ## 3. Install
@@ -39,12 +39,12 @@ ok    UDP and TCP messages are stored (2 of 2)
 Everything works.
 ```
 
-Run them again at any time with `sudo eventscope verify`.
+Run them again at any time with `sudo vigitara verify`.
 
 ## 4. Sign in
 
 ```sh
-sudo cat /etc/eventscope/admin-password
+sudo cat /etc/vigitara/admin-password
 ```
 
 Open `https://siem.company.example`. The browser warns about the certificate, because it is

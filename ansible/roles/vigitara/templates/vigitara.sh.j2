@@ -1,16 +1,16 @@
 #!/bin/sh
 # {{ ansible_managed }}
 # Runs "docker compose" for the installed release, plus a few commands of its own:
-#   eventscope ps | logs -f backend | restart collector | ...
-#   eventscope verify | backup | restore FILE
+#   vigitara ps | logs -f backend | restart collector | ...
+#   vigitara verify | backup | restore FILE
 set -eu
-cd "$(readlink -f {{ eventscope_home }}/current)"
+cd "$(readlink -f {{ vigitara_home }}/current)"
 case "${1:-help}" in
     verify) exec ./scripts/verify.sh ;;
     backup)
         shift
-        KEEP_DAYS={{ eventscope_backup_keep_days | int }} WITH_ENV={{ 1 if eventscope_backup_settings else 0 }} \
-            exec ./scripts/backup.sh "${1:-{{ eventscope_backup_dir }}}" ;;
+        KEEP_DAYS={{ vigitara_backup_keep_days | int }} WITH_ENV={{ 1 if vigitara_backup_settings else 0 }} \
+            exec ./scripts/backup.sh "${1:-{{ vigitara_backup_dir }}}" ;;
     restore) shift; exec ./scripts/restore.sh "$@" ;;
     help) sed -n '3,6s/^# \{0,1\}//p' "$0" ;;
     *) exec docker compose "$@" ;;

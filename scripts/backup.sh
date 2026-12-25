@@ -13,7 +13,7 @@ mkdir -p "$folder"
 folder=$(cd "$folder" && pwd)
 cd "$(dirname "$0")/.."
 umask 077
-name="eventscope-$(date -u +%Y%m%dT%H%M%SZ)"
+name="vigitara-$(date -u +%Y%m%dT%H%M%SZ)"
 
 query() {
     docker compose exec -T clickhouse sh -c \
@@ -37,6 +37,6 @@ if [ "${WITH_ENV:-0}" = 1 ]; then cp .env "$folder/$name.env"; fi
 
 keep=${KEEP_DAYS:-14}
 if [ "$keep" -gt 0 ]; then
-    find "$folder" -maxdepth 1 -type f -name 'eventscope-*Z.*' -mtime "+$keep" -delete
+    find "$folder" -maxdepth 1 -type f -name 'vigitara-*Z.*' -mtime "+$keep" -delete
 fi
 echo "Saved $folder/$name.zip ($(du -h "$folder/$name.zip" | cut -f1))"

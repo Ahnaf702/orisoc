@@ -5,12 +5,12 @@
 Get the new code, and run the same command as for the installation:
 
 ```sh
-cd ~/eventscope && git pull
-sudo eventscope backup
+cd ~/vigitara && git pull
+sudo vigitara backup
 cd ansible && sudo ./install.sh
 ```
 
-New settings are added to `/etc/eventscope/eventscope.env`, and yours stay. The new images are built
+New settings are added to `/etc/vigitara/vigitara.env`, and yours stay. The new images are built
 while the old version runs. Then the services restart, which takes less than a minute. Syslog that
 arrives by UDP during the restart of the collector is lost; TCP senders reconnect.
 
@@ -40,16 +40,16 @@ run with the sample data of 0.1.0: all 117,807 events, the users and their passw
 it.
 
 If you installed 0.1.0 with Compose and want to move to the Ansible installation, make a backup, install
-with Ansible, and run `sudo eventscope restore FILE`.
+with Ansible, and run `sudo vigitara restore FILE`.
 
 ## Go back
 
 Migrations are not undone. To return to the version before, restore the backup that you made with it:
 
 ```sh
-sudo ls -t /opt/eventscope/releases                       # the last three releases
-sudo ln -sfn /opt/eventscope/releases/OLD /opt/eventscope/current
-sudo eventscope restore /var/backups/eventscope/FILE.zip
+sudo ls -t /opt/vigitara/releases                       # the last three releases
+sudo ln -sfn /opt/vigitara/releases/OLD /opt/vigitara/current
+sudo vigitara restore /var/backups/vigitara/FILE.zip
 ```
 
 This also replaces everything that arrived since the backup. This path was not tested.

@@ -1,4 +1,4 @@
-# Eventscope
+# Vigitara
 
 A self-hosted security operations platform (SOC and SIEM) with event analytics, on ClickHouse. It
 collects logs, brings them into one format, finds attacks across sources, and raises alerts. Analysts
@@ -33,7 +33,7 @@ Stack: Python 3.12, FastAPI, ClickHouse 26.8 LTS, React, TypeScript, Docker Comp
 ## Install on Ubuntu Server 22.04 or 24.04
 
 ```sh
-cd eventscope/ansible
+cd vigitara/ansible
 cp vars.example.yml vars.yml          # set the domain and the administrator
 sudo ./install.sh
 ```
@@ -59,7 +59,7 @@ days of security logs with a simulated intrusion. The alerts appear within two m
 | `analyst@example.com` | analyst | Also alerts, logs, look-ups, exports, Ask and imports |
 | `admin@example.com` | admin | Also rules, log sources, indicators, users, schemas and the audit log |
 
-All three use the password in `DEMO_PASSWORD`, which is `eventscope-demo` by default. These are public
+All three use the password in `DEMO_PASSWORD`, which is `vigitara-demo` by default. These are public
 credentials. The API refuses to start with them when `APP_ENV=production`.
 
 **Things to try**

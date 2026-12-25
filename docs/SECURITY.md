@@ -5,10 +5,10 @@
 | Database account | Rights |
 |---|---|
 | admin | Everything. Used by the `migrate` job only; the API never receives it. |
-| `eventscope_rw` | Insert events and metadata, read, change `retention_days`. Cannot delete or alter anything else. |
-| `eventscope_ro` | Read `analytics`, with time and memory limits |
-| `eventscope_ai` | Read the columns in `app/ai/catalog.py`, read-only, with fixed limits and an hourly quota |
-| `eventscope_ingest` | Add security events. Read log sources, formats and indicators. The collector has no other account. |
+| `vigitara_rw` | Insert events and metadata, read, change `retention_days`. Cannot delete or alter anything else. |
+| `vigitara_ro` | Read `analytics`, with time and memory limits |
+| `vigitara_ai` | Read the columns in `app/ai/catalog.py`, read-only, with fixed limits and an hourly quota |
+| `vigitara_ingest` | Add security events. Read log sources, formats and indicators. The collector has no other account. |
 
 Passwords are hashed with Argon2. The web app uses an HttpOnly, SameSite=Strict cookie, and changes
 also need a custom header against cross-site requests. A new role, a new password, a disabled account

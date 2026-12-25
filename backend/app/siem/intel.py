@@ -185,7 +185,7 @@ class VirusTotalProvider:
 
 
 OBSERVABLE_QUERY = """
-query EventscopeObservable($filters: FilterGroup) {
+query VigitaraObservable($filters: FilterGroup) {
   stixCyberObservables(first: 1, filters: $filters) {
     edges { node {
       id entity_type observable_value x_opencti_score x_opencti_description
@@ -197,7 +197,7 @@ query EventscopeObservable($filters: FilterGroup) {
 }
 """
 INDICATOR_QUERY = """
-query EventscopeIndicators($first: Int, $after: ID, $filters: FilterGroup) {
+query VigitaraIndicators($first: Int, $after: ID, $filters: FilterGroup) {
   indicators(first: $first, after: $after, filters: $filters, orderBy: modified, orderMode: asc) {
     pageInfo { hasNextPage endCursor }
     edges { node {

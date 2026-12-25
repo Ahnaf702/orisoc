@@ -13,11 +13,11 @@
     StreamDriverMode="1"
     StreamDriverAuthMode="x509/name"
     StreamDriverPermittedPeers="{{ forwarder_server_name }}"
-    StreamDriver.CAFile="/etc/ssl/certs/eventscope-ca.pem"
+    StreamDriver.CAFile="/etc/ssl/certs/vigitara-ca.pem"
 {% endif %}
     template="RSYSLOG_SyslogProtocol23Format"
     queue.type="LinkedList"
-    queue.filename="eventscope"
+    queue.filename="vigitara"
     queue.maxDiskSpace="1g"
     queue.saveOnShutdown="on"
     action.resumeRetryCount="-1"

@@ -15,11 +15,11 @@ A backup contains everything that your logs contain. Protect it like the server.
 
 ## Make a backup
 
-An Ansible installation does it every night at 02:30, and keeps 14 days in `/var/backups/eventscope`.
+An Ansible installation does it every night at 02:30, and keeps 14 days in `/var/backups/vigitara`.
 
 ```sh
-sudo eventscope backup                    # now
-systemctl list-timers eventscope-backup   # when is the next one?
+sudo vigitara backup                    # now
+systemctl list-timers vigitara-backup   # when is the next one?
 ```
 
 With Compose only: `./scripts/backup.sh FOLDER`, from a cron job. `KEEP_DAYS` sets how long backups are
@@ -34,7 +34,7 @@ which can store differences only.
 ## Restore
 
 ```sh
-sudo eventscope restore /var/backups/eventscope/eventscope-20261225T023000Z.zip
+sudo vigitara restore /var/backups/vigitara/vigitara-20261225T023000Z.zip
 ```
 
 The script checks the file, stops the web app and the detector, and replaces all data. The data from
@@ -49,7 +49,7 @@ This was tested with the demo data, with syslog arriving at the same time, and w
 1. Install the same version, or a newer one, on the new server.
 2. Copy the backup file to it, and restore it as above. The new server has its own secrets, and the restore
    keeps them.
-3. Copy your settings from the old `eventscope.env`: OpenCTI, VirusTotal, language model, webhook.
+3. Copy your settings from the old `vigitara.env`: OpenCTI, VirusTotal, language model, webhook.
 4. Install the certificate.
 5. Point the DNS name to the new server. Agents and log sources keep working with their keys.
 
@@ -71,11 +71,11 @@ If the machine was turned off during a restore, the earlier data is in `analytic
 `app_before_restore`. To go back to it:
 
 ```sh
-sudo eventscope up -d clickhouse
-sudo eventscope exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --multiquery --query "
+sudo vigitara up -d clickhouse
+sudo vigitara exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --multiquery --query "
   DROP DATABASE IF EXISTS analytics SYNC; RENAME DATABASE analytics_before_restore TO analytics;
   DROP DATABASE IF EXISTS app SYNC;       RENAME DATABASE app_before_restore TO app;"'
-sudo eventscope up -d
+sudo vigitara up -d
 ```
 
 Check with `SHOW DATABASES` first which of the two exist, and leave out the lines of the other.

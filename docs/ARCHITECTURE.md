@@ -1,6 +1,6 @@
 # Architecture
 
-Eventscope is one application with two kinds of data: security logs, and business and application events.
+Vigitara is one application with two kinds of data: security logs, and business and application events.
 They share the database, the web app, the accounts, the assistant and the audit log.
 
 ```mermaid
@@ -21,11 +21,11 @@ flowchart LR
 
     detector["<b>detector</b><br/>rules, OpenCTI sync,<br/>notifications"]
 
-    collector -->|"eventscope_ingest"| ch
-    intake -->|"eventscope_ingest"| ch
+    collector -->|"vigitara_ingest"| ch
+    intake -->|"vigitara_ingest"| ch
     soc --> ch
     analytics --> ch
-    assistant -->|"eventscope_ai"| ch
+    assistant -->|"vigitara_ai"| ch
     detector <--> ch
 
     subgraph ch["<b>ClickHouse</b>"]
@@ -106,7 +106,7 @@ docs/
    strict schema.
 2. The guard parses the SQL, checks it against the catalog, sets a row limit, and renders new SQL
    from the checked syntax tree.
-3. The `eventscope_ai` account runs it under limits that ClickHouse enforces.
+3. The `vigitara_ai` account runs it under limits that ClickHouse enforces.
 4. The explanation is written locally from the result. With `AI_SHARE_AGGREGATES=true`, small
    aggregated results go to the provider for this step.
 5. Question, SQL and outcome are added to the audit log.

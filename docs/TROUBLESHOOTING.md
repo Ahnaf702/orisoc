@@ -1,22 +1,22 @@
 # Troubleshooting
 
-Start with `sudo eventscope verify`, or `./scripts/verify.sh` without Ansible. It names the part that does
+Start with `sudo vigitara verify`, or `./scripts/verify.sh` without Ansible. It names the part that does
 not work. Logs are JSON, one object per line:
 
 ```sh
-sudo eventscope logs --since 30m collector | grep -E 'ERROR|WARNING'
+sudo vigitara logs --since 30m collector | grep -E 'ERROR|WARNING'
 ```
 
 Error messages in the web app have a `request_id`. Search for it in the log of `backend`.
 
-In the commands below, use `docker compose` instead of `sudo eventscope` if you installed without Ansible.
+In the commands below, use `docker compose` instead of `sudo vigitara` if you installed without Ansible.
 
 ## Logs do not arrive
 
 1. **Does the server receive them?** `sudo tcpdump -ni any port 514 or port 6514`. If nothing appears,
    look at the device, routing and firewalls in between.
-2. **Does the network rule let them in?** `sudo iptables -vL EVENTSCOPE -n`. If the DROP lines count up,
-   add the sender's network to `eventscope_syslog_networks`.
+2. **Does the network rule let them in?** `sudo iptables -vL VIGITARA -n`. If the DROP lines count up,
+   add the sender's network to `vigitara_syslog_networks`.
 3. **Does the collector see them?** Log sources, Services shows events a second. Unknown senders lists new
    addresses.
 4. **Is the time wrong?** Search a longer period. A device whose clock is more than one hour ahead gets the
@@ -40,7 +40,7 @@ In the commands below, use `docker compose` instead of `sudo eventscope` if you 
 | The test finds something, but there is no alert | The events are older than `DETECTION_BACKFILL_HOURS`, or an alert of the same group is closed and nothing new has happened since |
 | A rule shows "Problem" | Point at it to read why. Often it takes too long: search for fewer events, or raise `DASHBOARD_MAX_EXECUTION_SECONDS`. |
 | Too many alerts | Exclude harmless activity in the rule, for example `-src_ip:10.0.0.7`, or raise its number |
-| No notifications | `sudo eventscope logs detector \| grep webhook`. The severity has to be at least `ALERT_WEBHOOK_MIN_SEVERITY`. |
+| No notifications | `sudo vigitara logs detector \| grep webhook`. The severity has to be at least `ALERT_WEBHOOK_MIN_SEVERITY`. |
 
 ## Threat intelligence and assistant
 
@@ -90,7 +90,7 @@ Collect this first. It holds no passwords, but it can hold names and addresses f
 before you share it:
 
 ```sh
-sudo eventscope verify > report.txt
-sudo eventscope ps >> report.txt
-sudo eventscope logs --since 1h | grep -E 'ERROR|WARNING' | tail -n 200 >> report.txt
+sudo vigitara verify > report.txt
+sudo vigitara ps >> report.txt
+sudo vigitara logs --since 1h | grep -E 'ERROR|WARNING' | tail -n 200 >> report.txt
 ```

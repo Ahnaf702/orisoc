@@ -24,14 +24,14 @@ class ClickHouseSettings(BaseSettings):
     analytics_db: str = Field(default="analytics", pattern=IDENTIFIER)
     app_db: str = Field(default="app", pattern=IDENTIFIER)
 
-    clickhouse_rw_user: str = Field(default="eventscope_rw", pattern=IDENTIFIER)
+    clickhouse_rw_user: str = Field(default="vigitara_rw", pattern=IDENTIFIER)
     clickhouse_rw_password: SecretStr = SecretStr("")
-    clickhouse_ro_user: str = Field(default="eventscope_ro", pattern=IDENTIFIER)
+    clickhouse_ro_user: str = Field(default="vigitara_ro", pattern=IDENTIFIER)
     clickhouse_ro_password: SecretStr = SecretStr("")
-    clickhouse_ai_user: str = Field(default="eventscope_ai", pattern=IDENTIFIER)
+    clickhouse_ai_user: str = Field(default="vigitara_ai", pattern=IDENTIFIER)
     clickhouse_ai_password: SecretStr = SecretStr("")
 
-    clickhouse_ingest_user: str = Field(default="eventscope_ingest", pattern=IDENTIFIER)
+    clickhouse_ingest_user: str = Field(default="vigitara_ingest", pattern=IDENTIFIER)
     clickhouse_ingest_password: SecretStr = SecretStr("")
 
     # Enforced by ClickHouse settings profiles, not only by the API.
@@ -77,7 +77,7 @@ class CollectorSettings(ServiceSettings):
     collector_flush_seconds: float = Field(default=1.0, gt=0, le=60)
     collector_max_buffer: int = Field(default=100_000, ge=1000)
     collector_max_connections: int = Field(default=1000, ge=1)
-    spool_dir: Path = Path("/var/lib/eventscope/spool")
+    spool_dir: Path = Path("/var/lib/vigitara/spool")
     spool_max_bytes: int = Field(default=1_000_000_000, ge=0)
 
 

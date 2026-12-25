@@ -82,10 +82,10 @@ def test_cookie_session_csrf_and_logout(client: TestClient) -> None:
 
     body = {"question": "Revenue today"}
     assert client.post(f"{API}/assistant/ask", json=body).status_code == 403  # no CSRF header
-    header = {"X-Requested-With": "eventscope"}
+    header = {"X-Requested-With": "vigitara"}
     assert client.post(f"{API}/assistant/ask", json=body, headers=header).status_code == 200
 
-    token = client.cookies["eventscope_session"]
+    token = client.cookies["vigitara_session"]
     assert client.post(f"{API}/auth/logout", headers=header).status_code == 204
     reused = client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert reused.status_code == 401

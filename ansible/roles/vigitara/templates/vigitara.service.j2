@@ -1,6 +1,6 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Eventscope SIEM
+Description=Vigitara SIEM
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
@@ -8,8 +8,8 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/local/bin/eventscope up -d
-ExecStop=/usr/local/bin/eventscope stop
+ExecStart=/usr/local/bin/vigitara up -d
+ExecStop=/usr/local/bin/vigitara stop
 TimeoutStartSec=900
 TimeoutStopSec=120
 

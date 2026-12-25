@@ -1,7 +1,7 @@
 [project]
-name = "eventscope-backend"
+name = "vigitara-backend"
 version = "0.2.0"
-description = "Eventscope: SIEM, SOC and event analytics on ClickHouse"
+description = "Vigitara: SIEM, SOC and event analytics on ClickHouse"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [

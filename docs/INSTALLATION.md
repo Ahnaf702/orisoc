@@ -24,7 +24,7 @@ These are estimates, not measurements. They assume 150 bytes per event on disk, 
 after some days:
 
 ```sh
-sudo eventscope exec clickhouse sh -c 'clickhouse-client --password "$CLICKHOUSE_PASSWORD" --user "$CLICKHOUSE_USER" \
+sudo vigitara exec clickhouse sh -c 'clickhouse-client --password "$CLICKHOUSE_PASSWORD" --user "$CLICKHOUSE_USER" \
   --query "SELECT formatReadableSize(sum(bytes_on_disk)), sum(rows) FROM system.parts WHERE active AND database = '\''analytics'\''"'
 ```
 
@@ -52,45 +52,45 @@ Running it again changes only what differs. Upgrades use the same command.
 
 1. Checks the Ubuntu version and the memory.
 2. Installs Docker from the Ubuntu archive, unless a working Docker is there.
-3. Copies the release to `/opt/eventscope/releases/`, and points `/opt/eventscope/current` to it.
-4. Creates `/etc/eventscope/eventscope.env` with random secrets. They never leave the server.
-5. Creates a self-signed certificate, or installs yours, in `/etc/eventscope/certs`.
+3. Copies the release to `/opt/vigitara/releases/`, and points `/opt/vigitara/current` to it.
+4. Creates `/etc/vigitara/vigitara.env` with random secrets. They never leave the server.
+5. Creates a self-signed certificate, or installs yours, in `/etc/vigitara/certs`.
 6. Raises the limit for network buffers, so that bursts of UDP syslog are not lost.
 7. Limits who can reach the syslog ports and, if you want, the web app.
 8. Builds the images and starts the services.
 9. Creates the first administrator.
-10. Installs the systemd units `eventscope`, `eventscope-firewall` and `eventscope-backup.timer`.
+10. Installs the systemd units `vigitara`, `vigitara-firewall` and `vigitara-backup.timer`.
 
 ### Variables
 
-The most useful ones. All of them are in `ansible/roles/eventscope/defaults/main.yml`.
+The most useful ones. All of them are in `ansible/roles/vigitara/defaults/main.yml`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `eventscope_domain` | the server's name | Name in the certificate and in links |
-| `eventscope_admin_email` | empty | First administrator; empty creates none |
-| `eventscope_admin_password` | random | At least 12 characters |
-| `eventscope_tls_cert`, `eventscope_tls_key` | empty | Files of your certificate |
-| `eventscope_syslog_networks` | private networks | Who may send syslog; `[]` allows everybody |
-| `eventscope_web_networks` | `[]` | Who may open the web app; `[]` allows everybody |
-| `eventscope_https_port`, `eventscope_syslog_port` | 443, 514 | Ports on the server |
-| `eventscope_backup_dir`, `eventscope_backup_keep_days` | `/var/backups/eventscope`, 14 | Daily backup |
-| `eventscope_demo` | false | Synthetic data and public demo accounts, for a trial only |
-| `eventscope_settings` | `{}` | Any setting from [Configuration](CONFIGURATION.md) |
-| `eventscope_build_args` | `[]` | For example a proxy for the image build |
+| `vigitara_domain` | the server's name | Name in the certificate and in links |
+| `vigitara_admin_email` | empty | First administrator; empty creates none |
+| `vigitara_admin_password` | random | At least 12 characters |
+| `vigitara_tls_cert`, `vigitara_tls_key` | empty | Files of your certificate |
+| `vigitara_syslog_networks` | private networks | Who may send syslog; `[]` allows everybody |
+| `vigitara_web_networks` | `[]` | Who may open the web app; `[]` allows everybody |
+| `vigitara_https_port`, `vigitara_syslog_port` | 443, 514 | Ports on the server |
+| `vigitara_backup_dir`, `vigitara_backup_keep_days` | `/var/backups/vigitara`, 14 | Daily backup |
+| `vigitara_demo` | false | Synthetic data and public demo accounts, for a trial only |
+| `vigitara_settings` | `{}` | Any setting from [Configuration](CONFIGURATION.md) |
+| `vigitara_build_args` | `[]` | For example a proxy for the image build |
 
 Put secrets into a separate file and encrypt it with `ansible-vault encrypt secrets.vault`, then add
 `-e @secrets.vault --ask-vault-pass`.
 
-### The eventscope command
+### The vigitara command
 
 ```sh
-sudo eventscope ps                      # state of the services
-sudo eventscope logs -f collector       # follow a log
-sudo eventscope restart backend
-sudo eventscope verify                  # check everything from end to end
-sudo eventscope backup
-sudo eventscope restore FILE
+sudo vigitara ps                      # state of the services
+sudo vigitara logs -f collector       # follow a log
+sudo vigitara restart backend
+sudo vigitara verify                  # check everything from end to end
+sudo vigitara backup
+sudo vigitara restore FILE
 ```
 
 Everything else goes to `docker compose`.
@@ -98,17 +98,17 @@ Everything else goes to `docker compose`.
 ## HTTPS
 
 With a certificate from your own CA or a public one, set both files in `vars.yml` and run the
-playbook again. `eventscope_tls_cert` has to hold the whole chain.
+playbook again. `vigitara_tls_cert` has to hold the whole chain.
 
 ```yaml
-eventscope_tls_cert: files/siem.crt
-eventscope_tls_key: files/siem.key
+vigitara_tls_cert: files/siem.crt
+vigitara_tls_key: files/siem.key
 ```
 
 For Let's Encrypt, get the certificate with a DNS challenge, or with `certbot certonly --standalone`
-while `eventscope stop frontend` frees port 80. Then copy `fullchain.pem` and `privkey.pem` to
-`/etc/eventscope/certs/server.crt` and `server.key` in a deploy hook, keep the group 10001 and the mode
-0640, and run `eventscope restart frontend collector`. This path is described, not tested.
+while `vigitara stop frontend` frees port 80. Then copy `fullchain.pem` and `privkey.pem` to
+`/etc/vigitara/certs/server.crt` and `server.key` in a deploy hook, keep the group 10001 and the mode
+0640, and run `vigitara restart frontend collector`. This path is described, not tested.
 
 Syslog over TLS uses the same certificate.
 
@@ -116,14 +116,14 @@ Syslog over TLS uses the same certificate.
 
 Docker opens published ports before UFW sees the traffic, so `ufw deny 514` has no effect on them. The
 playbook therefore writes its rules into Docker's own chain `DOCKER-USER`. Look at them with
-`sudo iptables -S EVENTSCOPE`.
+`sudo iptables -S VIGITARA`.
 
 | Port | Used for | Open to |
 |---|---|---|
-| 443 tcp | Web app, API, log intake | `eventscope_web_networks` |
-| 80 tcp | Redirect to 443 | `eventscope_web_networks` |
-| 514 udp and tcp | Syslog, readable on the network | `eventscope_syslog_networks` |
-| 6514 tcp | Syslog over TLS | `eventscope_syslog_networks` |
+| 443 tcp | Web app, API, log intake | `vigitara_web_networks` |
+| 80 tcp | Redirect to 443 | `vigitara_web_networks` |
+| 514 udp and tcp | Syslog, readable on the network | `vigitara_syslog_networks` |
+| 6514 tcp | Syslog over TLS | `vigitara_syslog_networks` |
 
 Outgoing connections go only to what you configure: OpenCTI, VirusTotal, a language model, a webhook.
 ClickHouse and the collector's network for it have no route to the internet.
@@ -172,7 +172,7 @@ Docker needs the proxy to download images ([Docker's documentation](https://docs
 and the image build needs it for packages:
 
 ```yaml
-eventscope_build_args:
+vigitara_build_args:
   - --build-arg
   - HTTPS_PROXY=http://proxy.company.example:3128
 ```
@@ -183,19 +183,19 @@ trust your CA.
 ## Remove it
 
 ```sh
-sudo systemctl disable --now eventscope eventscope-firewall eventscope-backup.timer
-sudo eventscope down --volumes                    # deletes all data for good
-sudo rm -r /opt/eventscope /etc/eventscope /usr/local/bin/eventscope /etc/sysctl.d/60-eventscope.conf
-sudo rm /etc/systemd/system/eventscope*
+sudo systemctl disable --now vigitara vigitara-firewall vigitara-backup.timer
+sudo vigitara down --volumes                    # deletes all data for good
+sudo rm -r /opt/vigitara /etc/vigitara /usr/local/bin/vigitara /etc/sysctl.d/60-vigitara.conf
+sudo rm /etc/systemd/system/vigitara*
 ```
 
-Backups in `/var/backups/eventscope` stay.
+Backups in `/var/backups/vigitara` stay.
 
 ## What was tested
 
 On 25 December 2026, on Ubuntu 22.04.5 and 24.04.5 with Docker 29.1.3 and Compose 2.40.3, inside
 privileged containers with systemd: a new installation with `install.sh`, a second run without changes,
-the checks of `eventscope verify`, sign-in with the generated password, HTTPS, the scheduled backup
+the checks of `vigitara verify`, sign-in with the generated password, HTTPS, the scheduled backup
 unit and a restore. On 24.04 also: the network rules, a restart of Docker and of the whole system, and
 logs from a separate Ubuntu 22.04 system over TLS, without loss across that restart.
 

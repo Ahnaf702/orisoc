@@ -1,11 +1,11 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Eventscope backup
+Description=Vigitara backup
 Requires=docker.service
-After=eventscope.service
+After=vigitara.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/eventscope backup
+ExecStart=/usr/local/bin/vigitara backup
 Nice=10
 IOSchedulingClass=idle

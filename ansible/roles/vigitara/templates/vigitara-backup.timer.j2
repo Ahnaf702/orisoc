@@ -1,9 +1,9 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Eventscope backup every day
+Description=Vigitara backup every day
 
 [Timer]
-OnCalendar={{ eventscope_backup_time }}
+OnCalendar={{ vigitara_backup_time }}
 RandomizedDelaySec=10min
 Persistent=true
 

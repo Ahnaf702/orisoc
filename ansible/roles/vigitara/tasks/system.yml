@@ -1,19 +1,19 @@
 # Bursts of UDP syslog wait in this buffer. Linux allows 208 KB by default, which loses messages.
 - name: Allow a large receive buffer
   ansible.builtin.copy:
-    dest: /etc/sysctl.d/60-eventscope.conf
+    dest: /etc/sysctl.d/60-vigitara.conf
     content: |
-      # Eventscope: room for bursts of UDP syslog
+      # Vigitara: room for bursts of UDP syslog
       net.core.rmem_max = 33554432
     owner: root
     group: root
     mode: "0644"
   notify: Apply the buffer size
 
-- name: Install the eventscope command
+- name: Install the vigitara command
   ansible.builtin.template:
-    src: eventscope.sh.j2
-    dest: /usr/local/bin/eventscope
+    src: vigitara.sh.j2
+    dest: /usr/local/bin/vigitara
     owner: root
     group: root
     mode: "0755"
@@ -25,13 +25,13 @@
     owner: root
     group: root
     mode: "0644"
-  loop: [eventscope.service, eventscope-firewall.service, eventscope-backup.service, eventscope-backup.timer]
+  loop: [vigitara.service, vigitara-firewall.service, vigitara-backup.service, vigitara-backup.timer]
   notify: Reload systemd
 
 - name: Install the firewall rules
   ansible.builtin.template:
     src: firewall.sh.j2
-    dest: "{{ eventscope_config }}/firewall.sh"
+    dest: "{{ vigitara_config }}/firewall.sh"
     owner: root
     group: root
     mode: "0755"
@@ -39,7 +39,7 @@
 
 - name: Create the backup folder
   ansible.builtin.file:
-    path: "{{ eventscope_backup_dir }}"
+    path: "{{ vigitara_backup_dir }}"
     state: directory
     owner: root
     group: root
@@ -50,12 +50,12 @@
 
 - name: Limit who can connect, now and after a restart
   ansible.builtin.systemd_service:
-    name: eventscope-firewall
+    name: vigitara-firewall
     state: started
     enabled: true
 
 - name: Turn the daily backup on or off
   ansible.builtin.systemd_service:
-    name: eventscope-backup.timer
-    state: "{{ 'started' if eventscope_backup_enabled else 'stopped' }}"
-    enabled: "{{ eventscope_backup_enabled }}"
+    name: vigitara-backup.timer
+    state: "{{ 'started' if vigitara_backup_enabled else 'stopped' }}"
+    enabled: "{{ vigitara_backup_enabled }}"

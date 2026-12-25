@@ -41,7 +41,7 @@ async function toError(response: Response): Promise<ApiError> {
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const isForm = body instanceof FormData;
-  const headers: Record<string, string> = { "X-Requested-With": "eventscope" };
+  const headers: Record<string, string> = { "X-Requested-With": "vigitara" };
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   let response: Response;
   try {

@@ -86,13 +86,13 @@ async def intake(
     request: Request,
     services: ServicesDep,
     authorization: Annotated[str, Header()] = "",
-    x_eventscope_key: Annotated[str, Header()] = "",
+    x_vigitara_key: Annotated[str, Header()] = "",
     idempotency_key: Annotated[str | None, Header(max_length=200)] = None,
 ) -> IntakeResult:
     """Send logs with the key of an HTTP source, as `Authorization: Bearer esl_...` or in
-    `X-Eventscope-Key`. The body is JSON, one JSON object per line, or plain log lines. gzip is
+    `X-Vigitara-Key`. The body is JSON, one JSON object per line, or plain log lines. gzip is
     accepted. Records that cannot be parsed are stored as they are."""
-    key = x_eventscope_key or authorization.removeprefix("Bearer ").strip()
+    key = x_vigitara_key or authorization.removeprefix("Bearer ").strip()
     # The key is checked before the body is read, so strangers cannot use up memory.
     source = await run_in_threadpool(services.pipeline.source_for_key, key)
     body = await _read_body(request, services.settings.max_log_body_bytes)

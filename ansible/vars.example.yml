@@ -1,26 +1,26 @@
 # Copy to vars.yml and change what you need. Every setting with its default is in
-# roles/eventscope/defaults/main.yml.
+# roles/vigitara/defaults/main.yml.
 
 # The name that people type into the browser. It is used for the certificate and for links.
-eventscope_domain: siem.company.example
+vigitara_domain: siem.company.example
 
 # The first administrator. Without a password, a random one is created and written to
-# /etc/eventscope/admin-password on the server. Delete that file after the first sign-in.
-eventscope_admin_email: admin@company.example
-eventscope_admin_name: SOC Administrator
-# eventscope_admin_password: "{{ vault_admin_password }}"
+# /etc/vigitara/admin-password on the server. Delete that file after the first sign-in.
+vigitara_admin_email: admin@company.example
+vigitara_admin_name: SOC Administrator
+# vigitara_admin_password: "{{ vault_admin_password }}"
 
 # Your own certificate, as files on the machine that runs Ansible. The .crt file holds the
 # whole chain. Without them, a self-signed certificate is created.
-# eventscope_tls_cert: files/siem.crt
-# eventscope_tls_key: files/siem.key
+# vigitara_tls_cert: files/siem.crt
+# vigitara_tls_key: files/siem.key
 
 # Who may send syslog to this server, and who may open the web app.
-eventscope_syslog_networks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
-eventscope_web_networks: []        # empty: everybody who can reach the server
+vigitara_syslog_networks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+vigitara_web_networks: []        # empty: everybody who can reach the server
 
 # Any setting of .env.example. Put secrets into a file that ansible-vault encrypted.
-eventscope_settings: {}
+vigitara_settings: {}
 #   OPENCTI_URL: https://opencti.company.example
 #   OPENCTI_TOKEN: "{{ vault_opencti_token }}"
 #   VIRUSTOTAL_API_KEY: "{{ vault_virustotal_api_key }}"

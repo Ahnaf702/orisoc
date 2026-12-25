@@ -1,7 +1,7 @@
 # Integrations
 
 Everything here is off until you configure it. Change the settings in `.env`, or in
-`eventscope_settings` for an Ansible installation, then run `docker compose up -d` or the playbook.
+`vigitara_settings` for an Ansible installation, then run `docker compose up -d` or the playbook.
 
 | Integration | Tested with |
 |---|---|
@@ -26,7 +26,7 @@ OPENCTI_URL=https://opencti.company.example
 OPENCTI_TOKEN=...
 ```
 
-Create a user for Eventscope in OpenCTI with read access to the knowledge base, and use its token.
+Create a user for Vigitara in OpenCTI with read access to the knowledge base, and use its token.
 
 - **Sync.** Every `OPENCTI_SYNC_MINUTES` (60), STIX indicators with a score of at least
   `OPENCTI_MIN_SCORE` (50) are copied into the indicator list, up to `OPENCTI_MAX_INDICATORS`. After the

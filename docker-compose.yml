@@ -1,4 +1,4 @@
-name: eventscope
+name: vigitara
 
 x-ingest-connection: &ingest-connection
   CLICKHOUSE_HOST: clickhouse
@@ -66,7 +66,7 @@ x-api-environment: &api-environment
 # "migrate" builds this image. Several services that build the same image at the same time can
 # fail with "already exists".
 x-backend: &backend
-  image: eventscope-backend
+  image: vigitara-backend
   pull_policy: never
   read_only: true
   tmpfs: [/tmp]
@@ -154,7 +154,7 @@ services:
     networks: [data, syslog]
     mem_limit: 1g
     volumes:
-      - collector_spool:/var/lib/eventscope/spool
+      - collector_spool:/var/lib/vigitara/spool
       - ${CERTS_DIR:-./certs}:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-m", "app.siem.collector", "--check"]
@@ -187,7 +187,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: eventscope-frontend
+    image: vigitara-frontend
     build: ./frontend
     ports:
       - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"

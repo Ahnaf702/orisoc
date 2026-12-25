@@ -1,19 +1,19 @@
 # Checks a running installation. It sends two test messages and looks for them in ClickHouse.
-- name: Verify Eventscope
-  hosts: eventscope
+- name: Verify Vigitara
+  hosts: vigitara
   become: true
   gather_facts: false
   tasks:
     - name: Run the checks
-      ansible.builtin.command: /usr/local/bin/eventscope verify
-      register: eventscope_checks
+      ansible.builtin.command: /usr/local/bin/vigitara verify
+      register: vigitara_checks
       changed_when: false
       failed_when: false
     - name: Show the result
       ansible.builtin.debug:
-        var: eventscope_checks.stdout_lines
+        var: vigitara_checks.stdout_lines
     - name: Stop when a check failed
       ansible.builtin.assert:
-        that: eventscope_checks.rc == 0
+        that: vigitara_checks.rc == 0
         fail_msg: Some checks failed. See docs/TROUBLESHOOTING.md.
         success_msg: Everything works.
