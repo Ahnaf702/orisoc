@@ -63,11 +63,11 @@ x-api-environment: &api-environment
   AI_SHARE_AGGREGATES: ${AI_SHARE_AGGREGATES:-false}
   AI_SHARE_ALERT_CONTEXT: ${AI_SHARE_ALERT_CONTEXT:-false}
 
+# "migrate" builds this image. Several services that build the same image at the same time can
+# fail with "already exists".
 x-backend: &backend
   image: eventscope-backend
-  build:
-    context: .
-    dockerfile: backend/Dockerfile
+  pull_policy: never
   read_only: true
   tmpfs: [/tmp]
   cap_drop: [ALL]
@@ -98,6 +98,9 @@ services:
   # Applies migrations and database accounts, then exits. The only user of the admin account.
   migrate:
     <<: *backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     command: ["python", "-m", "app.cli.migrate"]
     environment:
       <<: *clickhouse-connection
