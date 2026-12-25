@@ -8,10 +8,24 @@ import { columnLabel, formatNumber, formatValue, unitOf } from "../format";
 import type { Answer, AssistantInfo, Interval } from "../types";
 
 const EXAMPLES = [
-  "Revenue per day in the last 30 days",
-  "Error rate by service in the last 7 days",
-  "Compare orders with the previous period",
-  "Who are our top customers?",
+  {
+    title: "Security",
+    questions: [
+      "Failed logons by source IP in the last 24 hours",
+      "Blocked connections per hour today",
+      "Alerts by severity in the last 7 days",
+      "Which hosts contacted known indicators?",
+    ],
+  },
+  {
+    title: "Business and applications",
+    questions: [
+      "Revenue per day in the last 30 days",
+      "Error rate by service in the last 7 days",
+      "Compare orders with the previous period",
+      "Who are our top customers?",
+    ],
+  },
 ];
 
 interface Turn {
@@ -188,11 +202,16 @@ export default function Assistant() {
       <header className="page-head"><h1>Ask</h1></header>
       <p className="hint">{about}</p>
       {turns.length === 0 && (
-        <div className="options">
-          {EXAMPLES.map((e) => (
-            <button key={e} type="button" onClick={() => submit(e)}>{e}</button>
-          ))}
-        </div>
+        EXAMPLES.map((group) => (
+          <section key={group.title} className="stack">
+            <h2>{group.title}</h2>
+            <div className="options">
+              {group.questions.map((q) => (
+                <button key={q} type="button" onClick={() => submit(q)}>{q}</button>
+              ))}
+            </div>
+          </section>
+        ))
       )}
       <div aria-live="polite">
         {turns.map((turn, i) => (
@@ -208,7 +227,7 @@ export default function Assistant() {
         event.preventDefault();
         submit(question);
       }}>
-        <input aria-label="Your question" placeholder="Ask about revenue, users, errors or latency"
+        <input aria-label="Your question" placeholder="Ask about logons, alerts, revenue or errors"
           maxLength={1000} value={question} onChange={(e) => setQuestion(e.target.value)} />
         <button type="submit" className="primary" disabled={ask.isPending || question.trim().length < 3}>
           Ask

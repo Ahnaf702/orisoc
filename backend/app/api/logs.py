@@ -135,4 +135,6 @@ def fields(context: Reader) -> list[dict[str, Any]]:
 
 @router.get("/{event_id}")
 def get_event(context: Reader, event_id: UUID, timestamp: datetime | None = None) -> dict[str, Any]:
-    return context.services.logs.get(event_id, timestamp)
+    event = context.services.logs.get(event_id, timestamp)
+    context.audit("log.view", resource=str(event_id))
+    return event

@@ -54,6 +54,16 @@ const fullFormat = part({
 
 export const formatDay = (value: string | Date) => dayFormat.format(new Date(value));
 export const formatDateTime = (value: string) => fullFormat.format(new Date(value));
+const momentFormat = part({
+  day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+/** For narrow tables: the year is only there when it is not this year. */
+export function formatMoment(value: string, now = new Date()): string {
+  const date = new Date(value);
+  return date.getUTCFullYear() === now.getUTCFullYear() ? momentFormat.format(date) : fullFormat.format(date);
+}
+export const counted = (count: number, one: string, many = `${one}s`) =>
+  `${formatNumber(count)} ${count === 1 ? one : many}`;
 
 export function formatBucket(value: string, interval: Interval, long = false): string {
   const date = new Date(value);

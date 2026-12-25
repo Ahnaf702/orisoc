@@ -112,9 +112,13 @@ function Users() {
 }
 
 const ACTIONS = [
-  "auth.login", "auth.logout", "access.denied", "assistant.ask", "event.view", "export.events",
-  "export.timeseries", "export.breakdown", "export.rejects", "ingest.events", "ingest.file",
-  "dataset.load", "schema.create", "schema.update", "user.create", "user.update", "view.create",
+  "auth.login", "auth.logout", "access.denied", "alert.update", "alert.enrich", "alert.summary",
+  "assistant.ask", "dataset.load", "detection.create", "detection.update", "detection.delete",
+  "event.view", "export.events", "export.timeseries", "export.breakdown", "export.rejects",
+  "export.logs", "export.report", "ingest.events", "ingest.file", "intel.lookup", "intel.add",
+  "intel.import", "intel.remove", "intel.sync", "log.view", "parser.create", "parser.update",
+  "parser.delete", "schema.create", "schema.update", "source.create", "source.update",
+  "source.rotate_key", "source.delete", "user.create", "user.update", "view.create",
   "view.update", "view.delete",
 ];
 

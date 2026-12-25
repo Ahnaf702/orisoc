@@ -159,7 +159,7 @@ class SourceService:
                 source.last_received = seen["last"]
                 source.events_24h, source.unparsed_24h = int(seen["events"]), int(seen["unparsed"])
                 source.megabytes_24h = round(int(seen["bytes"]) / 1e6, 2)
-            limit = (source.silent_minutes or 60) * 60
+            limit = (source.silent_minutes or 24 * 60) * 60
             if not source.is_enabled:
                 source.state = "off"
             elif source.last_received is None:

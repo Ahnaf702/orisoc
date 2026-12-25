@@ -30,7 +30,7 @@ DESCRIPTION = (
     "3 days of logs from Linux, Windows, firewalls, web servers, AWS and Entra ID, with an "
     "intrusion in the last 5 hours"
 )
-APPROXIMATE_EVENTS = 18_000
+APPROXIMATE_EVENTS = 11_500
 DAYS, PER_DAY = 3, 5600
 
 ATTACKER, SCANNER, COMMAND_SERVER = "203.0.113.45", "203.0.113.77", "198.51.100.23"

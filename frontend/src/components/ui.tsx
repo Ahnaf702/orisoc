@@ -48,8 +48,8 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 /** An icon and a word, so the state never depends on color alone. */
-export function Status({ kind, children }: { kind: "good" | "bad" | "warn" | "idle"; children: ReactNode }) {
-  const mark = { good: "✓", bad: "✕", warn: "!", idle: "–" }[kind];
+export function Status({ kind, children }: { kind: "good" | "bad" | "warn" | "idle" | "new"; children: ReactNode }) {
+  const mark = { good: "✓", bad: "✕", warn: "!", idle: "–", new: "●" }[kind];
   return (
     <span className={`status status-${kind}`}>
       <span aria-hidden="true">{mark}</span>

@@ -365,8 +365,10 @@ def test_a_second_run_adds_nothing(client: TestClient, as_analyst: Headers, demo
     assert {a["id"]: a["event_count"] for a in alerts(client, as_analyst)} == before
 
 
-def failed_logons(client: TestClient, key: str, address: str, count: int) -> None:
-    now = datetime.now(UTC)
+def failed_logons(
+    client: TestClient, key: str, address: str, count: int, hours_ago: float = 0
+) -> None:
+    now = datetime.now(UTC) - timedelta(hours=hours_ago)
     lines = [
         json.dumps({"timestamp": (now - timedelta(seconds=i)).isoformat(), "event": "logon",
                     "outcome": "failure", "user": "victim", "src_ip": address, "message": "no"})
@@ -376,6 +378,17 @@ def failed_logons(client: TestClient, key: str, address: str, count: int) -> Non
         f"{API}/logs", content="\n".join(lines), headers={"X-Eventscope-Key": key}
     )
     assert response.json()["received"] == count
+
+
+def test_logs_that_arrive_hours_late_still_raise_alerts(
+    client: TestClient, as_analyst: Headers, demo: Engine, http_source: dict[str, Any]
+) -> None:
+    """After an outage, a collector sends old logs. The rules have passed that time already."""
+    demo.run_all()
+    failed_logons(client, http_source["key"], "203.0.113.160", 12, hours_ago=7)
+    titles = [a.title for a in demo.run_all()]
+    assert "Brute force from one address: 203.0.113.160" in titles
+    assert demo.run_all() == []
 
 
 def test_open_alerts_grow_and_closed_ones_stay_closed(

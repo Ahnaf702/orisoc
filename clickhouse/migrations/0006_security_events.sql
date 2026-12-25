@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS ${ANALYTICS_DB}.security_events
     event_id         UUID,
     timestamp        DateTime64(3, 'UTC') CODEC(Delta, ZSTD(1)),
     received_at      DateTime64(3, 'UTC') CODEC(Delta, ZSTD(1)),
+    -- Set by ClickHouse. Detection uses it to find events that arrived late.
+    inserted_at      DateTime('UTC') DEFAULT now('UTC'),
     source_type      LowCardinality(String),
     source_name      LowCardinality(String),
     collector        LowCardinality(String),
@@ -56,6 +58,7 @@ CREATE TABLE IF NOT EXISTS ${ANALYTICS_DB}.security_events
     fields           Map(LowCardinality(String), String) CODEC(ZSTD(3)),
     retention_days   UInt16,
 
+    INDEX idx_inserted  inserted_at TYPE minmax GRANULARITY 1,
     INDEX idx_ts        timestamp TYPE minmax GRANULARITY 1,
     INDEX idx_received  received_at TYPE minmax GRANULARITY 1,
     INDEX idx_event_id  event_id  TYPE bloom_filter(0.01) GRANULARITY 1,

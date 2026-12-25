@@ -1,0 +1,151 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { api } from "../api";
+import { formatDateTime, formatMoment } from "../format";
+import { around, fieldQuery, type IntelResult, type LogRow, type Severity } from "../security";
+import { useCan } from "../session";
+import { IntelResults } from "./IntelResults";
+import { LogLink, SeverityMark } from "./security";
+import { Dialog, ErrorNote, Loading } from "./ui";
+
+const HIDDEN = new Set(["raw", "fields", "event_id", "retention_days", "message"]);
+const LOOKUP = new Set(["src_ip", "dst_ip", "domain", "file_hash", "url", "threat_indicator"]);
+const isEmpty = (value: unknown) => value === "" || value === 0 || value === null || value === undefined;
+
+function Lookup({ value }: { value: string }) {
+  const lookup = useMutation({
+    mutationFn: () => api.post<{ results: IntelResult[]; errors: string[] }>("/intel/lookup", { value }),
+  });
+  return (
+    <>
+      <button type="button" className="link" disabled={lookup.isPending} onClick={() => lookup.mutate()}>
+        {lookup.isPending ? "Looking up" : "Look up"}
+      </button>
+      <ErrorNote error={lookup.error} />
+      {lookup.data && <IntelResults {...lookup.data} />}
+    </>
+  );
+}
+
+function pretty(raw: string): string {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
+}
+
+export function EventDialog({ row, onClose, onFilter }: {
+  row: LogRow;
+  onClose: () => void;
+  onFilter?: (term: string) => void;
+}) {
+  const canLookup = useCan("intel:read");
+  const event = useQuery({
+    queryKey: ["log", row.event_id],
+    queryFn: () => api.get<Record<string, unknown>>(
+      `/logs/${row.event_id}?timestamp=${encodeURIComponent(row.timestamp)}`,
+    ),
+  });
+  const extra = Object.entries((event.data?.fields ?? {}) as Record<string, string>);
+  const line = (name: string, value: unknown, label = name) => {
+    const text = String(value);
+    const isTime = name === "timestamp" || name === "received_at";
+    return (
+      <div key={name}>
+        <dt>{label.replaceAll("_", " ")}</dt>
+        <dd>
+          {isTime ? `${formatDateTime(text)} UTC` : text}
+          {!isTime && (
+            <span className="field-actions">
+              {onFilter && (
+                <>
+                  <button type="button" className="link" aria-label={`Only ${label} ${text}`}
+                    onClick={() => onFilter(fieldQuery(name, text))}>Only this</button>
+                  <button type="button" className="link" aria-label={`Without ${label} ${text}`}
+                    onClick={() => onFilter(fieldQuery(name, text, true))}>Without</button>
+                </>
+              )}
+              {canLookup && LOOKUP.has(name) && <Lookup value={text} />}
+            </span>
+          )}
+        </dd>
+      </div>
+    );
+  };
+  return (
+    <Dialog side title={String(row.message || row.action)} onClose={onClose}>
+      <ErrorNote error={event.error} retry={() => void event.refetch()} />
+      {event.isPending && <Loading />}
+      {event.data && (
+        <>
+          <p className="event-context">
+            {(["src_ip", "user", "host"] as const).filter((name) => !isEmpty(event.data[name])).map((name) => (
+              <LogLink key={name} query={fieldQuery(name, String(event.data[name]))} range={around(row.timestamp, 1)}>
+                {`${String(event.data[name])}, one hour around`}
+              </LogLink>
+            ))}
+          </p>
+          <dl className="details">
+            {Object.entries(event.data).filter(([k, v]) => !HIDDEN.has(k) && !isEmpty(v)).map(([k, v]) => line(k, v))}
+          </dl>
+          {extra.length > 0 && (
+            <>
+              <h3>Other fields</h3>
+              <dl className="details">{extra.map(([k, v]) => line(`fields.${k}`, v, k))}</dl>
+            </>
+          )}
+          <h3>Original record</h3>
+          <pre className="wrap">{pretty(String(event.data.raw ?? ""))}</pre>
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+export function EventTable({ rows, onFilter }: { rows: LogRow[]; onFilter?: (term: string) => void }) {
+  const [open, setOpen] = useState<LogRow | null>(null);
+  return (
+    <>
+      <div className="table-wrap">
+        <table className="rows">
+          <thead>
+            <tr>
+              <th>Time (UTC)</th><th><span className="hidden-text">Severity</span></th><th>Message</th><th>User</th><th>Source</th>
+              <th>Destination</th><th>Host</th><th>Log source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.event_id} onClick={() => setOpen(row)}>
+                <td>
+                  <button type="button" className="link" onClick={() => setOpen(row)}>
+                    {formatMoment(row.timestamp)}
+                  </button>
+                </td>
+                <td><SeverityMark severity={row.severity as Severity} short /></td>
+                <td className="message" title={String(row.message)}>
+                  {String(row.message)}
+                  {!isEmpty(row.threat_indicator) && <span className="tag">Known indicator</span>}
+                </td>
+                <td>{String(row.user ?? "")}</td>
+                <td>{String(row.src_ip ?? "")}</td>
+                <td>{String(row.dst_ip ?? "")}{!isEmpty(row.dst_port) && `:${String(row.dst_port)}`}</td>
+                <td>{String(row.host ?? "")}</td>
+                <td>{String(row.source_name ?? "")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {open && (
+        <EventDialog row={open} onClose={() => setOpen(null)}
+          onFilter={onFilter && ((term) => {
+            setOpen(null);
+            onFilter(term);
+          })} />
+      )}
+    </>
+  );
+}

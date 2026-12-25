@@ -344,6 +344,8 @@ class Engine:
                 f"SELECT rule_id, evaluated_to FROM {self.state_table} FINAL", account="rw"
             ).rows
         }
+        since = min(positions.values(), default=None)
+        late = self._oldest_arrival(since, now) if since else None
         created: list[Alert] = []
         for rule in self.rules.all():
             if not rule.is_enabled:
@@ -354,7 +356,8 @@ class Engine:
             position = positions.get(rule.id)
             evaluated_to = now
             try:
-                new, error = self.run_rule(rule, position, now)
+                start = min(position, late) if position and late else position
+                new, error = self.run_rule(rule, start, now)
             except AppError as exc:
                 error = exc.message
                 # Try the same period again next time, unless it is getting too long.
@@ -369,6 +372,20 @@ class Engine:
                 _STATE,
             )  # fmt: skip
         return created
+
+    def _oldest_arrival(self, since: datetime, now: datetime) -> datetime | None:
+        """The time of the oldest event that was stored since the last run.
+
+        Cloud logs come minutes late, and a collector sends hours of logs after an outage. The
+        rules look at that period again. Alerts that exist already do not repeat."""
+        oldest = now - timedelta(hours=self.settings.detection_backfill_hours)
+        row = self.db.query(
+            f"SELECT count(), min(timestamp) FROM {self.db.analytics}.security_events "
+            "WHERE inserted_at >= {since:DateTime('UTC')} "
+            "AND timestamp >= {oldest:DateTime64(3, 'UTC')}",
+            {"since": since - timedelta(minutes=1), "oldest": oldest},
+        ).rows[0]
+        return row[1] if row[0] else None
 
     def run_rule(
         self, rule: Rule, position: datetime | None, now: datetime
