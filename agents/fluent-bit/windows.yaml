@@ -1,0 +1,36 @@
+# C:\Program Files\fluent-bit\conf\fluent-bit.yaml on a Windows computer.
+# The service account must be allowed to read the Security log; Local System is.
+env:
+  EVENTSCOPE_HOST: siem.company.example
+  EVENTSCOPE_KEY: esl_replace_me
+
+service:
+  flush: 2
+  log_level: info
+  storage.path: C:\ProgramData\fluent-bit\buffer
+
+pipeline:
+  inputs:
+    - name: winevtlog
+      tag: windows
+      # Remove channels that a computer does not have, for example Sysmon.
+      channels: Security,System,Microsoft-Windows-PowerShell/Operational,Microsoft-Windows-Windows Defender/Operational,Microsoft-Windows-Sysmon/Operational
+      interval_sec: 2
+      db: C:\ProgramData\fluent-bit\winevtlog.sqlite
+      storage.type: filesystem
+
+  outputs:
+    - name: http
+      match: '*'
+      host: ${EVENTSCOPE_HOST}
+      port: 443
+      uri: /api/v1/logs
+      format: json_lines
+      json_date_key: date
+      json_date_format: iso8601
+      compress: gzip
+      header: Authorization Bearer ${EVENTSCOPE_KEY}
+      tls: on
+      tls.verify: on
+      retry_limit: no_limits
+      storage.total_limit_size: 1G

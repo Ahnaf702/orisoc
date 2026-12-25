@@ -1,0 +1,51 @@
+# AWS CloudTrail: a trail writes files to S3, S3 tells an SQS queue, and Vector reads both.
+#   1. Create an SQS queue, and send the bucket's "object created" notifications to it.
+#   2. Give Vector's role s3:GetObject on the bucket, and sqs:ReceiveMessage, sqs:DeleteMessage
+#      and sqs:GetQueueAttributes on the queue.
+#   3. Put the key into /etc/vector/secrets.json, and run "vector validate".
+# Each file is one JSON object with a list "Records". Eventscope opens the list itself.
+data_dir: /var/lib/vector
+
+# {"key": "esl_..."}, readable by the vector user only
+secret:
+  local:
+    type: file
+    path: /etc/vector/secrets.json
+
+sources:
+  cloudtrail:
+    type: aws_s3
+    region: ap-southeast-1
+    strategy: sqs
+    compression: gzip
+    sqs:
+      queue_url: https://sqs.ap-southeast-1.amazonaws.com/111122223333/cloudtrail
+    decoding:
+      codec: bytes
+
+sinks:
+  eventscope:
+    type: http
+    inputs: [cloudtrail]
+    uri: https://siem.company.example/api/v1/logs
+    method: post
+    compression: gzip
+    encoding:
+      codec: text
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: bearer
+      token: SECRET[local.key]
+    batch:
+      max_bytes: 5000000
+      timeout_secs: 5
+    request:
+      retry_attempts: 1000
+    buffer:
+      type: disk
+      max_size: 1073741824
+      when_full: block
+    # For a private CA or a self-signed certificate:
+    # tls:
+    #   ca_file: /etc/vector/eventscope-ca.crt

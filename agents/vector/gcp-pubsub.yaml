@@ -1,0 +1,48 @@
+# Google Cloud audit logs: a log router sink writes to Pub/Sub, and Vector reads a subscription.
+#   1. Create a topic and a subscription. Create a sink for logs that match
+#      logName:"cloudaudit.googleapis.com", with the topic as its destination.
+#   2. Give a service account the role Pub/Sub Subscriber, and put its key file here.
+#   3. Put the key into /etc/vector/secrets.json, and run "vector validate".
+data_dir: /var/lib/vector
+
+# {"key": "esl_..."}, readable by the vector user only
+secret:
+  local:
+    type: file
+    path: /etc/vector/secrets.json
+
+sources:
+  audit_logs:
+    type: gcp_pubsub
+    project: your-project
+    subscription: eventscope
+    credentials_path: /etc/vector/gcp.json
+    decoding:
+      codec: bytes
+
+sinks:
+  eventscope:
+    type: http
+    inputs: [audit_logs]
+    uri: https://siem.company.example/api/v1/logs
+    method: post
+    compression: gzip
+    encoding:
+      codec: text
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: bearer
+      token: SECRET[local.key]
+    batch:
+      max_bytes: 5000000
+      timeout_secs: 5
+    request:
+      retry_attempts: 1000
+    buffer:
+      type: disk
+      max_size: 1073741824
+      when_full: block
+    # For a private CA or a self-signed certificate:
+    # tls:
+    #   ca_file: /etc/vector/eventscope-ca.crt

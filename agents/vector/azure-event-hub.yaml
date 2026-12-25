@@ -1,0 +1,58 @@
+# Entra ID, Azure activity and Microsoft 365 logs: the diagnostic settings write to an Event Hub,
+# which speaks the Kafka protocol (Standard tier or higher).
+#   1. Entra ID, Diagnostic settings: stream SignInLogs and AuditLogs to the Event Hub.
+#      Azure Monitor, Activity log, Export: stream the activity log to it.
+#   2. Create a shared access policy with the Listen right, and put its connection string and
+#      the key into /etc/vector/secrets.json. Then run "vector validate".
+# Each message is a JSON object with a list "records". Eventscope opens the list itself.
+data_dir: /var/lib/vector
+
+# {"key": "esl_...", "event_hub": "Endpoint=sb://..."}, readable by the vector user only
+secret:
+  local:
+    type: file
+    path: /etc/vector/secrets.json
+
+sources:
+  event_hub:
+    type: kafka
+    bootstrap_servers: YOUR-NAMESPACE.servicebus.windows.net:9093
+    group_id: $Default
+    topics: [entra-id]
+    auto_offset_reset: earliest
+    sasl:
+      enabled: true
+      mechanism: PLAIN
+      username: $ConnectionString
+      password: SECRET[local.event_hub]
+    tls:
+      enabled: true
+    decoding:
+      codec: bytes
+
+sinks:
+  eventscope:
+    type: http
+    inputs: [event_hub]
+    uri: https://siem.company.example/api/v1/logs
+    method: post
+    compression: gzip
+    encoding:
+      codec: text
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: bearer
+      token: SECRET[local.key]
+    batch:
+      max_bytes: 5000000
+      timeout_secs: 5
+    request:
+      retry_attempts: 1000
+    buffer:
+      type: disk
+      max_size: 1073741824
+      when_full: block
+    # For a private CA or a self-signed certificate:
+    # tls:
+    #   ca_file: /etc/vector/eventscope-ca.crt

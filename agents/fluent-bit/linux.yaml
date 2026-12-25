@@ -1,0 +1,42 @@
+# /etc/fluent-bit/fluent-bit.yaml on a Linux server
+env:
+  EVENTSCOPE_HOST: siem.company.example
+  # Better: set EVENTSCOPE_KEY in /etc/default/fluent-bit and remove this line.
+  EVENTSCOPE_KEY: esl_replace_me
+
+service:
+  flush: 2
+  log_level: info
+  # Logs wait on disk while the server cannot be reached.
+  storage.path: /var/lib/fluent-bit/buffer
+
+pipeline:
+  inputs:
+    - name: systemd
+      tag: journal
+      db: /var/lib/fluent-bit/journal.db
+      read_from_tail: on
+      storage.type: filesystem
+    - name: tail
+      tag: nginx
+      path: /var/log/nginx/access.log
+      db: /var/lib/fluent-bit/nginx.db
+      storage.type: filesystem
+
+  outputs:
+    - name: http
+      match: '*'
+      host: ${EVENTSCOPE_HOST}
+      port: 443
+      uri: /api/v1/logs
+      format: json_lines
+      json_date_key: date
+      json_date_format: iso8601
+      compress: gzip
+      header: Authorization Bearer ${EVENTSCOPE_KEY}
+      tls: on
+      tls.verify: on
+      # For a private CA or a self-signed certificate:
+      # tls.ca_file: /etc/fluent-bit/eventscope-ca.crt
+      retry_limit: no_limits
+      storage.total_limit_size: 1G
