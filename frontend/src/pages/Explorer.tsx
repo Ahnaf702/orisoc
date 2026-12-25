@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api, download } from "../api";
 import { FilterBar, RangePicker } from "../components/FilterBar";
 import { Dialog, Empty, ErrorNote, Loading, Status } from "../components/ui";
-import { formatDateTime, formatNumber, formatValue, presetRange } from "../format";
+import { counted, formatDateTime, formatNumber, formatValue, presetRange } from "../format";
 import type { EventPage, EventRow, Filters, Meta, Preset, TimeRange } from "../types";
 
 const COLUMNS: { key: string; label: string; sort?: string; num?: boolean }[] = [
@@ -167,7 +167,7 @@ export default function Explorer() {
       </section>
       {data && data.total > 0 && (
         <div className="pager">
-          <span>{formatNumber(data.total)} events. Page {data.page} of {formatNumber(data.last_page)}</span>
+          <span>{counted(data.total, "event")}. Page {data.page} of {formatNumber(data.last_page)}</span>
           <div className="actions">
             <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
             <button type="button" disabled={page >= data.last_page} onClick={() => setPage(page + 1)}>Next</button>

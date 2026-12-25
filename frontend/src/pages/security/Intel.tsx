@@ -5,7 +5,7 @@ import { api } from "../../api";
 import { IntelResults } from "../../components/IntelResults";
 import { LogLink } from "../../components/security";
 import { Dialog, Empty, ErrorNote, Field, Loading, Panel, Status } from "../../components/ui";
-import { formatDateTime, formatNumber } from "../../format";
+import { counted, formatDateTime, formatNumber } from "../../format";
 import { ago, fieldQuery, type Indicator, type IntelResult, type IntelStatus } from "../../security";
 import { useCan } from "../../session";
 
@@ -187,7 +187,7 @@ function Indicators() {
       )}
       {list.data && list.data.total > 50 && (
         <div className="pager">
-          <span>{formatNumber(list.data.total)} indicators. Page {page} of {formatNumber(lastPage)}</span>
+          <span>{counted(list.data.total, "indicator")}. Page {page} of {formatNumber(lastPage)}</span>
           <div className="actions">
             <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
             <button type="button" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>Next</button>

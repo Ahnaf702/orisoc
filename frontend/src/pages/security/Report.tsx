@@ -32,7 +32,7 @@ function Days({ rows }: { rows: Count[] }) {
       {rows.map((r) => (
         <li key={r.name}>
           <span>{formatDay(`${r.name}T00:00:00Z`)}</span>
-          <span className="bar" style={{ width: `${(100 * r.count) / largest}%` }} />
+          <span>{r.count > 0 && <span className="bar" style={{ width: `${(100 * r.count) / largest}%` }} />}</span>
           <strong>{r.count}</strong>
         </li>
       ))}

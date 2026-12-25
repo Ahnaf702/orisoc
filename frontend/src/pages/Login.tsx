@@ -22,7 +22,7 @@ export function Login() {
     <main className="login">
       <form onSubmit={submit}>
         <h1>Eventscope</h1>
-        <p>Sign in to see what your product and services are doing.</p>
+        <p>Sign in to see alerts, logs and business events.</p>
         <Field label="Email">
           {(id) => (
             <input id={id} type="email" autoComplete="username" required value={email}

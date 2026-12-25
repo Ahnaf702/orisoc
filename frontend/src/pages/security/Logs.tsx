@@ -7,7 +7,7 @@ import { BarList } from "../../components/charts";
 import { RangePicker } from "../../components/FilterBar";
 import { EventTable } from "../../components/LogTable";
 import { Empty, ErrorNote, Loading, Panel } from "../../components/ui";
-import { formatBucket, formatNumber, presetRange } from "../../format";
+import { counted, formatBucket, formatNumber, presetRange } from "../../format";
 import { fieldQuery, type LogField, type LogPage } from "../../security";
 import type { Preset, TimeRange } from "../../types";
 
@@ -181,7 +181,7 @@ export default function Logs() {
               {data.total > 0 && (
                 <div className="pager">
                   <span>
-                    {formatNumber(data.total)} events. Page {data.page} of {formatNumber(data.last_page)}. {" "}
+                    {counted(data.total, "event")}. Page {data.page} of {formatNumber(data.last_page)}. {" "}
                     {formatNumber(data.rows_read)} rows read in {formatNumber(Math.round(data.elapsed_ms))} ms
                   </span>
                   <div className="actions">

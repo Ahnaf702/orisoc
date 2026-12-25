@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { api } from "../../api";
 import { AlertTable, OpenAlerts } from "../../components/security";
 import { Empty, ErrorNote, Loading, MultiSelect, Tabs } from "../../components/ui";
-import { formatNumber } from "../../format";
+import { counted } from "../../format";
 import { SEVERITIES, type AlertPage } from "../../security";
 import { useSession } from "../../session";
 
@@ -85,7 +85,7 @@ export default function Alerts() {
       </section>
       {data && data.total > 0 && (
         <div className="pager">
-          <span>{formatNumber(data.total)} alerts. Page {page} of {lastPage}</span>
+          <span>{counted(data.total, "alert")}. Page {page} of {lastPage}</span>
           <div className="actions">
             <button type="button" disabled={page <= 1} onClick={() => change("page", [String(page - 1)])}>Previous</button>
             <button type="button" disabled={page >= lastPage} onClick={() => change("page", [String(page + 1)])}>Next</button>
