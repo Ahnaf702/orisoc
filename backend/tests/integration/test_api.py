@@ -1,6 +1,8 @@
+import io
 import json
 import time
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -573,8 +575,14 @@ def test_create_admin_command(
     email = f"{uuid4().hex[:8]}@example.com"
     monkeypatch.setattr(create_admin, "get_settings", lambda: settings)
     monkeypatch.setattr(create_admin.getpass, "getpass", lambda _: "a-long-enough-password")
+    monkeypatch.setattr("sys.stdin", SimpleNamespace(isatty=lambda: True))
     assert create_admin.main([email, "First Admin"]) == 0
     assert create_admin.main([email, "First Admin"]) == 1
+    # Ansible has no terminal: the password comes on standard input, and a rerun is fine.
+    monkeypatch.setattr("sys.stdin", io.StringIO("another-long-password\n"))
+    assert create_admin.main([email, "First Admin", "--if-missing"]) == 0
+    monkeypatch.setattr("sys.stdin", io.StringIO("short\n"))
+    assert create_admin.main(["second-admin@example.com", "Second Admin"]) == 1
     login = {"email": email, "password": "a-long-enough-password"}
     token = client.post(f"{API}/auth/token", json=login).json()["access_token"]
     me = client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token}"}).json()

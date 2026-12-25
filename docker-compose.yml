@@ -1,8 +1,14 @@
 name: eventscope
 
-x-clickhouse-connection: &clickhouse-connection
+x-ingest-connection: &ingest-connection
   CLICKHOUSE_HOST: clickhouse
   CLICKHOUSE_PORT: "8123"
+  CLICKHOUSE_INGEST_PASSWORD: ${CLICKHOUSE_INGEST_PASSWORD:?Missing in .env. Run ./scripts/init-env.sh --update}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  SIEM_RETENTION_DAYS: ${SIEM_RETENTION_DAYS:-90}
+
+x-clickhouse-connection: &clickhouse-connection
+  <<: *ingest-connection
   CLICKHOUSE_RW_PASSWORD: ${CLICKHOUSE_RW_PASSWORD:?Create .env first, see README.md}
   CLICKHOUSE_RO_PASSWORD: ${CLICKHOUSE_RO_PASSWORD:?Create .env first, see README.md}
   CLICKHOUSE_AI_PASSWORD: ${CLICKHOUSE_AI_PASSWORD:?Create .env first, see README.md}
@@ -14,10 +20,30 @@ x-clickhouse-connection: &clickhouse-connection
   AI_MAX_RESULT_ROWS: ${AI_MAX_RESULT_ROWS:-1000}
   AI_MAX_QUERIES_PER_HOUR: ${AI_MAX_QUERIES_PER_HOUR:-2000}
 
-x-api-environment: &api-environment
+x-intel-environment: &intel-environment
   <<: *clickhouse-connection
+  VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+  VIRUSTOTAL_REQUESTS_PER_MINUTE: ${VIRUSTOTAL_REQUESTS_PER_MINUTE:-4}
+  VIRUSTOTAL_REQUESTS_PER_DAY: ${VIRUSTOTAL_REQUESTS_PER_DAY:-500}
+  OPENCTI_URL: ${OPENCTI_URL:-}
+  OPENCTI_TOKEN: ${OPENCTI_TOKEN:-}
+  OPENCTI_CA_FILE: ${OPENCTI_CA_FILE:-}
+  OPENCTI_SYNC_MINUTES: ${OPENCTI_SYNC_MINUTES:-60}
+  OPENCTI_MIN_SCORE: ${OPENCTI_MIN_SCORE:-50}
+  OPENCTI_MAX_INDICATORS: ${OPENCTI_MAX_INDICATORS:-200000}
+  INTEL_CACHE_HOURS: ${INTEL_CACHE_HOURS:-24}
+  INTEL_AUTO_ENRICH: ${INTEL_AUTO_ENRICH:-false}
+  INTEL_INTERNAL_DOMAINS: ${INTEL_INTERNAL_DOMAINS:-local,lan,internal,corp,home.arpa}
+  ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+  ALERT_WEBHOOK_MIN_SEVERITY: ${ALERT_WEBHOOK_MIN_SEVERITY:-high}
+  PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:8080}
+  DETECTION_INTERVAL_SECONDS: ${DETECTION_INTERVAL_SECONDS:-60}
+  DETECTION_LATENESS_SECONDS: ${DETECTION_LATENESS_SECONDS:-300}
+  DETECTION_BACKFILL_HOURS: ${DETECTION_BACKFILL_HOURS:-24}
+
+x-api-environment: &api-environment
+  <<: *intel-environment
   APP_ENV: ${APP_ENV:-development}
-  LOG_LEVEL: ${LOG_LEVEL:-INFO}
   JWT_SECRET: ${JWT_SECRET:?Create .env first, see README.md}
   ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-480}
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
@@ -27,6 +53,7 @@ x-api-environment: &api-environment
   DEMO_PASSWORD: ${DEMO_PASSWORD:-}
   SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
   MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-52428800}
+  MAX_LOG_BODY_BYTES: ${MAX_LOG_BODY_BYTES:-20971520}
   AI_REQUESTS_PER_MINUTE: ${AI_REQUESTS_PER_MINUTE:-20}
   AI_PROVIDER: ${AI_PROVIDER:-mock}
   AI_MODEL: ${AI_MODEL:-}
@@ -34,6 +61,7 @@ x-api-environment: &api-environment
   AI_API_KEY: ${AI_API_KEY:-}
   AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
   AI_SHARE_AGGREGATES: ${AI_SHARE_AGGREGATES:-false}
+  AI_SHARE_ALERT_CONTEXT: ${AI_SHARE_ALERT_CONTEXT:-false}
 
 x-backend: &backend
   image: eventscope-backend
@@ -55,9 +83,11 @@ services:
     volumes:
       - clickhouse_data:/var/lib/clickhouse
       - clickhouse_logs:/var/log/clickhouse-server
+      - clickhouse_backups:/backups
       - ./clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
+      - ./clickhouse/config/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
     networks: [data]
-    mem_limit: 4g
+    mem_limit: ${CLICKHOUSE_MEMORY:-4g}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
       interval: 5s
@@ -94,6 +124,61 @@ services:
     # "edge" gives the backend a way out to an external AI provider. ClickHouse has none.
     networks: [data, edge]
     mem_limit: 1g
+    volumes:
+      - ${CERTS_DIR:-./certs}:/certs:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # Receives syslog from the network. It holds one database account that can only add events.
+  collector:
+    <<: *backend
+    command: ["python", "-m", "app.siem.collector"]
+    environment:
+      <<: *ingest-connection
+      SYSLOG_TLS_CERT: ${SYSLOG_TLS_CERT:-}
+      SYSLOG_TLS_KEY: ${SYSLOG_TLS_KEY:-}
+      SYSLOG_TLS_CLIENT_CA: ${SYSLOG_TLS_CLIENT_CA:-}
+      COLLECTOR_ACCEPT_UNKNOWN: ${COLLECTOR_ACCEPT_UNKNOWN:-true}
+      COLLECTOR_BATCH_ROWS: ${COLLECTOR_BATCH_ROWS:-5000}
+      COLLECTOR_FLUSH_SECONDS: ${COLLECTOR_FLUSH_SECONDS:-1}
+      COLLECTOR_MAX_BUFFER: ${COLLECTOR_MAX_BUFFER:-100000}
+      SPOOL_MAX_BYTES: ${SPOOL_MAX_BYTES:-1000000000}
+    ports:
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_PORT:-5514}:5514/udp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_PORT:-5514}:5514/tcp"
+      - "${SYSLOG_BIND:-127.0.0.1}:${SYSLOG_TLS_PORT:-6514}:6514/tcp"
+    networks: [data, syslog]
+    mem_limit: 1g
+    volumes:
+      - collector_spool:/var/lib/eventscope/spool
+      - ${CERTS_DIR:-./certs}:/certs:ro
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.siem.collector", "--check"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 4
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # Runs the detection rules, syncs OpenCTI and sends notifications.
+  detector:
+    <<: *backend
+    command: ["python", "-m", "app.siem.detector"]
+    environment: *intel-environment
+    networks: [data, edge]
+    mem_limit: 1g
+    volumes:
+      - ${CERTS_DIR:-./certs}:/certs:ro
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.siem.detector", "--check"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
@@ -116,7 +201,11 @@ networks:
   data:
     internal: true
   edge:
+  # Its own network, so the collector cannot reach the web app or the API.
+  syslog:
 
 volumes:
   clickhouse_data:
   clickhouse_logs:
+  clickhouse_backups:
+  collector_spool:

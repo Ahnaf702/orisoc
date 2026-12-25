@@ -1,0 +1,12 @@
+# HTTPS for the web app. Put server.crt (with the chain) and server.key in CERTS_DIR, and add
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml
+# to .env. HTTP_PORT then only redirects to HTTPS on port 443.
+services:
+  frontend:
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTPS_PORT:-443}:8443"
+    volumes:
+      - ./frontend/tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${CERTS_DIR:-./certs}:/certs:ro
+    # The key belongs to group 10001, which the collector uses too.
+    group_add: ["10001"]

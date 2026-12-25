@@ -12,7 +12,9 @@ RUN pip install --require-hashes -r requirements.lock
 COPY clickhouse/migrations /srv/clickhouse/migrations
 COPY backend/app ./app
 
-RUN useradd --system --uid 10001 --no-create-home app
+RUN groupadd --gid 10001 app \
+    && useradd --system --uid 10001 --gid 10001 --no-create-home app \
+    && install -d -o app -g app -m 700 /var/lib/eventscope/spool
 USER app
 
 EXPOSE 8000

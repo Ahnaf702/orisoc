@@ -4,6 +4,9 @@
 !.env.example
 *.pem
 *.key
+*.crt
+*.csr
+*.p12
 
 # Python
 __pycache__/
@@ -29,3 +32,9 @@ frontend/dist/
 # Local results
 /tmp/
 bench.json
+
+# Backups and Ansible settings of a real installation
+/backups/
+ansible/inventory.ini
+ansible/vars.yml
+*.vault
