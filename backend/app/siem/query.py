@@ -36,6 +36,8 @@ _TERM = re.compile(
      |(?P<word>[^\s"]+))""",
     re.VERBOSE,
 )
+EVENT_ID = "event_id"  # not a field of the log, but analyses refer to events by it
+_UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 _VALUE = re.compile(r'"((?:[^"\\]|\\.)*)"|([^,]+)')
 
 
@@ -92,7 +94,7 @@ def _field_term(match: re.Match[str], negate: bool) -> Term:
     name = ALIASES.get(name, name)
     if name.startswith("fields."):
         name = "fields." + match["field"][7:]  # vendors write LogonType, and so does the map
-    if not name.startswith("fields.") and name not in FIELDS:
+    if not name.startswith("fields.") and name not in FIELDS and name != EVENT_ID:
         raise QueryError(
             f"There is no field named {match['field']}. Put text that has a colon in quotes."
         )
@@ -107,6 +109,8 @@ def _field_term(match: re.Match[str], negate: bool) -> Term:
     if not values and match["values"] != '""':
         raise QueryError(f"{match['field']}: needs a value. Use * for any value.")
     values = values or ("",)
+    if name == EVENT_ID and (bad := [v for v in values if not _UUID.fullmatch(v)]):
+        raise QueryError(f"{bad[0]} is not the id of an event.")
     kind = FIELDS[name].type if name in FIELDS else "word"
     if op != ":" and (kind not in ("number", "severity") or len(values) > 1):
         raise QueryError(f"{match['field']} cannot be compared with {op}.")
@@ -166,6 +170,8 @@ class SqlBuilder:
 
     def _exact(self, name: str, values: list[str]) -> str:
         column = self._column(name)
+        if name == EVENT_ID:
+            return f"{column} IN {self.bind(values, 'Array(UUID)')}"
         kind = FIELDS[name].type if name in FIELDS else "word"
         if kind == "number":
             return f"{column} IN {self.bind([int(v) for v in values], 'Array(UInt64)')}"

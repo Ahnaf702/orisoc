@@ -30,6 +30,13 @@ class Evidence(BaseModel):
     count: int
 
 
+AlertSort = Literal["recent", "risk", "newest"]
+_ORDER: dict[AlertSort, str] = {
+    "recent": "last_seen DESC", "risk": "risk_score DESC, last_seen DESC",
+    "newest": "created_at DESC",
+}  # fmt: skip
+
+
 def counted(number: int, noun: str) -> str:
     return f"{number:,} {noun}{'' if number == 1 else 's'}"
 
@@ -135,7 +142,7 @@ class AlertService:
     def page(
         self, *, page: int = 1, page_size: int = 50, status: list[str] | None = None,
         severity: list[str] | None = None, assignee: str = "", search: str = "",
-        start: datetime | None = None, end: datetime | None = None,
+        start: datetime | None = None, end: datetime | None = None, sort: AlertSort = "recent",
     ) -> AlertPage:  # fmt: skip
         where: list[str] = ["1"]
         params: dict[str, Any] = {}
@@ -162,7 +169,7 @@ class AlertService:
         clause = " AND ".join(where)
         alerts = self._select(
             clause, {**params, "limit": page_size, "offset": (page - 1) * page_size},
-            "ORDER BY last_seen DESC, id LIMIT {limit:UInt32} OFFSET {offset:UInt32}",
+            f"ORDER BY {_ORDER[sort]}, id LIMIT {{limit:UInt32}} OFFSET {{offset:UInt32}}",
         )  # fmt: skip
         total = self.db.query(
             f"SELECT count() FROM {self.table} WHERE {clause}", params, account="rw"

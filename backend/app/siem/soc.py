@@ -181,7 +181,7 @@ class SocService:
             f"SELECT count() / 300 FROM {self.events} WHERE e.received_at > now() - INTERVAL 5 "
             "MINUTE AND e.timestamp > now() - INTERVAL 2 DAY"
         ).rows
-        return round(float(rows[0][0]), 1)
+        return round(float(rows[0][0]), 2)
 
     def _entities(self, name: str, time_range: TimeRange) -> list[Count]:
         """The addresses and computers in most alerts, with severe ones first."""

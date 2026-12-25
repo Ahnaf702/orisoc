@@ -46,7 +46,7 @@ const alert = {
   mitre: ["T1110.001"], first_seen: "2026-12-25T10:00:00Z", last_seen: "2026-12-25T10:05:00Z", event_count: 69,
   entities: { src_ip: ["203.0.113.45"], user: ["deploy"] },
   evidence: [{ label: "Step 1", query: "action:logon src_ip:203.0.113.45", start: "2026-12-25T10:00:00Z", end: "2026-12-25T10:05:00Z", count: 69 }],
-  threat_score: 0, created_at: "2026-12-25T10:06:00Z", acknowledged_at: null, closed_at: null,
+  threat_score: 0, confidence: 85, risk_score: 100, risk_reasons: ["+85 severity critical", "+15 pay-01 has critical importance"], created_at: "2026-12-25T10:06:00Z", acknowledged_at: null, closed_at: null,
 };
 const row = {
   event_id: "e1", timestamp: "2026-12-25T10:00:00Z", severity: "low", message: "Failed password for root", user: "root",

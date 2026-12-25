@@ -33,6 +33,22 @@ export function Change({ value, previous }: { value: number; previous: number })
   return <>{`${formatNumber(Math.abs(difference))} ${difference > 0 ? "more" : "fewer"} than before`}</>;
 }
 
+function PostureView({ posture }: { posture: NonNullable<SocOverview["posture"]> }) {
+  return (
+    <Panel title="Security posture">
+      <div className="posture">
+        <p className="posture-score"><strong>{posture.score}</strong> of 100</p>
+        {posture.reasons.length === 0 ? <p>Nothing that Vigitara knows of takes points away.</p> : (
+          <ul className="reasons">
+            {posture.reasons.map((r) => <li key={r.text}><strong>{r.points}</strong><Link to={r.link}>{r.text}</Link></li>)}
+          </ul>
+        )}
+      </div>
+      <p className="hint">Points are lost for what is open now. Systems that send no logs are not part of it.</p>
+    </Panel>
+  );
+}
+
 export default function SecurityOverview() {
   const [period, setPeriod] = useState<Period>("last_24h");
   const canSearch = useCan("logs:read");
@@ -51,10 +67,10 @@ export default function SecurityOverview() {
     refetchInterval: 60_000,
   });
   const data = overview.data;
-  const list = (title: string, heading: string, rows: Count[], field: string, extra = "") => (
+  const list = (title: string, heading: string, rows: Count[], field: string, extra = "", unit = "Events") => (
     <Panel key={title} title={title}>
       {rows.length === 0 ? <Empty>None in this period</Empty> : (
-        <BarList heading={heading} valueHeading="Events" unit="count"
+        <BarList heading={heading} valueHeading={unit} unit="count"
           rows={rows.map((r) => ({ name: r.name, value: r.count }))}
           onSelect={canSearch && field
             ? (name) => void navigate(logLink(`${fieldQuery(field, name)} ${extra}`.trim(), data?.range))
@@ -72,6 +88,16 @@ export default function SecurityOverview() {
       {overview.isPending && <Loading height={400} />}
       {data && (
         <>
+          <div className="lead">
+            {data.posture && <PostureView posture={data.posture} />}
+            <Panel title="Now">
+              <dl className="now">
+                <div><dt>Events a second</dt><dd>{formatNumber(data.events_per_second)}</dd></div>
+                <div><dt>Active cases</dt><dd><Link to="/cases">{formatNumber(Object.values(data.open_cases).reduce((a, b) => a + b, 0))}</Link></dd></div>
+                <div><dt>New alerts, {PERIODS.find((p) => p.value === period)?.label}</dt><dd>{formatNumber(data.figures.alerts?.value ?? 0)}</dd></div>
+              </dl>
+            </Panel>
+          </div>
           <Panel title="Open alerts" actions={canAlerts && <Link to="/alerts">All alerts</Link>}>
             <OpenAlerts counts={data.open_alerts} linked={canAlerts} />
             {data.oldest_open_critical && (
@@ -109,6 +135,10 @@ export default function SecurityOverview() {
           <div className="flow three">
             {canSearch && (
               <>
+                {list("Attacking addresses", "Address in alerts", data.attackers, "src_ip", "", "Alerts")}
+                {list("Targeted hosts", "Host in alerts", data.targets, "host", "", "Alerts")}
+                {list("Attacks by country", "Source country", data.attacker_countries, "src_country")}
+                {list("Domains", "Domain", data.domains, "domain")}
                 {list("Failed logons by address", "Source address", data.failed_logon_sources, "src_ip", "action:logon outcome:failure")}
                 {list("Failed logons by user", "User", data.failed_logon_users, "user", "action:logon outcome:failure")}
                 {list("Blocked connections", "Source address", data.blocked_sources, "src_ip", "action:connection_denied")}
@@ -118,7 +148,7 @@ export default function SecurityOverview() {
             <Panel title="Techniques in alerts">
               {data.techniques.length === 0 ? <Empty>None in this period</Empty> : (
                 <BarList heading="MITRE ATT&CK" valueHeading="Alerts" unit="count"
-                  rows={data.techniques.map((r) => ({ name: r.name, value: r.count }))} />
+                  rows={data.techniques.map((r) => ({ name: r.name, value: r.count }))} onSelect={() => void navigate("/detections")} />
               )}
             </Panel>
             {list("Log sources", "Source", data.sources, "source_name")}

@@ -25,6 +25,7 @@ export default function Alerts() {
   const assignee = params.get("assignee") ?? "";
   const search = params.get("search") ?? "";
   const page = Math.max(1, Number(params.get("page")) || 1);
+  const sort = params.get("sort") ?? "recent";
   const [draft, setDraft] = useState(search);
 
   const change = (name: string, values: string[]) => {
@@ -39,6 +40,7 @@ export default function Alerts() {
   for (const value of severity) query.append("severity", value);
   if (assignee) query.set("assignee", assignee);
   if (search) query.set("search", search);
+  query.set("sort", sort);
   const alerts = useQuery({
     queryKey: ["alerts", query.toString()],
     queryFn: () => api.get<AlertPage>(`/alerts?${query.toString()}`),
@@ -72,6 +74,11 @@ export default function Alerts() {
           <option value="">Anyone</option>
           <option value={user.email}>Me</option>
           <option value="nobody">Nobody</option>
+        </select>
+        <select aria-label="Order" value={sort} onChange={(e) => change("sort", [e.target.value])}>
+          <option value="recent">Last event first</option>
+          <option value="risk">Highest risk first</option>
+          <option value="newest">Newest alert first</option>
         </select>
         <button type="submit" className="primary">Search</button>
       </form>

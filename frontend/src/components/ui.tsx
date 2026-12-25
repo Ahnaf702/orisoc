@@ -1,6 +1,23 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { errorText } from "../api";
+
+/** One broken page must not take the menu with it. */
+export class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="note note-error" role="alert">
+        <span>This page has a problem and cannot be shown.</span>
+        <button type="button" className="link" onClick={() => this.setState({ failed: false })}>Try again</button>
+      </div>
+    );
+  }
+}
 
 export function Panel(props: {
   title?: ReactNode;

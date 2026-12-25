@@ -5,6 +5,7 @@ import { api } from "../api";
 import { formatDateTime, formatMoment } from "../format";
 import { around, fieldQuery, type IntelResult, type LogRow, type Severity } from "../security";
 import { useCan } from "../session";
+import type { CasePage } from "../soc";
 import { IntelResults } from "./IntelResults";
 import { LogLink, SeverityMark } from "./security";
 import { Dialog, ErrorNote, Loading } from "./ui";
@@ -36,12 +37,36 @@ function pretty(raw: string): string {
   }
 }
 
+/** Copies the event into a case, where it stays after the logs are deleted. */
+function KeepInCase({ row }: { row: LogRow }) {
+  const cases = useQuery({
+    queryKey: ["cases", "active"],
+    queryFn: () => api.get<CasePage>("/cases?status=open&status=investigating&status=contained&page_size=50"),
+  });
+  const [chosen, setChosen] = useState("");
+  const keep = useMutation({
+    mutationFn: () => api.post(`/cases/${chosen}/evidence`, { kind: "event", event_id: row.event_id, timestamp: row.timestamp }),
+  });
+  if (!cases.data?.cases.length) return null;
+  return (
+    <div className="search">
+      <select aria-label="Case" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+        <option value="">Keep as evidence in a case</option>
+        {cases.data.cases.map((c) => <option key={c.id} value={c.id}>#{c.number} {c.title}</option>)}
+      </select>
+      {chosen && <button type="button" disabled={keep.isPending || keep.isSuccess} onClick={() => keep.mutate()}>{keep.isSuccess ? "Kept" : "Keep"}</button>}
+      <ErrorNote error={keep.error} />
+    </div>
+  );
+}
+
 export function EventDialog({ row, onClose, onFilter }: {
   row: LogRow;
   onClose: () => void;
   onFilter?: (term: string) => void;
 }) {
   const canLookup = useCan("intel:read");
+  const canKeep = useCan("cases:write");
   const event = useQuery({
     queryKey: ["log", row.event_id],
     queryFn: () => api.get<Record<string, unknown>>(
@@ -87,6 +112,7 @@ export function EventDialog({ row, onClose, onFilter }: {
               </LogLink>
             ))}
           </p>
+          {canKeep && <KeepInCase row={row} />}
           <dl className="details">
             {Object.entries(event.data).filter(([k, v]) => !HIDDEN.has(k) && !isEmpty(v)).map(([k, v]) => line(k, v))}
           </dl>

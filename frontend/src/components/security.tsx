@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import { formatMoment, formatNumber } from "../format";
 import { ago, logLink, SEVERITIES, STATUS_LABELS, type Alert, type AlertStatus, type Severity } from "../security";
+import { Score } from "./soc";
 import { Status } from "./ui";
 
 /** Four steps and the word, so that severity is readable without color. */
@@ -58,6 +59,7 @@ export function AlertTable({ alerts, compact = false }: { alerts: Alert[]; compa
           <tr>
             <th>Severity</th>
             <th>Alert</th>
+            <th>Risk</th>
             <th>Status</th>
             {!compact && <th>Assigned to</th>}
             {!compact && <th className="num">Events</th>}
@@ -72,6 +74,7 @@ export function AlertTable({ alerts, compact = false }: { alerts: Alert[]; compa
                 <Link to={`/alerts/${alert.id}`}>{alert.title}</Link>
                 {alert.threat_score > 0 && <span className="tag">Known indicator</span>}
               </td>
+              <td><Score value={alert.risk_score} reasons={alert.risk_reasons} /></td>
               <td><AlertState status={alert.status} /></td>
               {!compact && <td>{alert.assignee || <span className="quiet-text">Nobody</span>}</td>}
               {!compact && <td className="num">{formatNumber(alert.event_count)}</td>}

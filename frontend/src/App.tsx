@@ -1,8 +1,11 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
-import { ErrorNote, Loading } from "./components/ui";
+import { ErrorNote, Loading, PageBoundary } from "./components/ui";
+import { openTenant } from "./api";
 import { Login } from "./pages/Login";
+import { applyTheme, savedTheme } from "./theme";
 import { SessionContext, useSessionQuery, useSignOut } from "./session";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -17,27 +20,60 @@ const Logs = lazy(() => import("./pages/security/Logs"));
 const Detections = lazy(() => import("./pages/security/Detections"));
 const Intel = lazy(() => import("./pages/security/Intel"));
 const Sources = lazy(() => import("./pages/security/Sources"));
-const Report = lazy(() => import("./pages/security/Report"));
+const Reports = lazy(() => import("./pages/security/Reports"));
+const Live = lazy(() => import("./pages/security/Live"));
+const Cases = lazy(() => import("./pages/security/Cases"));
+const CaseDetail = lazy(() => import("./pages/security/CaseDetail"));
+const Hunting = lazy(() => import("./pages/security/Hunting"));
+const Behavior = lazy(() => import("./pages/security/Behavior"));
+const Network = lazy(() => import("./pages/security/Network"));
+const Inventory = lazy(() => import("./pages/security/Inventory"));
+const AssetDetail = lazy(() => import("./pages/security/AssetDetail"));
+const Response = lazy(() => import("./pages/security/Response"));
 
 const PAGES = [
-  { path: "/security", label: "Overview", group: "Security", needs: "soc:read", page: SecurityOverview },
-  { path: "/alerts", label: "Alerts", group: "Security", needs: "alerts:read", page: Alerts },
-  { path: "/logs", label: "Logs", group: "Security", needs: "logs:read", page: Logs },
-  { path: "/detections", label: "Detections", group: "Security", needs: "detections:read", page: Detections },
-  { path: "/intel", label: "Threat intelligence", group: "Security", needs: "intel:read", page: Intel },
-  { path: "/sources", label: "Log sources", group: "Security", needs: "sources:read", page: Sources },
-  { path: "/report", label: "Report", group: "Security", needs: "soc:read", page: Report },
+  { path: "/security", label: "Overview", group: "Watch", needs: "soc:read", page: SecurityOverview },
+  { path: "/live", label: "Live events", group: "Watch", needs: "logs:read", page: Live },
+  { path: "/alerts", label: "Alerts", group: "Watch", needs: "alerts:read", page: Alerts },
+  { path: "/cases", label: "Cases", group: "Watch", needs: "cases:read", page: Cases },
+  { path: "/logs", label: "Logs", group: "Investigate", needs: "logs:read", page: Logs },
+  { path: "/hunting", label: "Hunting", group: "Investigate", needs: "logs:read", page: Hunting },
+  { path: "/behavior", label: "Behavior", group: "Investigate", needs: "behavior:read", page: Behavior },
+  { path: "/network", label: "Network", group: "Investigate", needs: "logs:read", page: Network },
+  { path: "/ask", label: "Ask", group: "Investigate", needs: "assistant:use", page: Assistant },
+  { path: "/detections", label: "Detections", group: "Protect", needs: "detections:read", page: Detections },
+  { path: "/intel", label: "Threat intelligence", group: "Protect", needs: "intel:read", page: Intel },
+  { path: "/response", label: "Response", group: "Protect", needs: "response:read", page: Response },
+  { path: "/inventory", label: "Assets", group: "Protect", needs: "assets:read", page: Inventory },
+  { path: "/sources", label: "Log sources", group: "Manage", needs: "sources:read", page: Sources },
+  { path: "/report", label: "Reports", group: "Manage", needs: "soc:read", page: Reports },
+  { path: "/admin", label: "Admin", group: "Manage", needs: "users:manage", page: Admin },
   { path: "/dashboard", label: "Dashboard", group: "Analytics", needs: "dashboards:read", page: Dashboard },
   { path: "/events", label: "Events", group: "Analytics", needs: "events:read", page: Explorer },
   { path: "/data", label: "Data", group: "Analytics", needs: "ingest:write", page: Data },
-  { path: "/ask", label: "Ask", group: "Both", needs: "assistant:use", page: Assistant },
-  { path: "/admin", label: "Admin", group: "Both", needs: "users:manage", page: Admin },
 ];
-const GROUPS = ["Security", "Analytics", "Both"];
+const GROUPS = ["Watch", "Investigate", "Protect", "Manage", "Analytics"];
+const DETAILS = [
+  { path: "/alerts/:id", needs: "alerts:read", page: AlertDetail },
+  { path: "/cases/:id", needs: "cases:read", page: CaseDetail },
+  { path: "/inventory/:id", needs: "assets:read", page: AssetDetail },
+];
+
+/** Four rays, one longer: a star that is also a needle pointing the way. */
+function Star() {
+  return (
+    <svg className="star" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 0.5L14 9.6L21.5 12L14 14.4L12 23.5L10 14.4L2.5 12L10 9.6Z" />
+    </svg>
+  );
+}
 
 export function App() {
   const session = useSessionQuery();
   const signOut = useSignOut();
+  const client = useQueryClient();
+  const [theme, setTheme] = useState(savedTheme);
+  const [tenant, setTenant] = useState("");
   const { pathname } = useLocation();
   const links = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,20 +90,31 @@ export function App() {
   }
   if (!session.data) return <Login />;
 
-  const { user, permissions } = session.data;
+  const { user, permissions, tenants = [] } = session.data;
+  const change = (slug: string) => {
+    openTenant(slug === session.data?.tenant?.slug ? "" : slug);
+    setTenant(slug);
+    // Nothing of one tenant may stay on the screen of another.
+    client.removeQueries({ predicate: (query) => query.queryKey[0] !== "session" });
+  };
   const pages = PAGES.filter((p) => permissions.includes(p.needs));
   const home = pages[0]?.path ?? "/dashboard";
   return (
     <SessionContext.Provider value={session.data}>
       <div className="shell">
         <nav className="rail" aria-label="Main">
-          <span className="brand">Vigitara</span>
+          <span className="brand"><Star />Vigitara</span>
+          {tenants.length > 1 && (
+            <select className="tenant" aria-label="Tenant" value={tenant || session.data.tenant?.slug} onChange={(e) => change(e.target.value)}>
+              {tenants.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
+            </select>
+          )}
           <div className="rail-links" ref={links}>
             {GROUPS.map((group) => ({ group, items: pages.filter((p) => p.group === group) }))
               .filter(({ items }) => items.length > 0)
               .map(({ group, items }) => (
-                <div key={group} className="rail-group" role="group" aria-label={group === "Both" ? "Tools" : group}>
-                  {group !== "Both" && <span className="rail-title">{group}</span>}
+                <div key={group} className="rail-group" role="group" aria-label={group}>
+                  <span className="rail-title">{group}</span>
                   {items.map((p) => <NavLink key={p.path} to={p.path}>{p.label}</NavLink>)}
                 </div>
               ))}
@@ -75,21 +122,31 @@ export function App() {
           <div className="rail-user">
             <span>{user.display_name}</span>
             <span className="rail-role">{user.role}</span>
-            <button type="button" onClick={() => void signOut()}>
+            <button type="button" onClick={() => {
+              const next = theme === "dark" ? "light" : "dark";
+              applyTheme(next);
+              setTheme(next);
+            }}>
+              {theme === "dark" ? "Light theme" : "Dark theme"}
+            </button>
+            <button type="button" onClick={() => {
+              openTenant("");
+              void signOut();
+            }}>
               Sign out
             </button>
           </div>
         </nav>
-        <main className="page">
-          <Suspense fallback={<Loading height={400} />}>
+        <main className="page" key={tenant}>
+          <PageBoundary key={pathname}><Suspense fallback={<Loading height={400} />}>
             <Routes>
               {pages.map((p) => (
                 <Route key={p.path} path={p.path} element={<p.page />} />
               ))}
-              {permissions.includes("alerts:read") && <Route path="/alerts/:id" element={<AlertDetail />} />}
+              {DETAILS.filter((p) => permissions.includes(p.needs)).map((p) => <Route key={p.path} path={p.path} element={<p.page />} />)}
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
-          </Suspense>
+          </Suspense></PageBoundary>
         </main>
       </div>
     </SessionContext.Provider>

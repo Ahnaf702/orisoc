@@ -45,8 +45,9 @@ def asset_risk(
 ) -> Risk:  # fmt: skip
     risk = Risk()
     risk.add(criticality * 5, f"{CRITICALITY[criticality]} importance")
-    risk.add(highest_cvss * 3, f"worst of {open_vulnerabilities} open vulnerabilities, "
-                               f"CVSS {highest_cvss:g}")  # fmt: skip
+    worst = f"CVSS {highest_cvss:g}"
+    risk.add(highest_cvss * 3, f"one open vulnerability, {worst}" if open_vulnerabilities == 1
+             else f"worst of {open_vulnerabilities} open vulnerabilities, {worst}")  # fmt: skip
     if exploited:
         risk.add(15, f"{exploited} of them used by attackers")
     if open_alerts:

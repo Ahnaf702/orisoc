@@ -10,6 +10,7 @@ import {
   type LogSource, type ParserInfo, type ServiceState, type SourceInput, type UnassignedSender,
 } from "../../security";
 import { useCan } from "../../session";
+import { Inputs, Routing } from "./Inputs";
 import { Parsers } from "./Parsers";
 
 const STATES = {
@@ -156,11 +157,12 @@ function Collector() {
       {services.data.map((s) => (
         <div className="dataset" key={s.service + s.instance}>
           <div>
-            <h3>{{ collector: "Syslog collector", detector: "Detection", opencti: "OpenCTI sync" }[s.service] ?? s.service}</h3>
+            <h3>{{ collector: "Syslog collector", detector: "Detection", opencti: "OpenCTI sync", inputs: "Inputs" }[s.service] ?? s.service}</h3>
             <p>
               {s.service === "collector"
                 ? `${formatNumber(number(s, "events_per_second"))} events a second, ${formatNumber(number(s, "spooled_batches"))} batches waiting on disk, ${formatNumber(number(s, "dropped"))} dropped`
-                : s.service === "detector" ? `Last run took ${number(s, "run_seconds")} seconds`
+                : s.service === "inputs" ? `${formatNumber(number(s, "inputs"))} inputs are read`
+                  : s.service === "detector" ? `Last run took ${number(s, "run_seconds")} seconds`
                   : s.stats.error ? String(s.stats.error) : `${formatNumber(number(s, "indicators"))} indicators in the last sync`}
             </p>
           </div>
@@ -226,6 +228,8 @@ export default function Sources() {
           </div>
         )}
       </section>
+      <Inputs />
+      <Routing />
       <div className="columns"><Collector /><Parsers /></div>
       {open && <SourceDialog {...open} onClose={() => setOpen(null)} />}
     </>

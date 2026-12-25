@@ -1,6 +1,12 @@
 import type { Filters, TimeRange } from "./types";
 
 const BASE = "/api/v1";
+let tenant = "";
+
+/** Administrators of the first tenant can open another one. Every request then names it. */
+export function openTenant(slug: string): void {
+  tenant = slug;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -39,17 +45,19 @@ async function toError(response: Response): Promise<ApiError> {
   return new ApiError(message, response.status, requestId);
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
+/** Text is sent as it is, forms by the browser, and everything else as JSON. */
+async function send(method: string, path: string, body?: unknown, asText = false): Promise<Response> {
   const isForm = body instanceof FormData;
   const headers: Record<string, string> = { "X-Requested-With": "vigitara" };
-  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+  if (tenant) headers["X-Vigitara-Tenant"] = tenant;
+  if (body !== undefined && !isForm && !asText) headers["Content-Type"] = "application/json";
   let response: Response;
   try {
     response = await fetch(BASE + path, {
       method,
       headers,
       credentials: "same-origin",
-      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm || asText ? (body as BodyInit) : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("The server cannot be reached. Check your connection.", 0);
@@ -66,6 +74,7 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
 export const api = {
   get: <T>(path: string) => json<T>("GET", path),
   post: <T>(path: string, body?: unknown) => json<T>("POST", path, body),
+  postText: async <T>(path: string, text: string) => (await (await send("POST", path, text, true)).json()) as T,
   put: <T>(path: string, body: unknown) => json<T>("PUT", path, body),
   patch: <T>(path: string, body: unknown) => json<T>("PATCH", path, body),
   delete: (path: string) => json<undefined>("DELETE", path),

@@ -7,13 +7,16 @@ import { DataTable } from "../../components/charts";
 import { IntelResults } from "../../components/IntelResults";
 import { EventTable } from "../../components/LogTable";
 import { AlertState, AlertTable, LogLink, SeverityMark, Techniques } from "../../components/security";
+import { ActionButton, Reasons, Score } from "../../components/soc";
 import { ErrorNote, Loading, Panel } from "../../components/ui";
 import { counted, formatDateTime, formatNumber } from "../../format";
 import {
   around, evidenceRange, fieldQuery, STATUS_LABELS, STATUSES,
-  type Activity, type Alert, type AlertDetail as Detail, type AlertStatus, type IntelResult, type LogPage, type Summary,
+  type Activity, type Alert, type AlertDetail as Detail, type AlertStatus, type IntelResult, type LogPage, type Rule, type Summary,
 } from "../../security";
 import { useCan } from "../../session";
+import type { Case } from "../../soc";
+import { NewCaseDialog } from "./Cases";
 
 const ENTITY_LABELS: Record<string, string> = {
   src_ip: "Source address", dst_ip: "Destination address", user: "User", target_user: "Changed account",
@@ -165,6 +168,13 @@ export default function AlertDetail() {
     void client.invalidateQueries({ queryKey: ["alert", id] });
     void client.invalidateQueries({ queryKey: ["alerts"] });
   };
+  const canCases = useCan("cases:write");
+  const [opening, setOpening] = useState(false);
+  const inCase = useQuery({
+    queryKey: ["alert", id, "case"], enabled: useCan("cases:read"),
+    queryFn: () => api.get<Case | null>(`/cases/by-alert/${encodeURIComponent(id)}`),
+  });
+  const rules = useQuery({ queryKey: ["rules"], queryFn: () => api.get<Rule[]>("/detections"), enabled: useCan("detections:read") });
   const summarize = useMutation({ mutationFn: () => api.post(`/alerts/${id}/summary`), onSuccess: reload });
   const enrich = useMutation({ mutationFn: () => api.post(`/alerts/${id}/enrich`), onSuccess: reload });
 
@@ -172,6 +182,9 @@ export default function AlertDetail() {
   if (detail.isError) return <ErrorNote error={detail.error} retry={() => void detail.refetch()} />;
   const { alert, activity, related } = detail.data;
   const lookups = latest(activity, "enrichment");
+  const rule = rules.data?.find((r) => r.id === alert.rule_id);
+  const outside = alert.entities.src_ip?.[0];
+  const target = outside ? { kind: "block_ip", target: outside } : undefined;
   const intel = (lookups?.data ?? {}) as { results?: IntelResult[]; errors?: string[] };
   const response = String(activity.find((a) => a.kind === "created")?.data.response ?? "");
   const notes = activity.filter((a) => a.kind !== "summary" && a.kind !== "enrichment");
@@ -180,7 +193,13 @@ export default function AlertDetail() {
       <p><Link to="/alerts">Alerts</Link></p>
       <header className="page-head">
         <h1>{alert.title}</h1>
+        <div className="actions">
+          <ActionButton alertId={alert.id} suggested={target} />
+          {canCases && !inCase.data && <button type="button" className="primary" onClick={() => setOpening(true)}>Open a case</button>}
+          {inCase.data && <Link to={`/cases/${inCase.data.id}`}>Case #{inCase.data.number}</Link>}
+        </div>
       </header>
+      {opening && <NewCaseDialog alerts={[alert.id]} title={alert.title} onClose={() => setOpening(false)} />}
       <p className="alert-facts">
         <SeverityMark severity={alert.severity} />
         <AlertState status={alert.status} />
@@ -192,6 +211,8 @@ export default function AlertDetail() {
         <div className="stack">
           <Panel title="Why this was raised">
             <p className="prose">{alert.description}</p>
+            {rule?.investigation && <><h3>How to investigate</h3><p className="prose">{rule.investigation}</p></>}
+            {rule?.false_positives && <><h3>Harmless causes</h3><p className="prose">{rule.false_positives}</p></>}
             {response && (
               <>
                 <h3>What to do</h3>
@@ -221,6 +242,11 @@ export default function AlertDetail() {
         </div>
         <div className="stack">
           {canWork && <WorkForm key={`${alert.status}${alert.assignee}`} alert={alert} onDone={reload} />}
+          <Panel title="Risk">
+            <Score value={alert.risk_score} />
+            <Reasons reasons={alert.risk_reasons} />
+            <p className="hint">The rule is right about {alert.confidence}% of the time, by its author's estimate.</p>
+          </Panel>
           <Panel title="Involved">
             <dl className="entities">
               {Object.entries(alert.entities).map(([name, values]) => (

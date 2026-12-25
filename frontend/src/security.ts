@@ -32,6 +32,13 @@ export interface SocOverview {
   threat_hosts: Count[];
   techniques: Count[];
   sources: Count[];
+  events_per_second: number;
+  attackers: Count[];
+  attacker_countries: Count[];
+  targets: Count[];
+  domains: Count[];
+  open_cases: Partial<Record<Severity, number>>;
+  posture: { score: number; reasons: { points: number; text: string; link: string }[] } | null;
 }
 export interface SocReport {
   range: TimeRange;
@@ -73,6 +80,10 @@ export interface Alert {
   entities: Record<string, string[]>;
   evidence: { label: string; query: string; start: string; end: string; count: number }[];
   threat_score: number;
+  confidence: number;
+  risk_score: number;
+  risk_reasons: string[];
+  rule_id: string;
   created_at: string;
   acknowledged_at: string | null;
   closed_at: string | null;
@@ -160,6 +171,11 @@ export interface RuleInput {
   mitre: string[];
   suppress_minutes: number;
   response: string;
+  confidence: number;
+  sources: string[];
+  false_positives: string;
+  investigation: string;
+  code: string;
 }
 export interface Rule extends RuleInput {
   id: string;

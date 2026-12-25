@@ -9,6 +9,9 @@ import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api";
 import { App } from "./App";
 import { setSession } from "./session";
+import { applyTheme, savedTheme } from "./theme";
+
+applyTheme(savedTheme());
 
 function onError(error: Error) {
   // The session ended on the server: show the sign-in page.

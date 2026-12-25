@@ -242,6 +242,11 @@ class Investigator:
                 f"These alerts may be one attack that went through {names}. Alerts about the same "
                 "user, computer or address in this order would support it."
             )
+        if any({t[:5] for t in a.mitre} >= {"T1110", "T1078"} for a in alerts):
+            result.append(
+                "Somebody may have guessed the password, and may be using the account now. What "
+                "the account did after the logon would show whether."
+            )
         shared = _shared(alerts)
         if shared and len(alerts) > 1:
             result.append(

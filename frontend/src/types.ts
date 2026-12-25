@@ -1,4 +1,4 @@
-export type Role = "viewer" | "analyst" | "admin";
+export type Role = string;
 export type Unit = "count" | "usd" | "percent" | "ms";
 
 export interface User {
@@ -13,6 +13,8 @@ export interface User {
 export interface Session {
   user: User;
   permissions: string[];
+  tenant?: { slug: string; name: string };
+  tenants?: { slug: string; name: string }[];
 }
 
 export const DIMENSIONS = [

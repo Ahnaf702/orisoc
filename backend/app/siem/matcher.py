@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 from functools import lru_cache
 from typing import Any
 
-from app.siem.query import _STAR, QueryError, Term, parse_query
+from app.siem.query import _STAR, EVENT_ID, QueryError, Term, parse_query
 from app.siem.schema import FIELDS, SEVERITIES
 
 Event = Mapping[str, Any]
@@ -37,6 +37,8 @@ def _read(name: str) -> Callable[[Event], Any]:
     if name.startswith("fields."):
         key = name.removeprefix("fields.")
         return lambda event: (event.get("fields") or {}).get(key, "")
+    if name == EVENT_ID:
+        return lambda event: str(event.get(name) or "")
     blank: Any = 0 if FIELDS[name].type == "number" else ""
     return lambda event: event.get(name) or blank
 

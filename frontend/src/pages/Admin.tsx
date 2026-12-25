@@ -4,16 +4,26 @@ import { useState } from "react";
 import { api } from "../api";
 import { Dialog, Empty, ErrorNote, Field, Loading, Panel, Status, Tabs } from "../components/ui";
 import { formatDateTime, formatNumber } from "../format";
-import { useSession } from "../session";
+import { ConfirmButton, Rows } from "../components/soc";
+import { useCan, useSession } from "../session";
+import type { RoleInfo, Tenant } from "../soc";
 import type { AuditPage, Role, User } from "../types";
 
-const ROLES: { value: Role; label: string }[] = [
-  { value: "viewer", label: "Viewer: dashboards and saved views" },
-  { value: "analyst", label: "Analyst: also events, exports, Ask and imports" },
-  { value: "admin", label: "Admin: also users, schemas and the audit log" },
-];
+const ABOUT: Record<string, string> = {
+  viewer: "Viewer: dashboards and reports", analyst: "Analyst: also logs, alerts, cases, hunting and response requests",
+  admin: "Admin: also users, rules, sources, approvals and the audit log",
+};
+/** The permissions in groups, so that a role can be put together on one screen. */
+const PERMISSIONS: Record<string, string[]> = {
+  "Security": ["soc:read", "logs:read", "alerts:read", "alerts:write", "cases:read", "cases:write", "behavior:read", "assets:read", "assets:write"],
+  "Detection": ["detections:read", "detections:write", "intel:read", "intel:write", "sources:read", "sources:write"],
+  "Response": ["response:read", "response:request", "response:approve"],
+  "Reports and analytics": ["reports:read", "reports:write", "exports:read", "dashboards:read", "views:write", "events:read", "ingest:write", "schemas:read", "schemas:write", "assistant:use"],
+  "Administration": ["users:manage", "audit:read"],
+};
 
 function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
+  const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<RoleInfo[]>("/roles") });
   const client = useQueryClient();
   const [form, setForm] = useState({
     email: user?.email ?? "", display_name: user?.display_name ?? "",
@@ -49,7 +59,7 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
       <Field label="Role">
         {(id) => (
           <select id={id} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
-            {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            {(roles.data ?? [{ name: form.role, description: "" }]).map((r) => <option key={r.name} value={r.name}>{ABOUT[r.name] ?? (r.description ? `${r.name}: ${r.description}` : r.name)}</option>)}
           </select>
         )}
       </Field>
@@ -107,6 +117,137 @@ function Users() {
           <UserForm user={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
         </Dialog>
       )}
+    </Panel>
+  );
+}
+
+function RoleDialog({ role, onClose }: { role: RoleInfo | null; onClose: () => void }) {
+  const client = useQueryClient();
+  const session = useSession();
+  const [name, setName] = useState(role?.name ?? "");
+  const [description, setDescription] = useState(role?.description ?? "");
+  const [chosen, setChosen] = useState<string[]>(role?.permissions ?? ["soc:read", "dashboards:read"]);
+  const done = () => {
+    void client.invalidateQueries({ queryKey: ["roles"] });
+    onClose();
+  };
+  const save = useMutation({ mutationFn: () => api.put(`/roles/${encodeURIComponent(name)}`, { description, permissions: chosen }), onSuccess: done });
+  const remove = useMutation({ mutationFn: () => api.delete(`/roles/${encodeURIComponent(name)}`), onSuccess: done });
+  const isFixed = role?.is_builtin ?? false;
+  return (
+    <Dialog title={role ? role.name : "New role"} onClose={onClose}>
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}>
+        <fieldset disabled={isFixed}>
+          {isFixed && <p className="hint">This role comes with Vigitara and cannot be changed.</p>}
+          {!role && <Field label="Name" hint="Small letters, digits and dashes">{(id) => <input id={id} required pattern="[a-z][a-z0-9_\-]{1,39}" value={name} onChange={(e) => setName(e.target.value)} />}</Field>}
+          <Field label="Description">{(id) => <input id={id} maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
+          {Object.entries(PERMISSIONS).map(([group, items]) => (
+            <div key={group}>
+              <h3>{group}</h3>
+              <div className="checks">
+                {items.map((p) => (
+                  <label key={p} className="check" title={session.permissions.includes(p) ? undefined : "You do not have this right yourself"}>
+                    <input type="checkbox" checked={chosen.includes(p)} disabled={!session.permissions.includes(p) && !chosen.includes(p)}
+                      onChange={(e) => setChosen(e.target.checked ? [...chosen, p] : chosen.filter((c) => c !== p))} />
+                    <code>{p}</code>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+        </fieldset>
+        <ErrorNote error={save.error ?? remove.error} />
+        {!isFixed && (
+          <div className="actions">
+            <button type="submit" className="primary" disabled={!chosen.length || save.isPending}>Save role</button>
+            {role && <ConfirmButton label="Delete" confirm="Delete role" busy={remove.isPending} onConfirm={() => remove.mutate()} />}
+          </div>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
+function Roles() {
+  const [open, setOpen] = useState<RoleInfo | "new" | null>(null);
+  const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<RoleInfo[]>("/roles") });
+  return (
+    <Panel title="Roles" className="flush" actions={<button type="button" onClick={() => setOpen("new")}>New role</button>}>
+      <ErrorNote error={roles.error} />
+      {roles.isPending && <Loading />}
+      {roles.data && (
+        <Rows head={["Role", "What it is for", "Rights"]} numeric={[2]} empty="No roles"
+          rows={roles.data.map((r) => ({ key: r.name, cells: [<button key="n" type="button" className="link" onClick={() => setOpen(r)}>{r.name}</button>, ABOUT[r.name] ?? r.description, r.permissions.length] }))} />
+      )}
+      {open && <RoleDialog role={open === "new" ? null : open} onClose={() => setOpen(null)} />}
+    </Panel>
+  );
+}
+
+const TENANT_STATES = { active: { kind: "good", label: "Active" }, pending: { kind: "warn", label: "Waiting for its databases" }, suspended: { kind: "idle", label: "Suspended" } } as const;
+
+function TenantDialog({ tenant, onClose }: { tenant: Tenant | null; onClose: () => void }) {
+  const client = useQueryClient();
+  const [form, setForm] = useState({ slug: tenant?.slug ?? "", name: tenant?.name ?? "", eps_limit: tenant?.eps_limit ?? 0, status: tenant?.status ?? ("active" as Tenant["status"]) });
+  const save = useMutation({
+    mutationFn: () => {
+      const { slug, ...rest } = form;
+      return tenant ? api.put(`/tenants/${slug}`, rest) : api.post("/tenants", form);
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["tenants"] });
+      onClose();
+    },
+  });
+  return (
+    <Dialog title={tenant ? tenant.name : "New tenant"} onClose={onClose}>
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}>
+        {!tenant && <Field label="Short name" hint="Part of the database name and of every key. It cannot be changed later.">{(id) => <input id={id} required pattern="[a-z][a-z0-9_]{1,19}" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />}</Field>}
+        <Field label="Name">{(id) => <input id={id} required minLength={2} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />}</Field>
+        <Field label="Events a second, at most" hint="0 means no limit">{(id) => <input id={id} type="number" min={0} max={1000000} required value={form.eps_limit} onChange={(e) => setForm({ ...form, eps_limit: Number(e.target.value) })} />}</Field>
+        {tenant && tenant.status !== "pending" && tenant.slug !== "default" && (
+          <Field label="State">
+            {(id) => (
+              <select id={id} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Tenant["status"] })}>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            )}
+          </Field>
+        )}
+        <ErrorNote error={save.error} />
+        <button type="submit" className="primary" disabled={save.isPending}>Save tenant</button>
+      </form>
+    </Dialog>
+  );
+}
+
+function Tenants() {
+  const [open, setOpen] = useState<Tenant | "new" | null>(null);
+  const tenants = useQuery({ queryKey: ["tenants"], queryFn: () => api.get<Tenant[]>("/tenants"), refetchInterval: 15_000 });
+  return (
+    <Panel title="Tenants" className="flush" actions={<button type="button" onClick={() => setOpen("new")}>New tenant</button>}>
+      <ErrorNote error={tenants.error} />
+      {tenants.data?.some((t) => t.status === "pending") && (
+        <p className="note note-warn inset">A new tenant gets its own databases from the migration job, because this web server has no right to create them. Run <code>docker compose run --rm migrate</code>.</p>
+      )}
+      {tenants.data && (
+        <Rows head={["Name", "Short name", "State", "Events a second"]} numeric={[3]} empty="No tenants"
+          rows={tenants.data.map((t) => ({
+            key: t.slug,
+            cells: [
+              <button key="n" type="button" className="link" onClick={() => setOpen(t)}>{t.name}</button>, <code key="s">{t.slug}</code>,
+              <Status key="t" kind={TENANT_STATES[t.status].kind}>{TENANT_STATES[t.status].label}</Status>, t.eps_limit ? formatNumber(t.eps_limit) : "No limit",
+            ],
+          }))} />
+      )}
+      {open && <TenantDialog tenant={open === "new" ? null : open} onClose={() => setOpen(null)} />}
     </Panel>
   );
 }
@@ -200,15 +341,19 @@ function Audit() {
 }
 
 export default function Admin() {
-  const [tab, setTab] = useState<"users" | "audit">("users");
+  const [tab, setTab] = useState<"users" | "roles" | "tenants" | "audit">("users");
+  const canTenants = useCan("tenants:manage");
+  const canAudit = useCan("audit:read");
   return (
     <>
       <header className="page-head"><h1>Admin</h1></header>
       <Tabs label="Admin section" value={tab} onChange={setTab} options={[
         { value: "users", label: "Users" },
-        { value: "audit", label: "Audit log" },
+        { value: "roles", label: "Roles" },
+        ...(canTenants ? [{ value: "tenants" as const, label: "Tenants" }] : []),
+        ...(canAudit ? [{ value: "audit" as const, label: "Audit log" }] : []),
       ]} />
-      {tab === "users" ? <Users /> : <Audit />}
+      {tab === "users" ? <Users /> : tab === "roles" ? <Roles /> : tab === "tenants" ? <Tenants /> : <Audit />}
     </>
   );
 }

@@ -134,6 +134,13 @@ def test_case_from_alert_to_closure(
     assert analysis["written_by"] == "local"
     assert all(o["events"] for o in analysis["observations"]), "every observation names events"
     ids = {i for o in analysis["observations"] for i in o["events"]}
+    by_id = client.post(f"{API}/logs/search", json={**query, "query": f"event_id:{event['event_id']}"},
+                        headers=as_analyst).json()  # fmt: skip
+    assert [r["event_id"] for r in by_id["rows"]] == [event["event_id"]]
+    wrong = client.post(
+        f"{API}/logs/search", json={**query, "query": "event_id:5"}, headers=as_analyst
+    )
+    assert wrong.status_code in (400, 422)
     assert event["event_id"] in ids
     assert analysis["recommendations"]
     assert not set(analysis["hypotheses"]) & {o["text"] for o in analysis["observations"]}

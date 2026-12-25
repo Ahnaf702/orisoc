@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Context, require
 from app.core.errors import BadRequestError
-from app.siem.alerts import Alert, AlertDetail, AlertPage, AlertUpdate, Status
+from app.siem.alerts import Alert, AlertDetail, AlertPage, AlertSort, AlertUpdate, Status
 from app.siem.detector import enrich
 from app.siem.summary import Summary
 
@@ -24,12 +24,14 @@ def list_alerts(
     search: Annotated[str, Query(max_length=200)] = "",
     start: datetime | None = None,
     end: datetime | None = None,
+    sort: AlertSort = "recent",
     page: Annotated[int, Query(ge=1, le=1000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> AlertPage:
     return context.services.alerts.page(
         page=page, page_size=page_size, status=list(status) if status else None, severity=severity,
         assignee=assignee, search=search, start=start, end=end,
+        sort=sort,
     )  # fmt: skip
 
 
