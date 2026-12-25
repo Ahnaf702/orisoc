@@ -1,0 +1,9 @@
+# The playbooks call the parts one by one: configure, release, start.
+- name: Configure
+  ansible.builtin.import_tasks: configure.yml
+
+- name: Copy the release
+  ansible.builtin.import_tasks: release.yml
+
+- name: Start
+  ansible.builtin.import_tasks: start.yml

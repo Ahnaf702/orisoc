@@ -1,0 +1,24 @@
+# Installs Vigitara on a fresh Ubuntu Server 22.04 or 24.04.
+#   ansible-playbook -i inventory/hosts.ini playbooks/install.yml
+# It can run again at any time. It then only changes what differs.
+- name: Prepare the server
+  hosts: vigitara
+  become: true
+  gather_facts: true
+  pre_tasks:
+    - name: Read your settings
+      ansible.builtin.import_tasks: tasks/settings.yml
+  roles:
+    - role: common
+      tags: common
+    - role: docker
+      tags: docker
+
+- name: Write the configuration
+  ansible.builtin.import_playbook: configure.yml
+
+- name: Start the platform
+  ansible.builtin.import_playbook: deploy.yml
+
+- name: Check the result
+  ansible.builtin.import_playbook: verify.yml

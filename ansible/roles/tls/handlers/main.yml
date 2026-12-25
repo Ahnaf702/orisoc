@@ -1,0 +1,4 @@
+- name: Restart services that read the certificate
+  ansible.builtin.command: /usr/local/bin/vigitara restart {{ (['clickhouse'] if vigitara_collector_networks else []) | join(' ') }} frontend collector
+  changed_when: true
+  when: vigitara_current.stat.exists  # otherwise they start with it later

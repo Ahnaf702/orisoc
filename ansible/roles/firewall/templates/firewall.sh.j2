@@ -1,0 +1,56 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Docker publishes ports before UFW sees the traffic, so "ufw deny" does not close them. Docker
+# leaves the chain DOCKER-USER to the administrator. These rules use the port that the sender
+# asked for, because the packet already has the port inside the container.
+set -eu
+chain=VIGITARA
+
+clear_rules() {
+    for tool in iptables ip6tables; do
+        command -v "$tool" > /dev/null || continue
+        while "$tool" -w -D DOCKER-USER -j "$chain" 2> /dev/null; do :; done
+        "$tool" -w -F "$chain" 2> /dev/null || true
+        "$tool" -w -X "$chain" 2> /dev/null || true
+    done
+}
+
+# limit PROTOCOL PORT NETWORK...
+limit() {
+    protocol=$1 port=$2
+    shift 2
+    for tool in iptables ip6tables; do
+        "$tool" -w -n -L DOCKER-USER > /dev/null 2>&1 || continue
+        for network in "$@"; do
+            case "$network" in
+                *:*) [ "$tool" = ip6tables ] || continue ;;
+                *) [ "$tool" = iptables ] || continue ;;
+            esac
+            "$tool" -w -A "$chain" -p "$protocol" -m conntrack --ctorigdstport "$port" --ctdir ORIGINAL -s "$network" -j RETURN
+        done
+        "$tool" -w -A "$chain" -p "$protocol" -m conntrack --ctorigdstport "$port" --ctdir ORIGINAL -j DROP
+    done
+}
+
+clear_rules
+[ "${1:-start}" = start ] || exit 0
+for tool in iptables ip6tables; do
+    "$tool" -w -n -L DOCKER-USER > /dev/null 2>&1 || continue
+    "$tool" -w -N "$chain"
+    "$tool" -w -I DOCKER-USER -j "$chain"
+done
+{% if vigitara_syslog_networks %}
+limit udp {{ vigitara_syslog_port }} {{ vigitara_syslog_networks | join(' ') }}
+limit tcp {{ vigitara_syslog_port }} {{ vigitara_syslog_networks | join(' ') }}
+limit tcp {{ vigitara_syslog_tls_port }} {{ vigitara_syslog_networks | join(' ') }}
+limit udp {{ vigitara_flow_port }} {{ vigitara_syslog_networks | join(' ') }}
+limit udp {{ vigitara_sflow_port }} {{ vigitara_syslog_networks | join(' ') }}
+limit udp {{ vigitara_snmp_trap_port }} {{ vigitara_syslog_networks | join(' ') }}
+{% endif %}
+{% if vigitara_collector_networks %}
+limit tcp {{ vigitara_clickhouse_port }} {{ vigitara_collector_networks | join(' ') }}
+{% endif %}
+{% if vigitara_web_networks %}
+limit tcp {{ vigitara_https_port }} {{ vigitara_web_networks | join(' ') }}
+limit tcp {{ vigitara_http_port }} {{ vigitara_web_networks | join(' ') }}
+{% endif %}

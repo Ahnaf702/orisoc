@@ -1,0 +1,24 @@
+# Writes settings, certificate, firewall rules and backup. When Vigitara runs, only the services
+# whose settings changed are started again.
+#   ansible-playbook -i inventory/hosts.ini playbooks/configure.yml [--check --diff]
+- name: Configure Vigitara
+  hosts: vigitara
+  become: true
+  gather_facts: true
+  pre_tasks:
+    - name: Read your settings
+      ansible.builtin.import_tasks: tasks/settings.yml
+  tasks:
+    - name: Write the settings
+      ansible.builtin.include_role:
+        name: aisoc
+        tasks_from: configure
+    - name: Prepare the certificate
+      ansible.builtin.include_role:
+        name: tls
+    - name: Limit who can connect
+      ansible.builtin.include_role:
+        name: firewall
+    - name: Prepare the backup
+      ansible.builtin.include_role:
+        name: backup

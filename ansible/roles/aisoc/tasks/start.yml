@@ -1,0 +1,54 @@
+- name: Start the services
+  ansible.builtin.command: /usr/local/bin/vigitara up -d --remove-orphans
+  register: vigitara_up
+  # "migrate" and "seed" start at every run, and have nothing to do.
+  changed_when: vigitara_up.stderr is search("Recreated|Created")
+
+- name: Wait until the web app and the API answer
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ vigitara_https_port }}/api/v1/auth/me"
+    status_code: 401
+    # The certificate is for the public name, not for this address.
+    validate_certs: false
+  register: vigitara_ready
+  until: vigitara_ready.status == 401
+  retries: 60
+  delay: 3
+  when: not ansible_check_mode
+
+- name: Start the platform with the server
+  ansible.builtin.systemd_service:
+    name: vigitara
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: not ansible_check_mode or vigitara_previous.stat.exists
+
+- name: Create the first administrator
+  ansible.builtin.include_tasks: admin.yml
+  when: vigitara_admin_email | length > 0
+
+- name: List the releases
+  ansible.builtin.find:
+    paths: "{{ vigitara_home }}/releases"
+    file_type: directory
+  register: vigitara_releases
+
+- name: Choose the releases that are too old
+  ansible.builtin.set_fact:
+    vigitara_old_releases: >-
+      {{ (vigitara_releases.files | sort(attribute='mtime', reverse=true) | map(attribute='path')
+          | reject('equalto', vigitara_release) | list)[(vigitara_keep_releases | int - 1):] }}
+
+- name: Remove their images
+  ansible.builtin.command: docker image rm vigitara-backend:{{ item | basename }} vigitara-frontend:{{ item | basename }}
+  loop: "{{ vigitara_old_releases }}"
+  register: vigitara_removed_images
+  changed_when: vigitara_removed_images.rc == 0
+  failed_when: false
+
+- name: Remove their folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ vigitara_old_releases }}"

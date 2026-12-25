@@ -1,0 +1,23 @@
+# Brings this checkout to the server and starts it. The same content changes nothing.
+#   ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml [--check]
+- name: Deploy Vigitara
+  hosts: vigitara
+  become: true
+  gather_facts: true
+  pre_tasks:
+    - name: Read your settings
+      ansible.builtin.import_tasks: tasks/settings.yml
+    - name: Look for the configuration
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/usr/local/bin/vigitara, /usr/bin/docker]
+      register: vigitara_prepared
+    - name: Check that the server is prepared
+      ansible.builtin.assert:
+        that: vigitara_prepared.results | map(attribute='stat.exists') is all
+        fail_msg: This server is not prepared. Run playbooks/install.yml first.
+        quiet: true
+      when: not ansible_check_mode or vigitara_prepared.results | map(attribute='stat.exists') is any
+  tasks:
+    - name: Deploy
+      ansible.builtin.include_tasks: tasks/deploy.yml

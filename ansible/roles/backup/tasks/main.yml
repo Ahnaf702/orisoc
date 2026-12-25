@@ -1,0 +1,45 @@
+- name: Check the settings
+  ansible.builtin.assert:
+    that: vigitara_backup_encrypt or not vigitara_backup_settings
+    fail_msg: vigitara_backup_settings needs vigitara_backup_encrypt, because the settings hold every secret.
+    quiet: true
+
+- name: Create the backup folder
+  ansible.builtin.file:
+    path: "{{ vigitara_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Create a passphrase
+  ansible.builtin.shell:
+    cmd: umask 077 && openssl rand -base64 33 > {{ (vigitara_config ~ '/backup-passphrase') | quote }}
+    creates: "{{ vigitara_config }}/backup-passphrase"
+  register: vigitara_passphrase
+  when: vigitara_backup_encrypt
+
+- name: Say that a copy is needed  # noqa no-handler
+  ansible.builtin.debug:
+    msg: >-
+      Copy {{ vigitara_config }}/backup-passphrase to a safe place that is not this server.
+      Without it nobody can open the backups.
+  when: vigitara_passphrase is changed
+
+- name: Install the systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [vigitara-backup.service, vigitara-backup.timer]
+  register: vigitara_backup_units
+
+- name: Turn the daily backup on or off
+  ansible.builtin.systemd_service:
+    name: vigitara-backup.timer
+    state: "{{ 'started' if vigitara_backup_enabled else 'stopped' }}"
+    enabled: "{{ vigitara_backup_enabled }}"
+    daemon_reload: "{{ vigitara_backup_units is changed }}"
+  when: not ansible_check_mode or vigitara_backup_units is not changed

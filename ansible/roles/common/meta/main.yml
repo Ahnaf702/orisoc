@@ -1,0 +1,3 @@
+# The role "settings" has no tasks. It holds the defaults that all roles share.
+dependencies:
+  - role: settings

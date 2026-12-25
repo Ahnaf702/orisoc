@@ -1,0 +1,29 @@
+- name: Install the firewall rules
+  ansible.builtin.template:
+    src: firewall.sh.j2
+    dest: "{{ vigitara_config }}/firewall.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Apply the firewall
+
+- name: Install the service that applies them
+  ansible.builtin.template:
+    src: vigitara-firewall.service.j2
+    dest: /etc/systemd/system/vigitara-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: vigitara_firewall_unit
+  notify: Apply the firewall
+
+- name: Limit who can connect, now and after a restart
+  ansible.builtin.systemd_service:
+    name: vigitara-firewall
+    state: started
+    enabled: true
+    daemon_reload: "{{ vigitara_firewall_unit is changed }}"
+  when: not ansible_check_mode or vigitara_firewall_unit is not changed
+
+- name: Apply changed rules before anything else starts
+  ansible.builtin.meta: flush_handlers

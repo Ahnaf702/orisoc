@@ -1,0 +1,17 @@
+- name: Copy the release and build its images
+  ansible.builtin.include_role:
+    name: aisoc
+    tasks_from: release
+
+- name: Start and prepare the databases
+  ansible.builtin.include_role:
+    name: database
+
+- name: Start the platform
+  ansible.builtin.include_role:
+    name: aisoc
+    tasks_from: start
+
+- name: Start or remove the monitoring
+  ansible.builtin.include_role:
+    name: monitoring

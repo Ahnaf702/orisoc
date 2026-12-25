@@ -1,0 +1,101 @@
+- name: Check the settings
+  ansible.builtin.assert:
+    that: vigitara_central | length > 0
+    fail_msg: Add the central server to the group "vigitara" of the inventory.
+    quiet: true
+
+- name: Read the account for collectors from the central server
+  ansible.builtin.command: grep ^CLICKHOUSE_INGEST_PASSWORD= {{ vigitara_config }}/vigitara.env
+  delegate_to: "{{ vigitara_central }}"
+  register: vigitara_ingest
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Read the certificate of the central server
+  ansible.builtin.slurp:
+    src: "{{ vigitara_config }}/certs/server.crt"
+  delegate_to: "{{ vigitara_central }}"
+  register: vigitara_central_cert
+  when: vigitara_central_ca | length == 0
+
+- name: Save the certificate that the collector trusts
+  ansible.builtin.copy:
+    content: "{{ lookup('file', vigitara_central_ca) if vigitara_central_ca else vigitara_central_cert.content | b64decode }}"
+    dest: "{{ vigitara_config }}/certs/ca.crt"
+    owner: root
+    group: vigitara
+    mode: "0640"
+  register: vigitara_ca
+
+- name: Pack this checkout
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/../aisoc/files/pack.py", "{{ role_path }}/../../.."]
+  delegate_to: localhost
+  become: false
+  register: vigitara_package
+  changed_when: false
+  check_mode: false
+
+- name: Set the release name
+  ansible.builtin.set_fact:
+    vigitara_release: "{{ vigitara_home }}/releases/{{ (vigitara_package.stdout | from_json).name }}"
+
+- name: Create the release folder
+  ansible.builtin.file:
+    path: "{{ vigitara_release }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Unpack the release
+  ansible.builtin.unarchive:
+    src: "{{ (vigitara_package.stdout | from_json).path }}"
+    dest: "{{ vigitara_release }}"
+    creates: "{{ vigitara_release }}/docker-compose.collector.yml"
+    owner: root
+    group: root
+
+- name: Remove the package from this machine
+  ansible.builtin.file:
+    path: "{{ (vigitara_package.stdout | from_json).path | dirname }}"
+    state: absent
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Write the settings
+  ansible.builtin.copy:
+    dest: "{{ vigitara_config }}/collector.env"
+    content: |
+      # {{ ansible_managed }}
+      VIGITARA_VERSION={{ vigitara_release | basename }}
+      CLICKHOUSE_HOST={{ hostvars[vigitara_central].vigitara_domain | default(vigitara_domain) }}
+      CLICKHOUSE_TLS_PORT={{ vigitara_clickhouse_port }}
+      CLICKHOUSE_CA_FILE=/certs/ca.crt
+      {{ vigitara_ingest.stdout }}
+      COLLECTOR_NAME={{ inventory_hostname_short }}
+      CERTS_DIR={{ vigitara_config }}/certs
+      SYSLOG_PORT={{ vigitara_syslog_port }}
+      SYSLOG_TLS_PORT={{ vigitara_syslog_tls_port }}
+      FLOW_PORT={{ vigitara_flow_port }}
+      SFLOW_PORT={{ vigitara_sflow_port }}
+      SNMP_TRAP_PORT={{ vigitara_snmp_trap_port }}
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Build the image
+  ansible.builtin.command:
+    argv: "{{ ['docker', 'compose', '--env-file', vigitara_config ~ '/collector.env', '-f', 'docker-compose.collector.yml', 'build'] + vigitara_build_args }}"
+    chdir: "{{ vigitara_release }}"
+  changed_when: false
+
+- name: Start the collector
+  ansible.builtin.command:
+    argv: [docker, compose, --env-file, "{{ vigitara_config }}/collector.env", -f, docker-compose.collector.yml, up, -d, --wait]
+    chdir: "{{ vigitara_release }}"
+  register: vigitara_collector_up
+  changed_when: vigitara_collector_up.stderr is search("Recreated|Created")

@@ -1,0 +1,91 @@
+- name: Check the operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution_version in ["22.04", "24.04"]
+      - ansible_facts.architecture in ["x86_64", "aarch64"]
+    fail_msg: Vigitara supports Ubuntu Server 22.04 and 24.04 on x86_64 and arm64.
+    quiet: true
+
+- name: Check the memory
+  ansible.builtin.assert:
+    that: ansible_facts.memtotal_mb >= vigitara_minimum_memory_mb
+    fail_msg: >-
+      This server has {{ ansible_facts.memtotal_mb }} MB of memory. Vigitara needs 4 GB to
+      start, and 8 GB or more for real use.
+    quiet: true
+
+- name: Look for an earlier installation
+  ansible.builtin.stat:
+    path: "{{ vigitara_home }}/current"
+  register: vigitara_installed
+
+- name: Read the free space
+  ansible.builtin.command: df --output=avail -BG /var/lib
+  register: vigitara_space
+  changed_when: false
+  check_mode: false
+
+- name: Check the free space
+  ansible.builtin.assert:
+    that: (vigitara_space.stdout_lines | last | trim | replace('G', '') | int) >= vigitara_minimum_disk_gb
+    fail_msg: /var/lib has less than {{ vigitara_minimum_disk_gb }} GB of free space.
+    quiet: true
+  when: not vigitara_installed.stat.exists
+
+- name: Install the tools that the platform uses
+  ansible.builtin.apt:
+    name: [ca-certificates, curl, gnupg, openssl, python3]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# The containers run as this account. It cannot sign in and owns no program.
+- name: Create the group
+  ansible.builtin.group:
+    name: vigitara
+    gid: "{{ vigitara_user_id }}"
+    system: true
+
+- name: Create the service account
+  ansible.builtin.user:
+    name: vigitara
+    uid: "{{ vigitara_user_id }}"
+    group: vigitara
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ vigitara_data }}"
+    create_home: false
+    password_lock: true
+
+- name: Create the folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group | default('root') }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ vigitara_home }}", mode: "0755"}
+    - {path: "{{ vigitara_home }}/releases", mode: "0755"}
+    - {path: "{{ vigitara_config }}", mode: "0755"}
+    - {path: "{{ vigitara_config }}/certs", mode: "0750", group: vigitara}
+    - {path: "{{ vigitara_config }}/secrets", mode: "0750", group: vigitara}
+    - {path: "{{ vigitara_config }}/secrets/default", mode: "0750", group: vigitara}
+    - {path: "{{ vigitara_data }}", mode: "0755"}
+    - {path: "{{ vigitara_data }}/import", mode: "0750", group: vigitara}
+    - {path: "{{ vigitara_data }}/import/default", mode: "0750", group: vigitara}
+  loop_control:
+    label: "{{ item.path }}"
+
+# Bursts of UDP syslog wait in this buffer. Linux allows 208 KB by default, which loses messages.
+- name: Allow a large receive buffer
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/60-vigitara.conf
+    content: |
+      # Vigitara: room for bursts of UDP syslog and flows
+      net.core.rmem_max = 33554432
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply the buffer size

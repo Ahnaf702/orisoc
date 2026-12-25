@@ -1,0 +1,9 @@
+# local.yml and vault.yml are optional. Ansible itself would only read them for groups of that name.
+- name: Read your settings and secrets
+  ansible.builtin.include_vars:
+    file: "{{ item }}"
+  loop: "{{ ['local.yml', 'vault.yml'] | map('regex_replace', '^', inventory_dir ~ '/group_vars/') | select('exists') | list }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  no_log: "{{ item is search('vault') }}"
+  tags: always

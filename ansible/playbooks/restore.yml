@@ -1,0 +1,37 @@
+# Replaces all data with a backup. The present data is put back when the restore fails.
+#   ansible-playbook -i inventory/hosts.ini playbooks/restore.yml \
+#     -e backup_file=/var/backups/vigitara/vigitara-....tar.gpg -e confirm=yes
+# With -e upload=true the file is on this machine, and is copied to the server first. A backup from
+# another server also needs the passphrase of that server: -e passphrase_file=/root/passphrase
+- name: Restore Vigitara
+  hosts: vigitara
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Check the parameters
+      ansible.builtin.assert:
+        that:
+          - backup_file is defined
+          - confirm | default('no') | bool
+        fail_msg: Set backup_file, and confirm=yes. A restore replaces all present data.
+        quiet: true
+    - name: Copy the backup to the server
+      ansible.builtin.copy:
+        src: "{{ backup_file }}"
+        dest: "/var/backups/{{ backup_file | basename }}"
+        owner: root
+        group: root
+        mode: "0600"
+      when: upload | default(false) | bool
+    - name: Restore
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/vigitara
+          - restore
+          - "{{ ('/var/backups/' ~ (backup_file | basename)) if upload | default(false) | bool else backup_file }}"
+          - --yes
+      environment: "{{ {'BACKUP_PASSPHRASE_FILE': passphrase_file} if passphrase_file is defined else {} }}"
+      changed_when: true
+
+- name: Check the result
+  ansible.builtin.import_playbook: verify.yml
