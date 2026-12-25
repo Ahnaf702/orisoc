@@ -12,4 +12,4 @@ when you add a log source with the type HTTPS under Log sources.
 | `vector/azure-event-hub.yaml` | Entra ID, Azure and Microsoft 365 diagnostic logs | Vector 0.64.0: syntax only |
 | `vector/gcp-pubsub.yaml` | Google Cloud audit logs | Vector 0.64.0: syntax only |
 
-For many Ubuntu servers at once, use `ansible/forward-logs.yml` instead of the rsyslog file.
+For many Ubuntu servers at once, use `ansible/playbooks/forward-logs.yml` instead of the rsyslog file.

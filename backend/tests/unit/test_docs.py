@@ -6,8 +6,9 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings
-from app.siem.detections import builtin_rules
+from app.siem.inputs import INPUTS
 from app.siem.parsers import REGISTRY
+from tools.generate_docs import outdated
 
 ROOT = Path(__file__).resolve().parents[3]
 PAGES = [
@@ -30,8 +31,12 @@ def test_every_setting_is_used_and_explained() -> None:
     used = set(re.findall(r"\$\{([A-Z][A-Z0-9_]+)", compose))
     explained = set(re.findall(r"`([A-Z][A-Z0-9_]+)`", read("docs/CONFIGURATION.md")))
     settings = example_settings()
-    assert used - settings == set(), "missing in .env.example"
-    assert settings - used - {"COMPOSE_FILE"} == set(), "not passed on by docker-compose.yml"
+    collector = set(re.findall(r"^([A-Z_]+)=", read("collector.env.example"), re.M))
+    # The version is the name of the release, which the command "vigitara" sets.
+    assert used - settings - collector == {"VIGITARA_VERSION"}, "missing in .env.example"
+    # Docker Compose and scripts/backup.sh read these themselves.
+    others = {"COMPOSE_FILE", "COMPOSE_PROFILES", "BACKUP_PASSPHRASE_FILE"}
+    assert settings - used - others == set(), "not passed on by docker-compose.yml"
     assert settings - explained == set(), "missing in docs/CONFIGURATION.md"
 
 
@@ -53,16 +58,14 @@ def test_documented_defaults_are_the_real_ones() -> None:
     assert checked > 20
 
 
-def test_every_parser_and_rule_is_documented() -> None:
-    sources = read("docs/LOG_SOURCES.md")
+def test_every_format_and_input_is_documented() -> None:
+    sources = read("docs/CONNECTOR_CATALOG.md")
     assert [p.title for p in REGISTRY.values() if f"| {p.title} |" not in sources] == []
-    detections = read("docs/DETECTION_RULE_CATALOG.md")
-    missing = [
-        rule.name
-        for rule in builtin_rules()
-        if f"| {rule.name} | {rule.severity} |" not in detections
-    ]
-    assert missing == []
+    assert [i.title for i in INPUTS.values() if f"| {i.title} |" not in sources] == []
+
+
+def test_generated_documents_are_up_to_date() -> None:
+    assert [path.name for path, _ in outdated()] == [], "run python -m tools.generate_docs"
 
 
 def anchors(text: str) -> set[str]:

@@ -74,13 +74,14 @@ class ParserInfo(BaseModel):
     name: str
     title: str
     is_builtin: bool
+    version: int = 1
     sample: str = ""
 
 
 @router.get("/parsers")
 def list_parsers(context: Reader) -> list[ParserInfo]:
     built_in = [
-        ParserInfo(name=p.name, title=p.title, is_builtin=True, sample=p.sample)
+        ParserInfo(name=p.name, title=p.title, is_builtin=True, version=p.version, sample=p.sample)
         for p in REGISTRY.values()
     ]
     custom = [

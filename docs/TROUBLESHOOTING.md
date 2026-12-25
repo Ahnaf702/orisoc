@@ -30,7 +30,26 @@ In the commands below, use `docker compose` instead of `sudo vigitara` if you in
 | rsyslog reports "certificate name mismatch" | `StreamDriverPermittedPeers` has to be the name in the server's certificate |
 | rsyslog on Ubuntu 22.04 warns "certificate file is not set" | Harmless. The client has no certificate of its own. |
 | Some UDP messages are missing | Check `sysctl net.core.rmem_max` (33554432), or use TCP or TLS |
-| Events have `parse_status` failed | The format is not known. Choose it in the log source, or [add it](LOG_SOURCES.md#add-a-format-of-your-own). |
+| Events have `parse_status` failed | The format is not known. Choose it in the log source, or [add it](CONNECTOR_CATALOG.md#add-a-format-of-your-own). |
+
+## Inputs
+
+| Symptom | Cause and fix |
+|---|---|
+| "There is no file ... in the folder secrets/default" | Put the password into that file. User 10001 has to be able to read it: `sudo chgrp 10001 FILE && sudo chmod 640 FILE`. |
+| Kafka: no answer | The brokers announce names (`advertised.listeners`) that this server cannot resolve |
+| SQL: nothing new arrives | The column that grows has to be larger in every new row, such as an id. A changed row is not read again. |
+| Files: nothing is read | The folder is below `import/TENANT/` (`/var/lib/vigitara/import/` with Ansible), and the pattern is `*.log` by default |
+| TAXII: 401 or 403 | The secret file holds the whole header value, for example `Basic dXNlcjpwdw==` |
+
+## Response
+
+| Symptom | Cause and fix |
+|---|---|
+| "Only a simulation is possible" | `RESPONSE_MODE` is `simulation`, or the webhook is not set. This is the default on purpose. |
+| "Another person has to approve" | Somebody else with `response:approve` has to do it. See `RESPONSE_SELF_APPROVAL`. |
+| "... is protected" | The target is on the list `RESPONSE_PROTECTED` |
+| The firewall gets 404 for a block list | The address contains a secret that changes with `JWT_SECRET`. Copy it again from the page Response. |
 
 ## Alerts
 
@@ -51,7 +70,7 @@ In the commands below, use `docker compose` instead of `sudo vigitara` if you in
 | OpenCTI syncs, but few indicators appear | Only plain STIX patterns with a score of at least `OPENCTI_MIN_SCORE` are used |
 | "The limit per minute is reached" | The free VirusTotal key allows 4 a minute |
 | "This is an internal value" | Private addresses and internal names are not sent out, on purpose |
-| The assistant does not understand a question | The built-in translator knows a limited set. Use the examples, or [connect a model](INTEGRATIONS.md#language-model). |
+| The assistant does not understand a question | The built-in translator knows a limited set. Use the examples, or [connect a model](AI_ENGINE_DOCUMENTATION.md#connect-a-language-model). |
 
 ## Installation and start
 
@@ -63,10 +82,15 @@ In the commands below, use `docker compose` instead of `sudo vigitara` if you in
 | `migrate` exits with `AUTHENTICATION_FAILED` | The volume was created with another administrator password. Restore the old `.env`, or delete all data with `docker compose down -v`. |
 | `migrate` says that a file changed after it was applied | Applied migrations are fixed. Undo the edit and add a new file. |
 | A port is in use | Change `HTTP_PORT`, `HTTPS_PORT` or `SYSLOG_PORT`. On port 514, look for a local rsyslog with `sudo ss -lnptu`. |
-| The image build cannot download packages | See [Behind a company proxy](INSTALLATION.md#behind-a-company-proxy) |
-| The browser warns about the certificate | It is self-signed. [Install your own](INSTALLATION.md#https). |
+| The image build cannot download packages | See [Behind a company proxy](ANSIBLE_DEPLOYMENT.md#behind-a-company-proxy) |
+| The browser warns about the certificate | It is self-signed. [Install your own](ANSIBLE_DEPLOYMENT.md#https). |
 | Sign-in works, but the next page asks again | `COOKIE_SECURE=true` needs HTTPS |
 | "Too many failed sign-ins" | Wait five minutes, or `LOGIN_WINDOW_SECONDS` |
+| "Too many requests" from many people at once | They share one address. Raise the limits in `frontend/limits.conf`. |
+| Ansible: "This server is not prepared" | Run `playbooks/install.yml` before `deploy.yml` |
+| An upgrade says that the earlier version runs again | The message names the step that failed. Look at `sudo vigitara logs --since 15m`. |
+| A tenant stays "pending" | `sudo vigitara run --rm migrate` creates its databases |
+| Grafana refuses the password | `GRAFANA_ADMIN_PASSWORD` only works on the first start. Reset it: `sudo vigitara exec grafana grafana cli admin reset-admin-password NEW`. |
 
 ## Slow, or out of memory
 

@@ -1,45 +1,24 @@
 # Vigitara
 
-A self-hosted security operations platform (SOC and SIEM) with event analytics, on ClickHouse. It
-collects logs, brings them into one format, finds attacks across sources, and raises alerts. Analysts
-search, investigate and ask questions in plain English in one web app. Every answer and summary shows
-the queries behind it.
+**An AI-powered SOC and SIEM that you host yourself.** Vigitara collects logs, brings them into one language,
+finds attacks across all of them, and guides analysts from the alert to the closed case. Every score,
+summary and answer shows the events behind it.
 
-**Security**
+*Vigil*, the night watch, and *tara* (তারা), the star that one steers by.
 
-- **Collect** syslog over UDP, TCP and TLS, and JSON or text over HTTPS. Logs wait on disk while the
-  database is down.
-- **Understand** 17 formats from Linux, Windows, firewalls, network devices, web servers, databases,
-  AWS, Microsoft, Google Cloud and Okta. Add your own format in the web app, without code.
-- **Detect** with 16 rules for thresholds, sequences across sources and first-time behavior. Write and
-  test more in the web app.
-- **Investigate** alerts with their events, related alerts, notes and history. Look values up in
-  OpenCTI and VirusTotal.
-- **Report** alerts, response times and top sources for any period, on screen, as CSV or as PDF.
+![The security overview](docs/images/overview.png)
 
-**Analytics**
+| | |
+|---|---|
+| **Collect** | Syslog, HTTPS, NetFlow, IPFIX, sFlow, SNMP traps, Kafka, NATS, SQL, files, FTP, VMware, web APIs. 19 formats from Linux, Windows, firewalls, databases and clouds, and your own without code. |
+| **Detect** | 119 tested rules with ATT&CK techniques: thresholds, sequences across sources, first-time events. Behavior analysis finds what is unusual for a user, host or address, and says why. |
+| **Investigate** | Search with its own simple language, hunting workspace, network map, timelines, cases with evidence, assets with their vulnerabilities |
+| **Understand** | An assistant that keeps observations, hypotheses and recommendations apart. It works without a language model, and can use a local one. |
+| **Respond** | Block, isolate, lock and notify. Simulated by default. Real actions need a second person, and a chain of audit records shows every step. |
+| **Operate** | Several tenants, roles, reports, cold storage on S3, encrypted backups, remote collectors, monitoring, Ansible for Ubuntu Server |
 
-- **Import** business and application events as JSON, NDJSON or CSV, checked against schemas.
-- **Dashboards**, an event explorer, saved views and CSV export.
-
-**Both**
-
-- **Ask** turns questions into read-only SQL. It works offline with built-in rules, or with a language
-  model of your choice.
-- Roles, an audit log, query limits, backups, and an Ansible installation for Ubuntu Server.
-
-Stack: Python 3.12, FastAPI, ClickHouse 26.8 LTS, React, TypeScript, Docker Compose, Ansible.
-
-## Install on Ubuntu Server 22.04 or 24.04
-
-```sh
-cd vigitara/ansible
-cp vars.example.yml vars.yml          # set the domain and the administrator
-sudo ./install.sh
-```
-
-This installs Docker, HTTPS, the firewall rules, a daily backup and the platform itself, and then
-checks that everything works. Read the [quick start](docs/QUICKSTART.md) for a fresh server.
+The [feature matrix](docs/FEATURE_MATRIX.md) says honestly what is implemented, what is partial, and what was
+only tested with simulated systems.
 
 ## Try it on your own computer
 
@@ -47,44 +26,51 @@ You need Docker with Compose 2.20 or newer, and about 6 GB of free memory.
 
 ```sh
 ./scripts/init-env.sh                 # creates .env with random secrets
-docker compose up -d --build
+docker compose up -d --build --wait
+python3 scripts/demo_incident.py      # one attack in 14 steps, from the log line to the audit record
 ```
 
-Open <http://127.0.0.1:8080>. The first start loads 60 days of synthetic business events, and three
-days of security logs with a simulated intrusion. The alerts appear within two minutes.
+Open <http://127.0.0.1:8080>. The first start loads synthetic data: 17 days of logs with an intrusion, and 60
+days of business events.
 
 | Email | Role | Can do |
 |---|---|---|
-| `viewer@example.com` | viewer | Dashboards, and security totals without names or addresses |
-| `analyst@example.com` | analyst | Also alerts, logs, look-ups, exports, Ask and imports |
-| `admin@example.com` | admin | Also rules, log sources, indicators, users, schemas and the audit log |
+| `viewer@example.com` | viewer | Totals and dashboards, without names or addresses |
+| `analyst@example.com` | analyst | Alerts, cases, logs, hunting, assets, and asking for response actions |
+| `admin@example.com` | admin | Also rules, sources, inputs, approvals, users, roles, tenants and the audit log |
 
-All three use the password in `DEMO_PASSWORD`, which is `vigitara-demo` by default. These are public
-credentials. The API refuses to start with them when `APP_ENV=production`.
+All three use the password `vigitara-demo`. These are public credentials: the API refuses to start with
+them when `APP_ENV=production`.
 
-**Things to try**
+`python3 scripts/smoke_test.py` checks the running stack from the outside.
 
-1. Open the critical alert "Successful logon after brute force", and select Write summary.
-2. Under Logs, search for `src_ip:203.0.113.45`, then open an event and use Only this or Without.
-3. Send a line of your own, and find it under Logs:
-   `logger --server 127.0.0.1 --port 5514 --udp "Hello from $(hostname)"`
-4. Under Ask, try `Failed logons by source IP in the last 24 hours` or
-   `Revenue per day in the last 30 days`.
+## Install on Ubuntu Server 22.04 or 24.04
 
-`python3 scripts/smoke_test.py` runs 26 checks against the demo.
+```sh
+cd ansible
+nano inventory/group_vars/local.yml   # vigitara_domain, vigitara_admin_email
+sudo ./install.sh
+```
+
+This installs Docker, HTTPS, firewall rules, nightly encrypted backups and the platform, and then checks that
+everything works. The [quick start](docs/QUICKSTART.md) shows each step, and
+[Installation with Ansible](docs/ANSIBLE_DEPLOYMENT.md) every command.
 
 ## Documentation
 
 | For | Read |
 |---|---|
-| Installing | [Quick start](docs/QUICKSTART.md), [Installation](docs/INSTALLATION.md), [Configuration](docs/CONFIGURATION.md) |
-| Connecting | [Log sources](docs/LOG_SOURCES.md), [Integrations](docs/INTEGRATIONS.md), [Detections](docs/DETECTIONS.md) |
-| Using | [Guide for analysts](docs/ANALYST_GUIDE.md), [Guide for administrators](docs/ADMIN_GUIDE.md) |
-| Running | [Upgrades](docs/UPGRADING.md), [Backup and recovery](docs/BACKUP.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
-| Building | [Architecture](docs/ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Security](docs/SECURITY.md), [Development](docs/DEVELOPMENT.md), [Benchmark](docs/BENCHMARK.md) |
+| Starting | [Quick start](docs/QUICKSTART.md), [Demonstration](docs/DEMO.md), [Feature matrix](docs/FEATURE_MATRIX.md), [Upload to GitHub](docs/GITHUB_GUIDE.md) |
+| Installing | [Deployment guide](docs/DEPLOYMENT_GUIDE.md), [Ansible](docs/ANSIBLE_DEPLOYMENT.md), [Configuration](docs/CONFIGURATION.md), [Security hardening](docs/SECURITY_HARDENING.md) |
+| Connecting | [Connector catalog](docs/CONNECTOR_CATALOG.md), [Threat intelligence](docs/THREAT_INTELLIGENCE_GUIDE.md), [API](docs/API_DOCUMENTATION.md) |
+| Using | [Guide for analysts](docs/ANALYST_GUIDE.md), [Incident response](docs/INCIDENT_RESPONSE_GUIDE.md), [Detection rules](docs/DETECTION_RULE_CATALOG.md), [AI engine](docs/AI_ENGINE_DOCUMENTATION.md) |
+| Running | [Guide for administrators](docs/ADMIN_GUIDE.md), [Backup and recovery](docs/BACKUP_RESTORE.md), [Upgrades](docs/UPGRADING.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Building | [System architecture](docs/SYSTEM_ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Benchmark](docs/BENCHMARK.md), [Contributing](CONTRIBUTING.md) |
 
-Changes are in the [changelog](CHANGELOG.md).
+Built with Python 3.12, FastAPI, ClickHouse 26.8, PostgreSQL 18, scikit-learn, React, TypeScript, nginx, Docker
+Compose and Ansible. Changes are in the [changelog](CHANGELOG.md).
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+Apache License 2.0, see [LICENSE](LICENSE). The fonts in PDF reports are DejaVu, under
+[their own license](backend/app/fonts/LICENSE_DEJAVU).

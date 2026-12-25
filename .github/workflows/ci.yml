@@ -15,10 +15,19 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: backend
+    env:  # the databases of docker-compose.test.yml, which only exist during this job
+      CLICKHOUSE_HOST: 127.0.0.1
+      CLICKHOUSE_PORT: "18123"
+      CLICKHOUSE_ADMIN_USER: ch_admin
+      CLICKHOUSE_ADMIN_PASSWORD: test-only-password
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "15432"
+      POSTGRES_ADMIN_USER: vigitara_owner
+      POSTGRES_ADMIN_PASSWORD: test-only-password
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,22 +44,20 @@ jobs:
           ruff format --check . ../scripts ../ansible
       - name: Types
         run: mypy
-      - name: Start ClickHouse
+      - name: Detection rules
+        run: python -m app.siem.rulebook
+      - name: Generated documents are up to date
+        run: python -m tools.generate_docs --check
+      - name: Known vulnerabilities in Python packages
+        run: pipx run pip-audit==2.10.1 --require-hashes -r requirements.lock
+      - name: Start the databases, Kafka, NATS and the vCenter simulator
         working-directory: .
-        run: docker compose -f docker-compose.test.yml up -d --wait
+        run: docker compose -f docker-compose.test.yml --profile inputs up -d --wait
       - name: Unit and integration tests
         env:
-          CLICKHOUSE_HOST: 127.0.0.1
-          CLICKHOUSE_PORT: "18123"
-          CLICKHOUSE_ADMIN_USER: ch_admin
-          CLICKHOUSE_ADMIN_PASSWORD: test-only-password
+          TEST_INPUT_SERVERS: "1"
         run: pytest --cov=app --cov-fail-under=85
       - name: Benchmark still runs
-        env:
-          CLICKHOUSE_HOST: 127.0.0.1
-          CLICKHOUSE_PORT: "18123"
-          CLICKHOUSE_ADMIN_USER: ch_admin
-          CLICKHOUSE_ADMIN_PASSWORD: test-only-password
         run: |
           python -m benchmarks.run --events 200000 --repeat 3
           python -m benchmarks.security --events 200000 --lines 20000 --repeat 3
@@ -71,6 +78,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Known vulnerabilities in npm packages
+        run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm test
       - run: npm run build
@@ -92,13 +101,23 @@ jobs:
         working-directory: ansible
         run: |
           ansible-lint --offline
-          for play in site.yml verify.yml forward-logs.yml; do
-            ansible-playbook --syntax-check -i inventory.example.ini "$play"
-          done
+          ansible-playbook --syntax-check -i inventory/hosts.ini playbooks/*.yml
+      - name: Compose files
+        run: |
+          ./scripts/init-env.sh
+          docker compose -f docker-compose.yml -f docker-compose.tls.yml config --quiet
+          CLICKHOUSE_BIND=10.0.0.1 docker compose -f docker-compose.yml -f docker-compose.remote.yml config --quiet
+          COLD_DIR=/mnt docker compose -f docker-compose.yml -f docker-compose.cold-local.yml config --quiet
+          COLD_S3_ENDPOINT=https://s3.example.com/b/ COLD_S3_ACCESS_KEY=a COLD_S3_SECRET_KEY=b \
+            docker compose -f docker-compose.yml -f docker-compose.cold-s3.yml config --quiet
+      - name: Monitoring rules
+        run: >-
+          docker run --rm -v "$PWD/monitoring:/rules:ro" --entrypoint promtool prom/prometheus:v3.17.0
+          test rules /rules/alerts_test.yml
 
   compose:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -106,13 +125,28 @@ jobs:
       - name: Start the full stack from a clean checkout
         run: |
           ./scripts/init-env.sh
+          sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=monitoring/' .env
           docker compose build
-          docker compose up -d
+          docker compose up -d --wait --wait-timeout 600
       - name: Smoke test
         run: |
-          for _ in $(seq 60); do curl -sf http://127.0.0.1:8080/ > /dev/null && break; sleep 2; done
           python3 scripts/smoke_test.py
           ./scripts/verify.sh
+      - name: One incident from the log line to the audit record
+        run: python3 scripts/demo_incident.py
+      - name: Encrypted backup, and a restore
+        run: |
+          echo "only-for-this-test-$RANDOM" > passphrase
+          export BACKUP_PASSPHRASE_FILE="$PWD/passphrase"
+          ./scripts/backup.sh backups
+          ./scripts/restore.sh backups/vigitara-*.tar.gpg --yes
+          ./scripts/verify.sh
+      - name: Known vulnerabilities in the images
+        run: |
+          for image in vigitara-backend vigitara-frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.72.0 image \
+              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln "$image:latest"
+          done
       - name: Logs
         if: failure()
         run: docker compose logs --no-color --tail 200

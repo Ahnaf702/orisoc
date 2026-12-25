@@ -99,6 +99,7 @@ def _provider(record: Record) -> str:
 class WindowsParser(Parser):
     name, title = "windows", "Windows event log and Sysmon (JSON or XML)"
     vendor, product = "Microsoft", "Windows"
+    version = 2  # also reads XML
     sample = (
         '{"EventID": 4625, "ProviderName": "Microsoft-Windows-Security-Auditing", '
         '"Channel": "Security", "Computer": "DC01.corp.example", '

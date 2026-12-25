@@ -36,6 +36,8 @@ class Parser:
     title: ClassVar[str]
     vendor: ClassVar[str] = ""
     product: ClassVar[str] = ""
+    #: Raise it when the same line gives other fields than before. Rules may depend on them.
+    version: ClassVar[int] = 1
     #: One real-looking line, used by the documentation, the interface and the tests.
     sample: ClassVar[str]
 

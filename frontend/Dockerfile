@@ -11,6 +11,7 @@ RUN npm run build
 
 FROM ${NGINX_IMAGE}
 COPY app.conf /etc/nginx/app.conf
+COPY limits.conf /etc/nginx/conf.d/limits.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080

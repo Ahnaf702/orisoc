@@ -40,7 +40,7 @@ include = ["app*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-markers = ["integration: needs a running ClickHouse (see docs/DEVELOPMENT.md)"]
+markers = ["integration: needs a running ClickHouse (see CONTRIBUTING.md)"]
 filterwarnings = ["error::DeprecationWarning:app.*"]
 
 [tool.ruff]

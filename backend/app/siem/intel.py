@@ -125,7 +125,7 @@ def _unknown(provider: Provider, kind: IndicatorType, value: str) -> IntelResult
 
 class VirusTotalProvider:
     """VirusTotal API v3. The free public API must not be used in commercial products or
-    services; see docs/INTEGRATIONS.md."""
+    services; see docs/THREAT_INTELLIGENCE_GUIDE.md."""
 
     name, title = "virustotal", "VirusTotal"
 

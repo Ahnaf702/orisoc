@@ -465,7 +465,7 @@ class ReportService:
             report = self.create(schedule.kind, period, f"schedule {schedule.name}")
             created.append(report)
             Notifier(self.settings).message(
-                f"{report.title} is ready: {self.settings.public_url.rstrip('/')}/reports"
+                f"{report.title} is ready: {self.settings.public_url.rstrip('/')}/report"
             )
             logger.info("report_created", extra={"schedule": schedule.name, "kind": schedule.kind})
         return created

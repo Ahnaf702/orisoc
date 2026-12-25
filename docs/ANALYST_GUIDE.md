@@ -1,11 +1,29 @@
 # Guide for analysts
 
-All times are in UTC. Times that you type in the period fields are UTC too.
+All times are in UTC. Times that you type in the period fields are UTC too. The button at the top right
+switches between the dark and the light look.
+
+| Page | Answers |
+|---|---|
+| Overview | How bad is it now, and what should I look at first? |
+| Live events | What is coming in this minute? |
+| Alerts, Cases | What was found, and who works on it? |
+| Logs | Which records match this search? |
+| [Hunting](#hunting) | What did nobody look for yet? |
+| [Behavior](#behavior) | Who does something unusual? |
+| [Network](#network) | Who talks to whom, and how much? |
+| [Ask](#ask) | How many, how often, since when? |
+| Detections | Which rules exist, and which ATT&CK techniques do they cover? |
+| Threat intelligence | Is this value known? |
+| Response | What was done, and what waits for approval? |
+| Assets | What do we have, how important is it, what is wrong with it? |
+| Reports | What do I show to others? |
 
 ## Start of a shift
 
-1. **Overview** shows open alerts by severity. Select a number to see the list.
-2. Under **Alerts**, open the most severe one, set the status to Investigating, and assign it to
+1. **Overview** shows open alerts by severity, and a posture score with its reasons. Select a number to see
+   the list.
+2. Under **Alerts**, sort by risk, open the first one, set the status to Investigating, and assign it to
    yourself.
 3. Look at **Log sources**. A source that is silent, or many events that were not parsed, means that you
    are missing something.
@@ -16,7 +34,8 @@ An alert page answers these questions, from top to bottom:
 
 | Part | Question |
 |---|---|
-| Why this was raised | What did the rule look for, and what should you do first? |
+| Why this was raised | What did the rule look for, what can be a false alarm, and what should you do first? |
+| Risk | Why is the score this high? Each line is one reason with its points. |
 | Summary | What happened, in one paragraph? |
 | Events | Which log records are behind it? |
 | Threat intelligence | Is one of the addresses, domains or files known? |
@@ -26,6 +45,9 @@ An alert page answers these questions, from top to bottom:
 **Summaries can be checked.** Below the text you find each query, with its SQL and its result. The text
 is written from these results only, by fixed rules or, if your administrator allows it, by a language
 model. The note below the text says which. When text and result disagree, trust the result.
+
+**More than one alert, or real work to do?** Select Open a case. The
+[incident response guide](INCIDENT_RESPONSE_GUIDE.md#from-alert-to-closed-case) shows the steps from there.
 
 **Close it** as Resolved, or as False positive when nothing was wrong. Say why in the note; the next
 person with the same alert will look for it. If a rule is often wrong, ask an administrator to exclude the
@@ -60,6 +82,33 @@ Open **Logs**. Terms are joined with *and*.
 - The address of the page holds the whole search. Copy it into a note or a message.
 - **Export CSV** saves up to 50,000 events with all fields.
 
+## Hunting
+
+Hunting is a search without an alert. Choose a template on the left, such as "Office program started a shell",
+or build a search from fields. Then look at the same events in six ways:
+
+| View | Shows |
+|---|---|
+| Events | The records |
+| Timeline | What happened in order, from all sources together |
+| Connections | Which addresses, users and hosts belong together |
+| Busiest periods | The most events, or different values, within a sliding window: which address had the most failed logons in any ten minutes? |
+| Rare and common | How often each value occurs. Attacks are often among the rare ones. |
+| One subject | Everything about one account, computer, address or indicator, as an analysis |
+
+Your last 200 searches are under Recent. Save the good ones, and share them with your colleagues.
+
+## Behavior
+
+Users, hosts and addresses with their risk, and why: "60 failed logons on this day. Usual are 2, measured over
+21 days." Every finding opens its events. Unusual is not the same as bad: read
+[what the models can and cannot do](AI_ENGINE_DOCUMENTATION.md#behavior-analysis).
+
+## Network
+
+Built from firewall logs and network flows: traffic over time, the addresses that send the most, scans,
+protocols that do not belong there, and who talks to whom. Select an address to follow it.
+
 ## Look up a value
 
 Under **Threat intelligence**, or with Look up next to a value in an event. You see your own indicator
@@ -86,8 +135,9 @@ them. It says so when it does not understand.
 
 ## Report
 
-**Report** shows a period: number of alerts, response times, false positives, rules, hosts, users and
-techniques. Print it, save it as PDF, or export it as CSV. Response times count from the moment the alert
+**Reports** shows a period: number of alerts, response times, false positives, rules, hosts, users and
+techniques. Create a report as PDF and CSV from it, or let one be made every day,
+week or month. The kinds are in the [incident response guide](INCIDENT_RESPONSE_GUIDE.md#reports). Response times count from the moment the alert
 was raised to the first change of its status.
 
 ## What your role allows
@@ -96,8 +146,12 @@ was raised to the first change of its status.
 |---|---|---|---|
 | Overview and report | Totals only | Yes | Yes |
 | Alerts, logs, look-ups, Ask, exports | No | Yes | Yes |
+| Work on cases and assets, ask for response actions | No | Yes | Yes |
 | Read and test rules, see log sources | No | Yes | Yes |
-| Change rules, log sources, formats, indicators | No | No | Yes |
-| Users, audit log | No | No | Yes |
+| Approve live response actions | No | No | Yes |
+| Change rules, log sources, inputs, formats, indicators, report schedules | No | No | Yes |
+| Users, roles, audit log | No | No | Yes |
+
+Your organization can define roles of its own. The menu shows only the pages that your role may open.
 
 What you open, search with Ask, look up, export and change is written to the audit log.

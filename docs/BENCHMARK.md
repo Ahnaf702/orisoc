@@ -6,42 +6,47 @@ python -m benchmarks.run --events 5000000 --output results.json         # busine
 python -m benchmarks.security --events 5000000 --output results.json    # logs and detection
 ```
 
-Both use the connection from [DEVELOPMENT.md](DEVELOPMENT.md), create their own databases, and drop
+Both use the connection from [CONTRIBUTING.md](../CONTRIBUTING.md), create their own databases, and drop
 them at the end. Every value is a hash of its row number, so each run stores the same distribution.
 Timestamps are relative to the current hour. Timings include the API's service layer and the network
 to ClickHouse, but not HTTP or the browser. The first run of each query is a warm-up and not counted.
 
 ## Security logs
 
-5,000,600 events over 7 days, 20 runs per query, 25 December 2026. ClickHouse 26.8.75, the collector and
-the sender shared one virtual machine with **2 CPUs and 8 GB of memory**. The raw output is in
+5,009,688 events over 7 days, 20 runs per query, 25 December 2026, version 0.3.0. ClickHouse 26.8.75, the
+collector and the sender shared one virtual machine with **2 CPUs and 8 GB of memory**. The raw output is in
 [benchmark-security-results.json](benchmark-security-results.json).
 
 | | |
 |---|---|
-| Collector, one process, 300,000 syslog lines over TCP until stored | 10,000 events per second, none lost |
-| CPU time of the collector | 88 seconds per million events |
-| Size on disk, original text included | 350 MB, or 70 bytes per event |
-| Size of the original text | 1,277 MB |
+| Collector, one process, 300,000 syslog lines over TCP until stored | 10,500 events per second, none lost |
+| CPU time of the collector | 76 seconds per million events |
+| Size on disk, original text included | 373 MB, or 74 bytes per event |
+| Size of the original text | 1,275 MB |
 
 | Query | p50 | p95 |
 |---|---|---|
-| Newest events, 24 hours | 33 ms | 41 ms |
-| Failed logons, 7 days | 44 ms | 72 ms |
-| One rare address, 7 days | 42 ms | 49 ms |
-| A network, 24 hours | 56 ms | 74 ms |
-| A word in the original text, 7 days | 38 ms | 44 ms |
-| Any part of the original text, 24 hours | 113 ms | 145 ms |
-| Most common users, 7 days | 71 ms | 82 ms |
-| Security overview, 24 hours | 89 ms | 102 ms |
-| Report, 7 days | 89 ms | 101 ms |
-| 16 detection rules, one run each minute | 1.8 s | |
-| 16 detection rules, first run over 24 hours | 18 s | |
+| Newest events, 24 hours | 30 ms | 46 ms |
+| Failed logons, 7 days | 46 ms | 62 ms |
+| One rare address, 7 days | 42 ms | 47 ms |
+| A network, 24 hours | 61 ms | 103 ms |
+| A word in the original text, 7 days | 52 ms | 99 ms |
+| Any part of the original text, 24 hours | 120 ms | 281 ms |
+| Most common users, 7 days | 66 ms | 80 ms |
+| Security overview, 24 hours | 140 ms | 201 ms |
+| Report, 7 days | 77 ms | 132 ms |
+| 119 detection rules, one run each minute | 9.5 s | |
+| 119 detection rules, first run over 24 hours | 24.5 s | |
 
-**Reading them.** The events are copies of 11,500 demo lines with new times and addresses. They compress
+**Reading them.** The events are copies of the demo lines with new times and addresses. They compress
 better than real logs, so expect more bytes per event. Each search counts all matches and draws the chart,
-not just the first page. UDP was not measured. Rates above 10,000 events per second were not reached on
-this machine, and what a larger one does was not measured.
+not just the first page. A run of the rules takes about 80 ms per rule on this machine, and rules whose kind
+of event did not arrive are skipped. If a run takes longer than `DETECTION_INTERVAL_SECONDS`, the next one
+starts later: turn off rules that you do not need, or add CPU cores.
+
+**Not measured:** UDP, more than 10,500 events per second, larger machines, several collectors at once,
+weeks at a constant rate, cold storage over a real network, and many people at the same time. The sizes in the
+[deployment guide](DEPLOYMENT_GUIDE.md#size-of-the-server) are estimates.
 
 ## Business events
 

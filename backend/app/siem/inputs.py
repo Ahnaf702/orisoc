@@ -106,6 +106,8 @@ class Input:
     title: ClassVar[str]
     delivers: ClassVar[Literal["logs", "indicators", "assets"]] = "logs"
     Settings: ClassVar[type[Common]] = Common
+    #: Raise it when stored settings or positions of an older version need a change.
+    version: ClassVar[int] = 1
 
     def __init__(self, settings: Any, setup: Setup) -> None:
         self.s = settings
@@ -749,7 +751,9 @@ class IndicatorListInput(_Http):
         interval_seconds: int = Field(default=3600, ge=300, le=86_400)
 
     def fetch(self, position: dict[str, Any]) -> Fetched:
-        headers = {"If-None-Match": position["etag"]} if position.get("etag") else {}
+        # An unchanged list is read again in time, or its indicators would reach their last day.
+        recent = time.time() - float(position.get("read_at", 0)) < self.s.valid_days * 43_200
+        headers = {"If-None-Match": position["etag"]} if position.get("etag") and recent else {}
         try:
             reply = self.setup.client.get(self.s.url, headers={**self._headers(), **headers})
         except httpx.HTTPError as exc:
@@ -766,7 +770,7 @@ class IndicatorListInput(_Http):
             cells = [c.strip().strip('"') for c in re.split(r"[,;\t]", line)]
             if len(cells) >= self.s.column:
                 records.append(cells[self.s.column - 1].split(" ")[0])
-        return Fetched(records, {"etag": reply.headers.get("etag", "")})
+        return Fetched(records, {"etag": reply.headers.get("etag", ""), "read_at": time.time()})
 
 
 @register
@@ -831,7 +835,7 @@ class InputService:
     def catalog() -> list[dict[str, Any]]:
         return [
             {"kind": k, "title": c.title, "delivers": c.delivers,
-             "schema": c.Settings.model_json_schema()}
+             "version": c.version, "schema": c.Settings.model_json_schema()}
             for k, c in INPUTS.items()
         ]  # fmt: skip
 

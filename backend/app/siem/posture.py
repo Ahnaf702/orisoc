@@ -30,7 +30,8 @@ _PARTS: dict[str, tuple[int, int, str, str, str]] = {
     "risky_entities": (3, 12, "account or computer with a high risk score",
                        "accounts and computers with a high risk score", "/behavior"),
     "silent_sources": (3, 9, "log source went silent", "log sources went silent", "/sources"),
-    "failing_rules": (2, 5, "detection rule that fails", "detection rules that fail", "/rules"),
+    "failing_rules": (2, 5, "detection rule that fails", "detection rules that fail",
+                      "/detections"),
 }  # fmt: skip
 
 

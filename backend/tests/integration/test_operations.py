@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -689,7 +690,8 @@ def test_metrics_and_posture(client: TestClient, as_analyst: Headers, services: 
     text = client.get("/metrics").text
     assert 'vigitara_http_requests_total{method="GET",route="/soc/overview",status="200"}' in text
     assert "vigitara_databases_up 1.0" in text
-    assert 'vigitara_open_alerts{tenant="default",severity="critical"}' in text
+    for severity, number in view["open_alerts"].items():
+        assert f'vigitara_open_alerts{{severity="{severity}",tenant="default"}} {number}.0' in text
     assert "vigitara_clickhouse_disk_bytes" in text
     assert "10.4" not in text, "no addresses in figures"
 
@@ -942,6 +944,28 @@ def test_taxii_and_indicator_lists(services: Services, make: Any, web: str) -> N
     values = {r[0] for r in services.db.query(f"SELECT value FROM {services.db.app}.indicators FINAL WHERE source = {{s:String}}",
                                               {"s": feed.name}, account="rw").rows}  # fmt: skip
     assert values == {"198.51.100.220", "evil-feed.example"}
+
+
+def test_an_unchanged_indicator_list_does_not_expire() -> None:
+    from app.siem.inputs import IndicatorListInput
+
+    sent: list[str] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        sent.append(request.headers.get("If-None-Match", ""))
+        return httpx.Response(
+            304 if sent[-1] else 200, headers={"ETag": '"1"'}, text="evil.example\n"
+        )
+
+    settings = IndicatorListInput.Settings(url="https://feed.example/list", valid_days=7)
+    with httpx.Client(transport=httpx.MockTransport(reply)) as client:
+        feed = IndicatorListInput(settings, SimpleNamespace(client=client, secret=lambda _: ""))  # type: ignore[arg-type]
+        first = feed.fetch({})
+        assert len(first.records) == 1
+        assert feed.fetch(first.position).records == []
+        old = {**first.position, "read_at": first.position["read_at"] - 4 * 86_400}
+        assert len(feed.fetch(old).records) == 1
+    assert sent == ["", '"1"', ""]
 
 
 def test_a_repeated_round_stores_nothing_twice(

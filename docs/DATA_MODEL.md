@@ -1,6 +1,12 @@
 # Data model
 
-Migrations are in `clickhouse/migrations`. They run once, in order, and are checked for later edits.
+ClickHouse holds what is written once and searched often. PostgreSQL holds what people change together.
+Migrations are in `clickhouse/migrations` and `postgres/migrations`. They run once, in order, and are checked
+for later edits.
+
+**Names with several tenants.** The first tenant has the databases `analytics` and `app`, and a tenant `acme`
+has `analytics_acme` and `app_acme` with the same tables. Users, revoked sessions and the list of tenants exist
+once, in `app`. In PostgreSQL, all tenants share the tables, and every row carries its tenant.
 
 ## Security tables
 
@@ -13,7 +19,10 @@ Migrations are in `clickhouse/migrations`. They run once, in order, and are chec
 | `app.alert_activity` | MergeTree | none | alert_id, ts | 1095 days |
 | `app.indicators` | ReplacingMergeTree | none | type, value, source | until removed |
 | `app.intel_lookups` | ReplacingMergeTree | none | provider, type, value | 90 days |
-| `app.log_sources`, `custom_parsers`, `detection_rules`, `rule_state` | ReplacingMergeTree | none | id or name | unlimited |
+| `analytics.entity_hourly` | AggregatingMergeTree | month | kind, entity, hour | 120 days |
+| `analytics.anomalies`, `analytics.entity_risk` | ReplacingMergeTree | none | day, kind, entity | 365 days |
+| `app.log_sources`, `custom_parsers`, `detection_rules`, `rule_state`, `routing_rules`, `tenants` | ReplacingMergeTree | none | id or name | unlimited |
+| `app.rule_history` | MergeTree | none | rule, time | unlimited |
 | `app.service_heartbeats` | MergeTree | none | service, instance, ts | 7 days |
 
 **Weekly partitions**, because logs are many and are usually searched for days, not months.
@@ -27,12 +36,32 @@ column `inserted_at` is set by ClickHouse, and shows the detector which events a
 
 **Retention per row.** `retention_days` comes from the log source, and the table's TTL uses it.
 
+**Cold storage** moves whole partitions, so whole weeks, when `COLD_STORAGE_AFTER_DAYS` is set.
+
+**Behavior.** `entity_hourly` counts per user, host and address what happened in each hour. The analysis reads
+only this table, not the events.
+
 **Alerts.** `app.alerts` holds what detection found, and `app.alert_state` what analysts decided. The view
 `app.alerts_current` joins them. `analytics.alerts` is a view of it for dashboards and the assistant, without
 evidence and history.
 
 The materialized views run with the rights of the administrator who created them. The collector's account
 can therefore fill them without being allowed to read anything.
+
+## Tables in PostgreSQL
+
+| Tables | Hold |
+|---|---|
+| `cases`, `case_alerts`, `case_evidence`, `case_activity` | Cases. The activity is the history and cannot be changed by the application. |
+| `assets`, `asset_software`, `asset_vulnerabilities`, `asset_links`, `asset_groups`, `asset_history` | The inventory |
+| `response_actions`, `response_audit`, `blocklist` | Response. `response_audit` is a chain of hashes, and a trigger refuses changes. |
+| `inputs` | Inputs with their settings, position and last error |
+| `saved_searches`, `search_history` | Hunting |
+| `report_schedules`, `reports` | Reports, with their PDF and CSV |
+| `roles` | Roles that a tenant defined |
+
+Row-level security is forced on every table: a connection sees only rows of the tenant that is set for its
+transaction, and without one it sees nothing.
 
 ## Tables for business events
 
@@ -111,6 +140,6 @@ period can then show different numbers with a filter that needs the raw table, s
 |---|---|
 | `demo-telemetry` | About 120,000 events over 60 days, with a checkout incident 6 days before loading |
 | `incident-drill` | About 8,000 events over 24 hours, with an incident in the last 6 hours |
-| `soc-demo` | About 11,500 log lines over 3 days, with an intrusion in the last 5 hours |
+| `soc-demo` | About 26,000 security events over 17 days, with an intrusion in the last 5 hours, network flows, 17 assets and 3 vulnerabilities |
 
 All of it is generated from a fixed seed. One error message contains a prompt injection on purpose.

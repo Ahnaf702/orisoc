@@ -4,11 +4,11 @@ Settings are environment variables. `.env.example` lists all of them with commen
 
 | Installation | Where to change them |
 |---|---|
-| Ansible | `vigitara_settings` in `vars.yml`, then run the playbook. Values that you do not list there can also be changed in `/etc/vigitara/vigitara.env`, followed by `sudo vigitara up -d`. |
+| Ansible | `vigitara_settings` in `inventory/group_vars/local.yml`, and secrets under `vigitara_secret_settings` in `vault.yml`. Then run `playbooks/configure.yml`. Values that you do not list there can also be changed in `/etc/vigitara/vigitara.env`, followed by `sudo vigitara up -d`. |
 | Compose | `.env`, then `docker compose up -d` |
 
-Log sources, rules, formats, indicators, event schemas and users are not settings. They are changed in the
-web app and stored in the database.
+Log sources, inputs, routing, rules, formats, indicators, assets, users, roles and tenants are not settings.
+They are changed in the web app and stored in the databases.
 
 ## Application
 
@@ -18,7 +18,7 @@ web app and stored in the database.
 | `LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR |
 | `HTTP_BIND`, `HTTP_PORT` | 127.0.0.1, 8080 | Address and port of the web app |
 | `HTTPS_PORT` | 443 | With `docker-compose.tls.yml` |
-| `COMPOSE_FILE` | docker-compose.yml | Add `:docker-compose.tls.yml` for HTTPS |
+| `COMPOSE_FILE` | docker-compose.yml | Add `:docker-compose.tls.yml` for HTTPS, `:docker-compose.remote.yml` for collectors on other servers, `:docker-compose.cold-s3.yml` or `:docker-compose.cold-local.yml` for cold storage |
 | `PUBLIC_URL` | http://127.0.0.1:8080 | Address in notifications |
 | `JWT_SECRET` | random | At least 32 characters. A new value signs everybody out. |
 | `ACCESS_TOKEN_MINUTES` | 480 | Length of a session |
@@ -27,7 +27,7 @@ web app and stored in the database.
 | `SEED_DEMO_USERS`, `DEMO_PASSWORD`, `SEED_SAMPLE_DATA` | true in `.env.example` | Demo accounts and data |
 | `MAX_UPLOAD_BYTES` | 50 MB | Import of business events. nginx allows 55 MB. |
 
-## Database
+## Databases
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -37,14 +37,33 @@ web app and stored in the database.
 | `DASHBOARD_MAX_EXECUTION_SECONDS`, `DASHBOARD_MAX_MEMORY_BYTES` | 15, 2 GB | Limits for screens, log search and detection rules |
 | `AI_MAX_EXECUTION_SECONDS`, `AI_MAX_ROWS_TO_READ`, `AI_MAX_MEMORY_BYTES`, `AI_MAX_RESULT_ROWS`, `AI_MAX_QUERIES_PER_HOUR` | 10, 50 million, 1 GB, 1000, 2000 | Limits for the assistant |
 
-The administrator's password cannot be changed by editing the file, because ClickHouse sets it only when
-its volume is new.
+| `CLICKHOUSE_BIND`, `CLICKHOUSE_TLS_PORT` | empty, 8443 | With `docker-compose.remote.yml`: the internal address and port for [remote collectors](DEPLOYMENT_GUIDE.md#remote-collectors-with-ansible) |
+| `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | vigitara_owner, random | Used by migrations, backup and restore only |
+| `POSTGRES_APP_PASSWORD` | random | The account of the services |
+| `POSTGRES_MEMORY` | 1g | Memory limit of the container |
+
+The passwords of the two administrators cannot be changed by editing the file, because the databases set
+them only when their volume is new.
+
+## Cold storage
+
+See the [deployment guide](DEPLOYMENT_GUIDE.md#cold-storage).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `COLD_STORAGE_AFTER_DAYS` | 0 | Events move after this many days. 0: never. |
+| `COLD_S3_ENDPOINT` | empty | Address of the bucket and folder, with / at the end |
+| `COLD_S3_ACCESS_KEY`, `COLD_S3_SECRET_KEY`, `COLD_S3_REGION` | empty, empty, us-east-1 | Access to it |
+| `COLD_DIR` | empty | With `docker-compose.cold-local.yml`: a folder on a second disk that user 101 can write to |
 
 ## Log collection
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `SYSLOG_BIND`, `SYSLOG_PORT`, `SYSLOG_TLS_PORT` | 127.0.0.1, 5514, 6514 | Address and ports on the server. Ansible uses 0.0.0.0, 514 and 6514. |
+| `FLOW_PORT`, `SFLOW_PORT`, `SNMP_TRAP_PORT` | 2055, 6343, 5162 | UDP ports for NetFlow and IPFIX, sFlow, and SNMP traps. Ansible uses 162 for traps. |
+| `INPUT_SECRETS_DIR` | ./secrets | A folder per tenant, with a file for each password that an [input](CONNECTOR_CATALOG.md#inputs) uses |
+| `IMPORT_DIR` | ./import | A folder per tenant, with files that the input "Files in a folder" reads |
 | `CERTS_DIR` | ./certs | Folder that the containers see as `/certs` |
 | `SYSLOG_TLS_CERT`, `SYSLOG_TLS_KEY` | empty | TLS starts when both are set |
 | `SYSLOG_TLS_CLIENT_CA` | empty | Senders then need a certificate from this CA |
@@ -62,15 +81,30 @@ its volume is new.
 | `DETECTION_INTERVAL_SECONDS` | 60 | Time between two runs |
 | `DETECTION_LATENESS_SECONDS` | 300 | Each run looks this much further back |
 | `DETECTION_BACKFILL_HOURS` | 24 | How far back rules look after a start, and for late logs |
-| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_MIN_SEVERITY` | empty, high | See [Integrations](INTEGRATIONS.md#webhook) |
+| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_MIN_SEVERITY` | empty, high | See [Notifications](THREAT_INTELLIGENCE_GUIDE.md#notifications) |
+| `BEHAVIOR_INTERVAL_MINUTES`, `BEHAVIOR_HISTORY_DAYS` | 60, 21 | How often, and with how many days, [behavior](AI_ENGINE_DOCUMENTATION.md#behavior-analysis) is compared |
+| `BEHAVIOR_ALERT_SCORE` | 80 | Daily risk from which unusual behavior raises an alert. 101: never. |
+
+## Response actions
+
+See the [incident response guide](INCIDENT_RESPONSE_GUIDE.md#response-actions).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RESPONSE_MODE` | simulation | `simulation` changes nothing anywhere. `live` allows real actions after an approval. |
+| `RESPONSE_WEBHOOK_URL`, `RESPONSE_WEBHOOK_SECRET` | empty | The system that carries out live actions, and the secret for the signature |
+| `RESPONSE_SELF_APPROVAL` | false | true: people may approve what they asked for |
+| `RESPONSE_APPROVAL_HOURS` | 24 | After this time, a request expires |
+| `RESPONSE_PROTECTED` | empty | Addresses, networks, domains, hosts and users that no action may touch |
+| `RESPONSE_APPROVED_PROGRAMS` | empty | Programs that "Run an approved program" may name |
 
 ## Threat intelligence
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `OPENCTI_URL`, `OPENCTI_TOKEN`, `OPENCTI_CA_FILE` | empty | See [Integrations](INTEGRATIONS.md#opencti) |
+| `OPENCTI_URL`, `OPENCTI_TOKEN`, `OPENCTI_CA_FILE` | empty | See [OpenCTI](THREAT_INTELLIGENCE_GUIDE.md#opencti) |
 | `OPENCTI_SYNC_MINUTES`, `OPENCTI_MIN_SCORE`, `OPENCTI_MAX_INDICATORS` | 60, 50, 200000 | What is copied, and how often |
-| `VIRUSTOTAL_API_KEY`, `VIRUSTOTAL_REQUESTS_PER_MINUTE`, `VIRUSTOTAL_REQUESTS_PER_DAY` | empty, 4, 500 | See [Integrations](INTEGRATIONS.md#virustotal) |
+| `VIRUSTOTAL_API_KEY`, `VIRUSTOTAL_REQUESTS_PER_MINUTE`, `VIRUSTOTAL_REQUESTS_PER_DAY` | empty, 4, 500 | See [VirusTotal](THREAT_INTELLIGENCE_GUIDE.md#virustotal) |
 | `INTEL_CACHE_HOURS` | 24 | How long an answer is used again |
 | `INTEL_AUTO_ENRICH` | false | Look up new high and critical alerts |
 | `INTEL_INTERNAL_DOMAINS` | local,lan,internal,corp,home.arpa | Never sent to outside services |
@@ -84,3 +118,13 @@ its volume is new.
 | `AI_REQUESTS_PER_MINUTE` | 20 | Questions per user |
 | `AI_SHARE_AGGREGATES` | false | Send small results to word the answer |
 | `AI_SHARE_ALERT_CONTEXT` | false | Send evidence, without internal names, to write alert summaries |
+
+## Monitoring and backup
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `COMPOSE_PROFILES` | empty | `monitoring` starts Prometheus and Grafana |
+| `GRAFANA_BIND`, `GRAFANA_PORT` | 127.0.0.1, 3000 | Where Grafana listens |
+| `GRAFANA_ADMIN_PASSWORD` | random | Password of its user `admin`, used on the first start |
+| `METRICS_DAYS` | 30 | How long Prometheus keeps figures |
+| `BACKUP_PASSPHRASE_FILE` | empty | A file with the passphrase for [encrypted backups](BACKUP_RESTORE.md#the-passphrase). Ansible sets it. |

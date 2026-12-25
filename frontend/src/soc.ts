@@ -280,6 +280,7 @@ export interface InputKind {
   kind: string;
   title: string;
   delivers: "logs" | "indicators" | "assets";
+  version: number;
   schema: { properties: Record<string, JsonField>; required?: string[] };
 }
 export interface InputInfo {

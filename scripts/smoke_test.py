@@ -205,6 +205,9 @@ def main() -> int:
     check("actions are in the audit log", status == 200 and reply["total"] >= 3, reply)
     status, _ = call("GET", "/api/v1/audit")
     check("audit log needs a session", status == 401, status)
+    statuses = [call("POST", "/api/v1/auth/token", {"email": "nobody", "password": ""})[0]
+                for _ in range(60)]  # fmt: skip
+    check("nginx slows down password guessing", 429 in statuses, set(statuses))
 
     return finish()
 
