@@ -12,11 +12,11 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import Context, Services, ServicesDep, client_ip, require
-from app.core.errors import BadRequestError, PayloadTooLargeError
+from app.core.errors import BadRequestError, PayloadTooLargeError, RateLimitedError
 from app.services.csv_export import csv_response
 from app.siem.logs import FieldValues, LogPage, LogQuery
 from app.siem.pipeline import NAMESPACE, Incoming, Source, split_body
-from app.siem.schema import COLUMNS, FIELDS
+from app.siem.schema import FIELDS
 
 router = APIRouter(prefix="/logs", tags=["security logs"])
 Reader = Annotated[Context, Depends(require("logs:read"))]
@@ -60,6 +60,8 @@ def _store(
     records = split_body(body)
     if not records:
         raise BadRequestError("The request has no log records.")
+    if not services.limiter.allow(len(records)):
+        raise RateLimitedError("This tenant sends more events per second than it may.")
     now = datetime.now(UTC)
     result = IntakeResult(received=len(records), parsed=0, partial=0, unparsed=0)
     # With a key, a repeated request gets the same ids, and ClickHouse drops the repeat.
@@ -70,11 +72,7 @@ def _store(
             Incoming(record, now, sender="", source=source)
             for record in records[index : index + CHUNK]
         ]
-        batch = services.pipeline.pipeline.process(items, batch_id)
-        services.db.insert(
-            f"{services.db.analytics}.security_events", batch.rows, COLUMNS,
-            dedup_token=str(batch_id), account="ingest",
-        )  # fmt: skip
+        batch = services.pipeline.store(items, batch_id)
         result.parsed += batch.parsed
         result.partial += batch.partial
         result.unparsed += batch.failed
@@ -84,16 +82,17 @@ def _store(
 @router.post("")
 async def intake(
     request: Request,
-    services: ServicesDep,
+    control: ServicesDep,
     authorization: Annotated[str, Header()] = "",
     x_vigitara_key: Annotated[str, Header()] = "",
     idempotency_key: Annotated[str | None, Header(max_length=200)] = None,
 ) -> IntakeResult:
-    """Send logs with the key of an HTTP source, as `Authorization: Bearer esl_...` or in
+    """Send logs with the key of an HTTP source, as `Authorization: Bearer vgt_...` or in
     `X-Vigitara-Key`. The body is JSON, one JSON object per line, or plain log lines. gzip is
     accepted. Records that cannot be parsed are stored as they are."""
     key = x_vigitara_key or authorization.removeprefix("Bearer ").strip()
     # The key is checked before the body is read, so strangers cannot use up memory.
+    services = await run_in_threadpool(control.platform.for_key, key)
     source = await run_in_threadpool(services.pipeline.source_for_key, key)
     body = await _read_body(request, services.settings.max_log_body_bytes)
     return await run_in_threadpool(

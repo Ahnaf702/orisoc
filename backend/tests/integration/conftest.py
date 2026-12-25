@@ -9,7 +9,13 @@ from clickhouse_connect.driver.client import Client
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app.cli.migrate import apply_accounts, apply_migrations, connect
+from app.cli.migrate import (
+    apply_accounts,
+    apply_migrations,
+    connect,
+    connect_postgres,
+    migrate_postgres,
+)
 from app.core.config import AdminSettings, Settings
 from app.main import create_app
 from app.services.ingestion import parse_events
@@ -22,6 +28,7 @@ ACCOUNTS: dict[str, Any] = {
     "clickhouse_ingest_user": "it_ingest", "clickhouse_ingest_password": SecretStr("it-ingest"),
     "clickhouse_rw_password": SecretStr("it-rw"), "clickhouse_ro_password": SecretStr("it-ro"),
     "clickhouse_ai_password": SecretStr("it-ai"), "ai_max_execution_seconds": 2,
+    "postgres_db": "it_vigitara", "postgres_app_user": "it_app", "postgres_app_password": SecretStr("it-app"),
 }  # fmt: skip
 
 
@@ -52,6 +59,13 @@ def admin(admin_settings: AdminSettings) -> Iterator[Client]:
     _drop(client)
     assert len(apply_migrations(client, admin_settings)) >= 7
     apply_accounts(client, admin_settings)
+    maintenance = admin_settings.model_copy(update={"postgres_db": "vigitara"})
+    with connect_postgres(maintenance, attempts=3) as connection:
+        connection.autocommit = True
+        connection.execute("DROP DATABASE IF EXISTS it_vigitara WITH (FORCE)")
+        connection.execute("CREATE DATABASE it_vigitara")
+    with connect_postgres(admin_settings, attempts=3) as connection:
+        assert migrate_postgres(connection, admin_settings)
     yield client
     _drop(client)
 

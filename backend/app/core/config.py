@@ -44,12 +44,27 @@ class ClickHouseSettings(BaseSettings):
     ai_max_queries_per_hour: int = Field(default=2000, ge=1)
 
 
-class AdminSettings(ClickHouseSettings):
+class PostgresSettings(BaseSettings):
+    """Cases, assets, response actions and reports."""
+
+    model_config = SettingsConfigDict(extra="ignore")
+
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_db: str = Field(default="vigitara", pattern=IDENTIFIER)
+    postgres_app_user: str = Field(default="vigitara_app", pattern=IDENTIFIER)
+    postgres_app_password: SecretStr = SecretStr("")
+
+
+class AdminSettings(ClickHouseSettings, PostgresSettings):
     """Used only by migrations and benchmarks. The API never receives these credentials."""
 
     clickhouse_admin_user: str = "ch_admin"
     clickhouse_admin_password: SecretStr = SecretStr("")
     migrations_dir: Path = REPO_ROOT / "clickhouse" / "migrations"
+    postgres_admin_user: str = Field(default="vigitara_owner", pattern=IDENTIFIER)
+    postgres_admin_password: SecretStr = SecretStr("")
+    postgres_migrations_dir: Path = REPO_ROOT / "postgres" / "migrations"
 
 
 Severity = Literal["informational", "low", "medium", "high", "critical"]
@@ -69,6 +84,10 @@ class CollectorSettings(ServiceSettings):
     syslog_host: str = "0.0.0.0"  # noqa: S104  # inside its container
     syslog_port: int = Field(default=5514, ge=0, le=65535)
     syslog_tls_port: int = Field(default=6514, ge=0, le=65535)
+    # -1 turns a port off, 0 takes any free one.
+    flow_port: int = Field(default=2055, ge=-1, le=65535)
+    sflow_port: int = Field(default=6343, ge=-1, le=65535)
+    snmp_port: int = Field(default=5162, ge=-1, le=65535)
     syslog_tls_cert: str = ""
     syslog_tls_key: str = ""
     syslog_tls_client_ca: str = ""
@@ -81,7 +100,7 @@ class CollectorSettings(ServiceSettings):
     spool_max_bytes: int = Field(default=1_000_000_000, ge=0)
 
 
-class IntelSettings(ServiceSettings):
+class IntelSettings(ServiceSettings, PostgresSettings):
     """Threat intelligence and notifications. Everything here is off until it is configured."""
 
     virustotal_api_key: SecretStr = SecretStr("")
@@ -158,6 +177,7 @@ class Settings(IntelSettings):
             "CLICKHOUSE_RO_PASSWORD": self.clickhouse_ro_password,
             "CLICKHOUSE_AI_PASSWORD": self.clickhouse_ai_password,
             "CLICKHOUSE_INGEST_PASSWORD": self.clickhouse_ingest_password,
+            "POSTGRES_APP_PASSWORD": self.postgres_app_password,
         }
         weak = [
             name

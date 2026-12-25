@@ -15,7 +15,7 @@ Reader = Annotated[Context, Depends(require("soc:read"))]
 @router.get("/overview")
 def overview(context: Reader, time_range: RangeDep) -> SocOverview:
     result = context.services.soc.overview(time_range)
-    if "logs:read" not in context.user.permissions:
+    if "logs:read" not in context.permissions:
         # Viewers see totals, not the names and addresses of people and computers.
         result.failed_logon_sources = result.failed_logon_users = []
         result.blocked_sources = result.threat_hosts = []
@@ -25,7 +25,7 @@ def overview(context: Reader, time_range: RangeDep) -> SocOverview:
 @router.get("/report", response_model=SocReport)
 def report(context: Reader, time_range: RangeDep, format: Literal["json", "csv"] = "json") -> Any:
     data = context.services.soc.report(time_range)
-    if "logs:read" not in context.user.permissions:
+    if "logs:read" not in context.permissions:
         data.hosts = data.users = []
     if format == "json":
         return data

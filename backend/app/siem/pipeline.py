@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.siem.custom import CustomParser
 from app.siem.parsers import REGISTRY, Envelope, Parsed, open_envelope
 from app.siem.parsers.base import pick
+from app.siem.routing import Router
 from app.siem.schema import Origin, as_list, clean_ip, normalize
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,16 @@ NAMESPACE = UUID("0b8e8a39-5a55-4c54-9b0a-3f6a0f3f9d11")
 UNASSIGNED = "Unassigned"
 # These formats start with their own time, which would be mistaken for a syslog header.
 _STANDALONE = ("web", "postgresql", "mysql", "paloalto")
-_SPECIFIC_JSON = ("suricata", "aws_cloudtrail", "microsoft_cloud", "gcp_audit", "okta", "windows")
+_SPECIFIC_JSON = (
+    "flow",
+    "snmp_trap",
+    "suricata",
+    "aws_cloudtrail",
+    "microsoft_cloud",
+    "gcp_audit",
+    "okta",
+    "windows",
+)
 _WRAPPERS = ("Records", "records", "events", "value")
 _AGENT_KEYS = frozenset({
     "date", "log", "message", "host", "hostname", "stream", "time", "timestamp", "@timestamp",
@@ -84,8 +94,9 @@ class Pipeline:
         self.fallback = Source(UNASSIGNED, retention_days=default_retention_days)
         self.custom: dict[str, CustomParser] = {}
         self.indicators: dict[tuple[str, str], Indicator] = {}
+        self.router = Router()
         self._syslog: list[Source] = []
-        self._by_sender: dict[str, Source] = {}
+        self._by_sender: dict[str, tuple[int, Source]] = {}
 
     # --- configuration ---
 
@@ -96,6 +107,10 @@ class Pipeline:
             self.fallback = fallback
 
     def source_for(self, sender: str) -> Source | None:
+        found = self.best_match(sender)
+        return found[1] if found else None
+
+    def best_match(self, sender: str) -> tuple[int, Source] | None:
         """The source with the most specific network that holds this sender."""
         if sender in self._by_sender:
             return self._by_sender[sender]
@@ -115,8 +130,12 @@ class Pipeline:
         if best:
             if len(self._by_sender) > 10_000:
                 self._by_sender.clear()
-            self._by_sender[sender] = best[1]
-        return best[1] if best else None
+            self._by_sender[sender] = best
+        return best
+
+    @property
+    def source_count(self) -> int:
+        return len(self._syslog)
 
     # --- processing ---
 
@@ -142,6 +161,7 @@ class Pipeline:
             batch.failed += status == "failed"
             batch.threats += bool(row["threat_indicator"])
             batch.rows.append(as_list(row))
+        batch.rows = self.router.apply(batch.rows)
         return batch
 
     def parse(self, item: Incoming, source: Source) -> Parsed:

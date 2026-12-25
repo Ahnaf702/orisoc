@@ -1,21 +1,26 @@
 """Shared request dependencies: services, the signed-in user, and permission checks."""
 
+import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Any
 
-from fastapi import Depends, Request
+from fastapi import Depends, Header, Request
 
 from app.ai.assistant import AssistantService
 from app.ai.providers import create_provider
 from app.core.clickhouse import Database
 from app.core.config import Settings
 from app.core.errors import AuthenticationError, ForbiddenError
+from app.core.postgres import Postgres, open_pool
+from app.core.tenants import DEFAULT, RateLimit, TenantService, scoped
 from app.services.audit import AuditService, Outcome
 from app.services.dashboards import DashboardService
 from app.services.event_schemas import SchemaRegistry
 from app.services.explorer import ExplorerService
 from app.services.ingestion import IngestionService
+from app.services.roles import RoleService
 from app.services.saved_views import SavedViewService
 from app.services.users import Permission, User, UserService
 from app.siem.alerts import AlertService
@@ -24,7 +29,7 @@ from app.siem.engine import Engine
 from app.siem.intel import IntelService
 from app.siem.logs import LogSearchService
 from app.siem.soc import SocService
-from app.siem.sources import PipelineRuntime, SourceService
+from app.siem.sources import PipelineRuntime, SourceService, tenant_of_key
 from app.siem.summary import AlertSummarizer
 
 COOKIE = "vigitara_session"
@@ -34,6 +39,10 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 @dataclass
 class Services:
+    """Everything for one tenant. Its database accounts cannot read another tenant."""
+
+    tenant: str
+    platform: "Platform"
     settings: Settings
     db: Database
     users: UserService
@@ -53,17 +62,84 @@ class Services:
     sources: SourceService
     pipeline: PipelineRuntime
     summarizer: AlertSummarizer
+    pg: Postgres
+    roles: RoleService
+    limiter: RateLimit
 
 
-def build_services(settings: Settings) -> Services:
+class Platform:
+    """What the tenants share: the registry, the users and the connections to PostgreSQL."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self.control = Database(settings)
+        self.pool = open_pool(settings)
+        self.tenants = TenantService(self.control)
+        self._role_cache: dict[str, tuple[float, dict[str, frozenset[Permission]]]] = {}
+        self.users = UserService(self.control, settings, self._custom_roles)
+        self._services: dict[str, Services] = {}
+        self._lock = threading.Lock()
+
+    def _custom_roles(self, tenant: str) -> dict[str, frozenset[Permission]]:
+        cached = self._role_cache.get(tenant)
+        if cached and time.monotonic() - cached[0] < 5:
+            return cached[1]
+        found = RoleService(Postgres(self.pool, tenant)).permissions()
+        self._role_cache[tenant] = (time.monotonic(), found)
+        return found
+
+    def roles_changed(self) -> None:
+        self._role_cache.clear()
+        self.users.forget_sessions()
+
+    def services(self, slug: str) -> Services:
+        tenant = self.tenants.by_slug().get(slug)
+        if tenant is None or tenant.status != "active":
+            raise ForbiddenError("This tenant is not active.")
+        with self._lock:
+            if slug not in self._services:
+                self._services[slug] = _build(self, slug)
+                self._services[slug].schemas.ensure_builtin()
+                self._services[slug].rules.ensure_builtin()
+            found = self._services[slug]
+        found.limiter.set(tenant.eps_limit)
+        return found
+
+    def for_key(self, key: str) -> Services:
+        """The tenant that the key of a log source belongs to."""
+        slug = tenant_of_key(key)
+        tenant = self.tenants.by_slug().get(slug or "")
+        if tenant is None or tenant.status != "active":
+            raise AuthenticationError("The source key is missing, wrong or turned off.")
+        return self.services(tenant.slug)
+
+    def close(self) -> None:
+        for services in self._services.values():
+            services.db.close()
+        self.control.close()
+        self.pool.close()
+
+
+def build_services(settings: Settings, tenant: str = DEFAULT) -> Services:
+    return Platform(settings).services(tenant)
+
+
+def _build(platform: Platform, tenant: str) -> Services:
+    settings = scoped(platform.settings, tenant)
     db = Database(settings)
+    pg = Postgres(platform.pool, tenant)
     schemas = SchemaRegistry(db)
     provider = create_provider(settings)
     alerts = AlertService(db)
     return Services(
+        tenant=tenant,
+        platform=platform,
+        pg=pg,
+        roles=RoleService(pg),
+        limiter=RateLimit(0),
         settings=settings,
         db=db,
-        users=UserService(db, settings),
+        users=platform.users,
         audit=AuditService(db),
         schemas=schemas,
         ingestion=IngestionService(db, schemas, settings),
@@ -77,7 +153,7 @@ def build_services(settings: Settings) -> Services:
         intel=IntelService(db, settings),
         logs=LogSearchService(db),
         soc=SocService(db),
-        sources=SourceService(db),
+        sources=SourceService(db, tenant),
         pipeline=PipelineRuntime(db, "http-intake", retention_days=settings.siem_retention_days),
         summarizer=AlertSummarizer(db, alerts, provider, settings),
     )
@@ -124,8 +200,10 @@ class Context:
 
     def __init__(self, request: Request, services: Services, user: User) -> None:
         self.services = services
+        self.tenant = services.tenant
         self.user = user
         self.ip = client_ip(request)
+        self.permissions: frozenset[Permission] = frozenset()
 
     @property
     def is_admin(self) -> bool:
@@ -134,6 +212,8 @@ class Context:
     def audit(
         self, action: str, resource: str = "", outcome: Outcome = "success", **details: Any
     ) -> None:
+        if self.user.tenant != self.tenant:
+            details["from_tenant"] = self.user.tenant
         self.services.audit.record(
             action, outcome=outcome, actor_id=str(self.user.id), actor_email=self.user.email,
             actor_role=self.user.role, resource=resource, ip=self.ip, details=details,
@@ -141,9 +221,22 @@ class Context:
 
 
 def require(permission: Permission) -> Callable[..., Context]:
-    def dependency(request: Request, services: ServicesDep, user: CurrentUser) -> Context:
-        context = Context(request, services, user)
-        if permission not in user.permissions:
+    def dependency(
+        request: Request, control: ServicesDep, user: CurrentUser,
+        x_vigitara_tenant: Annotated[str, Header(max_length=20)] = "",
+    ) -> Context:  # fmt: skip
+        permissions = control.users.permissions(user)
+        slug = user.tenant
+        if x_vigitara_tenant and x_vigitara_tenant != slug:
+            if "tenants:manage" not in permissions:
+                Context(request, control.platform.services(slug), user).audit(
+                    "access.denied", resource=f"tenant:{x_vigitara_tenant}", outcome="denied"
+                )
+                raise ForbiddenError("You can only open your own tenant.")
+            slug = x_vigitara_tenant
+        context = Context(request, control.platform.services(slug), user)
+        context.permissions = permissions
+        if permission not in permissions:
             context.audit("access.denied", resource=request.url.path, outcome="denied",
                           permission=permission)  # fmt: skip
             raise ForbiddenError("Your role does not allow this.")

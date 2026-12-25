@@ -24,8 +24,6 @@ def main(argv: list[str]) -> int:
         logger.info("seed_skipped", extra={"reason": "SEED_SAMPLE_DATA is false"})
         return 0
     services = build_services(settings)
-    services.schemas.ensure_builtin()
-    services.rules.ensure_builtin()
     return max(_load(services, name) for name in argv or ["demo-telemetry", demo.NAME])
 
 

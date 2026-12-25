@@ -38,6 +38,9 @@ EXPECTED = {
               "dst_ip": "10.0.1.10", "dst_port": 22, "host": "asa-edge"},
     "fortigate": {"action": "connection_allowed", "outcome": "success", "src_ip": "10.0.5.20",
                   "dst_ip": "198.51.100.23", "dst_port": 443, "host": "fgt-hq"},
+    "flow": {"action": "connection_allowed", "src_ip": "10.0.5.20", "dst_port": 443,
+             "protocol": "tcp", "bytes_out": 52311, "direction": "outbound"},
+    "snmp_trap": {"action": "logon", "outcome": "failure", "src_ip": "10.0.9.9"},
     "gcp_audit": {"action": "api_call", "outcome": "success", "user": "alice"},
     "json": {"action": "logon", "outcome": "failure", "user": "alice", "host": "crm01"},
     "leef": {"user": "alice", "src_ip": "10.0.5.20", "dst_port": 443, "outcome": "failure"},
@@ -65,9 +68,10 @@ def test_every_parser_has_an_expected_result() -> None:
 def test_sample_is_recognized_and_normalized(name: str) -> None:
     row = parse(REGISTRY[name].sample)
     assert row["source_type"] == name
-    assert row["timestamp"].replace(second=0, microsecond=0) == datetime(
-        2026, 12, 25, 10, 15, tzinfo=UTC
-    )
+    if name != "snmp_trap":  # traps have no time of their own
+        assert row["timestamp"].replace(second=0, microsecond=0) == datetime(
+            2026, 12, 25, 10, 15, tzinfo=UTC
+        )
     assert row["raw"], "the original is always kept"
     assert {k: row[k] for k in EXPECTED[name]} == EXPECTED[name]
 

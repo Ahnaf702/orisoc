@@ -42,8 +42,8 @@ def people(context: Reader) -> list[dict[str, Any]]:
 def _people(context: Context) -> list[dict[str, Any]]:
     return [
         {"email": u.email, "name": u.display_name}
-        for u in context.services.users.all()
-        if u.is_active and "alerts:write" in u.permissions
+        for u in context.services.users.all(context.tenant)
+        if u.is_active and "alerts:write" in context.services.users.permissions(u)
     ]
 
 

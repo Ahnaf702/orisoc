@@ -1,7 +1,8 @@
-"""Apply versioned migrations, then create or update the ClickHouse accounts.
+"""Apply versioned migrations to both databases, for every tenant, and set up the accounts.
 
 Usage: python -m app.cli.migrate
-Safe to run on every start: applied files are skipped, and accounts are converged.
+Safe to run on every start: applied files are skipped, and accounts are converged. Tenants that
+were registered in the web app get their databases here.
 """
 
 import hashlib
@@ -13,12 +14,16 @@ import time
 from pathlib import Path
 
 import clickhouse_connect
+import psycopg
 from clickhouse_connect.driver.client import Client
 from clickhouse_connect.driver.exceptions import ClickHouseError
+from psycopg import sql
 
 from app.ai.catalog import build_catalog
+from app.core.clickhouse import Database
 from app.core.config import AdminSettings
 from app.core.logging import configure_logging
+from app.core.tenants import DEFAULT, TenantService, scoped
 
 logger = logging.getLogger("migrate")
 
@@ -187,11 +192,12 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
         f"INSERT ON {a}.events TO {rw}",
         f"ALTER UPDATE(retention_days) ON {a}.events TO {rw}",
         f"ALTER UPDATE(retention_days) ON {a}.security_events TO {rw}",
+        *(f"INSERT ON {a}.{table} TO {rw}" for table in ("anomalies", "entity_risk")),
         f"INSERT ON {a}.security_events TO {ingest}",
         f"INSERT ON {m}.service_heartbeats TO {ingest}",
         *(
             f"SELECT ON {m}.{table} TO {ingest}"
-            for table in ("log_sources", "custom_parsers", "indicators")
+            for table in ("log_sources", "custom_parsers", "indicators", "routing_rules", "tenants")
         ),
         f"SELECT ON {m}.* TO {rw}",
         *(
@@ -214,6 +220,8 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
                 "indicators",
                 "intel_lookups",
                 "service_heartbeats",
+                "tenants",
+                "routing_rules",
             )
         ),
     ]
@@ -225,12 +233,111 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
     logger.info("accounts_ready", extra={"accounts": [rw, ro, ai, ingest]})
 
 
+def connect_postgres(settings: AdminSettings, attempts: int = 30) -> psycopg.Connection:
+    for attempt in range(1, attempts + 1):
+        try:
+            return psycopg.connect(
+                host=settings.postgres_host, port=settings.postgres_port,
+                dbname=settings.postgres_db, user=settings.postgres_admin_user,
+                password=settings.postgres_admin_password.get_secret_value(), connect_timeout=5,
+            )  # fmt: skip
+        except psycopg.OperationalError as exc:
+            if "authentication failed" in str(exc) or attempt == attempts:
+                raise
+            logger.info("waiting_for_postgres", extra={"attempt": attempt})
+            time.sleep(2)
+    raise RuntimeError("unreachable")
+
+
+def migrate_postgres(connection: psycopg.Connection, settings: AdminSettings) -> list[str]:
+    """Each file runs in one transaction, so it is applied completely or not at all."""
+    done = []
+    with connection.transaction():
+        connection.execute("SELECT pg_advisory_xact_lock(7201)")  # one migration job at a time
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, "
+            "checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())"
+        )
+        applied: dict[str, str] = dict(
+            connection.execute("SELECT version, checksum FROM schema_migrations").fetchall()
+        )
+        for path in migration_files(settings.postgres_migrations_dir):
+            source = path.read_bytes()
+            checksum = hashlib.sha256(source).hexdigest()
+            if path.name in applied:
+                if applied[path.name] != checksum:
+                    raise RuntimeError(
+                        f"{path.name} changed after it was applied. Add a new migration instead."
+                    )
+                continue
+            connection.execute(source)
+            connection.execute(
+                "INSERT INTO schema_migrations (version, checksum) VALUES (%s, %s)",
+                [path.name, checksum],
+            )
+            logger.info("migration_applied", extra={"version": f"postgres/{path.name}"})
+            done.append(path.name)
+        _postgres_account(connection, settings)
+    return done
+
+
+def _postgres_account(connection: psycopg.Connection, settings: AdminSettings) -> None:
+    """The application's account. It owns nothing, so row-level security always applies to it."""
+    name = sql.Identifier(settings.postgres_app_user)
+    password = settings.postgres_app_password.get_secret_value()
+    if not password:
+        raise RuntimeError("No password is set for the PostgreSQL account of the application")
+    known = connection.execute(
+        "SELECT 1 FROM pg_roles WHERE rolname = %s", [settings.postgres_app_user]
+    ).fetchone()
+    if not known:
+        connection.execute(sql.SQL("CREATE ROLE {} LOGIN").format(name))
+    # Hashed here, so that the plain password never reaches the server's log.
+    hashed = connection.pgconn.encrypt_password(
+        password.encode(), settings.postgres_app_user.encode(), b"scram-sha-256"
+    ).decode()
+    for statement in (
+        sql.SQL("ALTER ROLE {} NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD {}").format(
+            name, sql.Literal(hashed)
+        ),
+        sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(name),
+        sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {}").format(
+            name
+        ),
+        sql.SQL("REVOKE ALL ON schema_migrations FROM {}").format(name),
+        # Records of what people did can be added and read, nothing else.
+        sql.SQL(
+            "REVOKE UPDATE, DELETE ON response_audit, case_activity, asset_history FROM {}"
+        ).format(name),
+    ):
+        connection.execute(statement)
+
+
+LEGACY_ACCOUNTS = "eventscope_rw, eventscope_ro, eventscope_ai, eventscope_ingest"
+
+
+def provision(client: Client, settings: AdminSettings, slug: str) -> list[str]:
+    """Create or update everything that ClickHouse needs for one tenant."""
+    own = scoped(settings, slug)
+    done = apply_migrations(client, own)
+    apply_accounts(client, own)
+    return done
+
+
 def main() -> int:
     configure_logging()
     settings = AdminSettings()
     client = connect(settings)
-    done = apply_migrations(client, settings)
-    apply_accounts(client, settings)
+    done = {DEFAULT: provision(client, settings, DEFAULT)}
+    client.command(f"DROP USER IF EXISTS {LEGACY_ACCOUNTS}")  # names before version 0.3
+    with connect_postgres(settings) as connection:
+        done["postgres"] = migrate_postgres(connection, settings)
+    registry = TenantService(Database(settings))
+    for slug, tenant in registry.by_slug(fresh=True).items():
+        if slug != DEFAULT:
+            done[slug] = provision(client, settings, slug)
+            if tenant.status == "pending":
+                registry.activate(slug)
     logger.info("migrate_done", extra={"applied": done})
     return 0
 

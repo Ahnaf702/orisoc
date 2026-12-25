@@ -4,12 +4,14 @@ import hashlib
 import ipaddress
 import json
 import logging
+import re
 import secrets
 import threading
 import time
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
@@ -22,14 +24,19 @@ from pydantic import (
 )
 
 from app.core.clickhouse import Account, Database
+from app.core.config import ServiceSettings
 from app.core.errors import AuthenticationError, BadRequestError, ConflictError, NotFoundError
+from app.core.tenants import DEFAULT, SLUG, RateLimit, TenantService, scoped
 from app.siem.custom import NAME, CustomParser, CustomParserDefinition, check_name
 from app.siem.parsers import REGISTRY
-from app.siem.pipeline import UNASSIGNED, Indicator, Pipeline, Source
+from app.siem.pipeline import UNASSIGNED, Batch, Incoming, Indicator, Pipeline, Source
+from app.siem.routing import RoutingService
+from app.siem.schema import COLUMNS
 
 logger = logging.getLogger(__name__)
 
-KEY_PREFIX = "esl_"
+KEY_PREFIX = "vgt_"
+OLD_KEY_PREFIX = "esl_"  # keys from versions before 0.3 keep working
 SourceState = Literal["active", "silent", "waiting", "off"]
 
 
@@ -119,13 +126,28 @@ _PARSER_COLUMNS = ["name", "description", "definition", "is_deleted", "updated_b
                    "version"]  # fmt: skip
 
 
+def new_key(tenant: str) -> str:
+    """The tenant is part of the key, so the intake knows where to look it up."""
+    return f"{KEY_PREFIX}{tenant}.{secrets.token_hex(20)}"
+
+
+def tenant_of_key(key: str) -> str | None:
+    if key.startswith(OLD_KEY_PREFIX):
+        return DEFAULT
+    if not key.startswith(KEY_PREFIX):
+        return None
+    slug = key.removeprefix(KEY_PREFIX).partition(".")[0]
+    return slug if re.match(SLUG, slug) else None
+
+
 def hash_key(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
 class SourceService:
-    def __init__(self, db: Database) -> None:
+    def __init__(self, db: Database, tenant: str = DEFAULT) -> None:
         self.db = db
+        self.tenant = tenant
         self.table = f"{db.app}.log_sources"
         self.parser_table = f"{db.app}.custom_parsers"
         self._lock = threading.Lock()
@@ -186,7 +208,7 @@ class SourceService:
                 raise ConflictError("A log source with this name already exists.")
 
     def create(self, data: SourceInput, actor: str) -> NewLogSource:
-        key = KEY_PREFIX + secrets.token_hex(20) if data.transport == "http" else ""
+        key = new_key(self.tenant) if data.transport == "http" else ""
         with self._lock:
             self._check(data, None)
             source_id = uuid4()
@@ -207,7 +229,7 @@ class SourceService:
             row = self._row(source_id)
             if row["transport"] != "http":
                 raise BadRequestError("Only HTTP sources have a key.")
-            key = KEY_PREFIX + secrets.token_hex(20)
+            key = new_key(self.tenant)
             data = SourceInput(**{k: row[k] for k in SourceInput.model_fields})
             self._write(source_id, data, actor, hash_key(key), key[-4:])
         return NewLogSource(source=self.get(source_id), key=key)
@@ -367,6 +389,7 @@ class PipelineRuntime:
                 logger.error(
                     "custom_parser_invalid", extra={"parser": name, "error": str(exc)[:300]}
                 )
+        self.pipeline.router.load(RoutingService(self.db).all(self.account))  # type: ignore[arg-type]
         self.pipeline.custom = parsers
         self.pipeline.set_sources(syslog)
         self.keys = keys
@@ -392,7 +415,7 @@ class PipelineRuntime:
 
     def source_for_key(self, key: str) -> Source:
         self.refresh()
-        if not key.startswith(KEY_PREFIX):
+        if tenant_of_key(key) is None:
             source = None
         elif (source := self.keys.get(hash_key(key))) is None:
             self._reload_soon()  # the key can be new
@@ -400,3 +423,73 @@ class PipelineRuntime:
         if source is None:
             raise AuthenticationError("The source key is missing, wrong or turned off.")
         return source
+
+    def store(self, items: Sequence[Incoming], batch_id: UUID) -> Batch:
+        """Parse, route and store. The same batch id again changes nothing."""
+        batch = self.pipeline.process(items, batch_id)
+        if batch.rows:
+            self.db.insert(
+                f"{self.db.analytics}.security_events", batch.rows, COLUMNS,
+                dedup_token=str(batch_id), account=self.account,
+            )  # fmt: skip
+        return batch
+
+
+class TenantRuntimes:
+    """One pipeline per tenant, for the collector. The most specific sender network wins."""
+
+    def __init__(self, control: Database, settings: ServiceSettings, collector: str) -> None:
+        self.settings = settings
+        self.collector = collector
+        self.registry = TenantService(control, account="ingest")
+        self.limits: dict[str, RateLimit] = {DEFAULT: RateLimit(0)}
+        self.runtimes = {
+            DEFAULT: PipelineRuntime(
+                control, collector, retention_days=settings.siem_retention_days
+            )
+        }
+        self._routes: dict[str, str] = {}
+
+    def refresh(self) -> None:
+        active = {t.slug: t for t in self.registry.active()}
+        for slug in active.keys() - self.runtimes.keys():
+            self.runtimes[slug] = PipelineRuntime(
+                Database(scoped(self.settings, slug)), self.collector,
+                retention_days=self.settings.siem_retention_days,
+            )  # fmt: skip
+        for slug in self.runtimes.keys() - active.keys():
+            self.runtimes.pop(slug).db.close()
+        for slug, runtime in list(self.runtimes.items()):
+            runtime.refresh()
+            self.limits.setdefault(slug, RateLimit(0)).set(active[slug].eps_limit)
+        self._routes = {}
+
+    def tenant_of(self, sender: str) -> str:
+        """The tenant with a log source for this sender, or the first tenant."""
+        if sender not in self._routes:
+            best = (-1, DEFAULT)
+            for slug, runtime in list(self.runtimes.items()):
+                found = runtime.pipeline.best_match(sender)
+                if found and found[0] > best[0]:
+                    best = (found[0], slug)
+            if len(self._routes) > 10_000:
+                self._routes = {}
+            self._routes[sender] = best[1]
+        return self._routes[sender]
+
+    def is_known(self, sender: str) -> bool:
+        return any(r.pipeline.best_match(sender) for r in list(self.runtimes.values()))
+
+    def store(self, items: Sequence[Incoming], batch_id: UUID) -> list[Batch]:
+        groups: dict[str, list[Incoming]] = {}
+        for item in items:
+            groups.setdefault(self.tenant_of(item.sender), []).append(item)
+        # A batch that fails in the middle comes again with the same ids, so nothing doubles.
+        return [
+            self.runtimes[slug].store(group, uuid5(batch_id, slug))
+            for slug, group in groups.items()
+        ]
+
+    def close(self) -> None:
+        for runtime in self.runtimes.values():
+            runtime.db.close()

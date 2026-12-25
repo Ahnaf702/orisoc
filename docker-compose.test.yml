@@ -1,4 +1,4 @@
-# A throwaway ClickHouse for integration tests and benchmarks on this machine.
+# A throwaway ClickHouse and PostgreSQL for integration tests and benchmarks on this machine.
 name: vigitara-test
 
 services:
@@ -13,6 +13,20 @@ services:
       - ./clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  postgres:
+    image: postgres:18-alpine
+    command: ["-c", "fsync=off"]
+    environment:
+      POSTGRES_USER: vigitara_owner
+      POSTGRES_PASSWORD: test-only-password
+      POSTGRES_DB: vigitara
+    ports: ["127.0.0.1:15432:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vigitara_owner", "-d", "vigitara"]
       interval: 2s
       timeout: 2s
       retries: 30

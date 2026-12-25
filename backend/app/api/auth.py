@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Annotated
 
@@ -13,8 +14,10 @@ from app.api.deps import (
     read_token,
 )
 from app.core.errors import AuthenticationError, RateLimitedError
+from app.core.tenants import DEFAULT
 from app.services.users import Permission, StoredUser, User
 
+logger = logging.getLogger("auth")
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
@@ -24,15 +27,34 @@ class LoginRequest(BaseModel):
     password: SecretStr = Field(max_length=200)
 
 
+class TenantName(BaseModel):
+    slug: str
+    name: str
+
+
 class Session(BaseModel):
     user: User
     permissions: list[Permission]
+    tenant: TenantName
+    tenants: list[TenantName] = []  # those an administrator of the platform can open
 
 
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"  # noqa: S105
     expires_at: datetime
+
+
+def _session(services: Services, user: User) -> Session:
+    permissions = services.users.permissions(user)
+    known = services.platform.tenants.by_slug()
+    own = known.get(user.tenant)
+    everyone = [TenantName(slug=t.slug, name=t.name) for t in known.values()]
+    return Session(
+        user=user, permissions=sorted(permissions),
+        tenant=TenantName(slug=user.tenant, name=own.name if own else user.tenant),
+        tenants=everyone if "tenants:manage" in permissions else [],
+    )  # fmt: skip
 
 
 def _login(data: LoginRequest, request: Request, services: Services) -> StoredUser:
@@ -48,9 +70,16 @@ def _login(data: LoginRequest, request: Request, services: Services) -> StoredUs
     user = services.users.check_password(email, data.password.get_secret_value())
     if user is None:
         audit.record("auth.login", outcome="failure", actor_email=email, ip=ip)
+        logger.info("login_failed", extra={"ip": ip})
         raise AuthenticationError("The email or password is wrong.")
     audit.record("auth.login", actor_id=str(user.id), actor_email=user.email,
-                 actor_role=user.role, ip=ip)  # fmt: skip
+                 actor_role=user.role, ip=ip, details={"tenant": user.tenant})  # fmt: skip
+    if user.tenant != DEFAULT:
+        # Sign-ins are limited in one place, and each tenant also sees its own.
+        services.platform.services(user.tenant).audit.record(
+            "auth.login", actor_id=str(user.id), actor_email=user.email, actor_role=user.role,
+            ip=ip,
+        )  # fmt: skip
     return user
 
 
@@ -65,7 +94,7 @@ def login(
         COOKIE, token, max_age=services.settings.access_token_minutes * 60, httponly=True,
         secure=services.settings.cookie_secure, samesite="strict", path="/api",
     )  # fmt: skip
-    return Session(user=user.public(), permissions=sorted(user.permissions))
+    return _session(services, user.public())
 
 
 @router.post("/token")
@@ -76,8 +105,8 @@ def token(data: LoginRequest, request: Request, services: ServicesDep) -> Token:
 
 
 @router.get("/me")
-def me(user: CurrentUser) -> Session:
-    return Session(user=user, permissions=sorted(user.permissions))
+def me(services: ServicesDep, user: CurrentUser) -> Session:
+    return _session(services, user)
 
 
 @router.post("/logout", status_code=204)

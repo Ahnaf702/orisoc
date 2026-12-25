@@ -20,7 +20,7 @@ import ssl
 import sys
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -30,9 +30,11 @@ from app.core.clickhouse import Database
 from app.core.config import CollectorSettings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
+from app.core.tenants import DEFAULT
+from app.siem import snmp
+from app.siem.flows import FlowDecoder, FlowError
 from app.siem.pipeline import Incoming
-from app.siem.schema import COLUMNS
-from app.siem.sources import PipelineRuntime
+from app.siem.sources import TenantRuntimes
 
 logger = logging.getLogger("collector")
 
@@ -125,9 +127,9 @@ class Collector:
     def __init__(self, settings: CollectorSettings, db: Database | None = None) -> None:
         self.settings = settings
         self.db = db or Database(settings)
-        self.runtime = PipelineRuntime(
-            self.db, settings.collector_name, retention_days=settings.siem_retention_days
-        )
+        self.tenants = TenantRuntimes(self.db, settings, settings.collector_name)
+        self.runtime = self.tenants.runtimes[DEFAULT]
+        self.flows = FlowDecoder()
         self.spool = Spool(settings.spool_dir, settings.spool_max_bytes)
         self.buffer: list[Incoming] = []
         self.stats: Counter[str] = Counter()
@@ -138,15 +140,18 @@ class Collector:
         self._stop = asyncio.Event()
         self._connections = 0
         self.udp_port = self.tcp_port = self.tls_port = 0
+        self.packet_ports: list[int] = []  # flows, sFlow, SNMP
 
     # --- receiving ---
 
-    def receive(self, message: str, sender: str) -> None:
+    def receive(self, message: str | dict[str, Any], sender: str) -> None:
         self.stats["received"] += 1
-        if not self.settings.collector_accept_unknown and not self.runtime.pipeline.source_for(
-            sender
-        ):
+        if not self.settings.collector_accept_unknown and not self.tenants.is_known(sender):
             self.stats["refused"] += 1
+            return
+        limit = self.tenants.limits.get(self.tenants.tenant_of(sender))
+        if limit and not limit.allow():
+            self.stats["over_limit"] += 1
             return
         if len(self.buffer) >= self.settings.collector_max_buffer:
             self.stats["dropped"] += 1
@@ -187,17 +192,13 @@ class Collector:
 
     def store(self, batch_id: UUID, items: Sequence[Incoming]) -> None:
         with contextlib.suppress(AppError):
-            self.runtime.refresh()
-        batch = self.runtime.pipeline.process(items, batch_id)
-        self.db.insert(
-            f"{self.db.analytics}.security_events", batch.rows, COLUMNS,
-            dedup_token=str(batch_id), account="ingest",
-        )  # fmt: skip
-        self.stats["stored"] += len(items)
-        self.stats["parsed"] += batch.parsed
-        self.stats["partial"] += batch.partial
-        self.stats["unparsed"] += batch.failed
-        self.stats["threats"] += batch.threats
+            self.tenants.refresh()
+        for batch in self.tenants.store(items, batch_id):
+            self.stats["stored"] += len(batch.rows)
+            self.stats["parsed"] += batch.parsed
+            self.stats["partial"] += batch.partial
+            self.stats["unparsed"] += batch.failed
+            self.stats["threats"] += batch.threats
 
     def _store_or_spool(self, items: Sequence[Incoming]) -> None:
         batch_id = uuid4()
@@ -268,11 +269,14 @@ class Collector:
         stats: dict[str, Any] = {
             **self.stats, "events_per_second": round(rate, 1), "buffered": len(self.buffer),
             "spooled_batches": len(self.spool.files()), "connections": self._connections,
-            "sources": len(self.runtime.pipeline._syslog),
+            "sources": sum(r.pipeline.source_count for r in self.tenants.runtimes.values()),
             "indicators": len(self.runtime.pipeline.indicators),
+            "tenants": len(self.tenants.runtimes),
+            **self.flows.stats, **sum(
+                (r.pipeline.router.stats for r in self.tenants.runtimes.values()), Counter()),
         }  # fmt: skip
         try:
-            self.runtime.refresh()
+            self.tenants.refresh()
             self.db.insert(
                 f"{self.db.app}.service_heartbeats",
                 [["collector", self.settings.collector_name, datetime.now(UTC), json.dumps(stats)]],
@@ -302,6 +306,12 @@ class Collector:
         transport, _ = await loop.create_datagram_endpoint(Udp, sock=sock)
         self.udp_port = sock.getsockname()[1]
         servers: list[Any] = [transport]
+        for port, handler in (
+            (s.flow_port, self._receive_flows), (s.sflow_port, self._receive_flows),
+            (s.snmp_port, self._receive_trap),
+        ):  # fmt: skip
+            if port >= 0:
+                servers.append(await self._udp(port, handler))
         tcp = await asyncio.start_server(self._serve, s.syslog_host, s.syslog_port or self.udp_port)
         self.tcp_port = tcp.sockets[0].getsockname()[1]
         servers.append(tcp)
@@ -323,6 +333,35 @@ class Collector:
         )
         return servers
 
+    async def _udp(self, port: int, handler: Callable[[bytes, str], None]) -> Any:
+        class Packets(asyncio.DatagramProtocol):
+            def datagram_received(self, data: bytes, addr: tuple[str | Any, int]) -> None:
+                handler(data, str(addr[0]))
+
+        transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
+            Packets, local_addr=(self.settings.syslog_host, port)
+        )
+        self.packet_ports.append(transport.get_extra_info("sockname")[1])
+        return transport
+
+    def _receive_flows(self, data: bytes, sender: str) -> None:
+        try:
+            for record in self.flows.decode(data, sender):
+                self.receive(record, sender)
+        except FlowError as exc:
+            self._damaged("flow_packet_refused", exc, sender)
+
+    def _receive_trap(self, data: bytes, sender: str) -> None:
+        try:
+            self.receive(snmp.decode(data), sender)
+        except snmp.SnmpError as exc:
+            self._damaged("snmp_packet_refused", exc, sender)
+
+    def _damaged(self, event: str, exc: Exception, sender: str) -> None:
+        self.stats["packets_refused"] += 1
+        if self.stats["packets_refused"] % 1000 == 1:  # strangers must not fill the log
+            logger.warning(event, extra={"sender": sender, "error": str(exc)})
+
     async def run(self) -> None:
         servers = await self.start()
         loops = [asyncio.create_task(f()) for f in
@@ -332,7 +371,7 @@ class Collector:
         for server in servers:
             server.close()
         await asyncio.gather(*loops)  # stores or spools what is still in memory
-        self.db.close()
+        self.tenants.close()
 
     def stop(self) -> None:
         self._stop.set()

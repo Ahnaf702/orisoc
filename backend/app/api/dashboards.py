@@ -57,7 +57,7 @@ FiltersDep = Annotated[Filters, Depends(query_filters)]
 
 
 def require_export(context: Context) -> None:
-    if "exports:read" not in context.user.permissions:
+    if "exports:read" not in context.permissions:
         raise ForbiddenError("Your role does not allow exports.")
 
 

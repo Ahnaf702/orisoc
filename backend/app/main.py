@@ -53,15 +53,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        services = build_services(settings)
+        services = await run_in_threadpool(build_services, settings)
         app.state.services = services
-        await run_in_threadpool(services.schemas.ensure_builtin)
-        await run_in_threadpool(services.rules.ensure_builtin)
         if settings.seed_demo_users:
             await run_in_threadpool(services.users.ensure_demo_users)
         logger.info("started", extra={"env": settings.app_env, "ai_provider": settings.ai_provider})
         yield
-        services.db.close()
+        services.platform.close()
 
     app = FastAPI(
         title="Vigitara API",
@@ -125,7 +123,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/readyz", include_in_schema=False)
     def readyz(request: Request) -> dict[str, str]:
-        request.app.state.services.db.query("SELECT 1", account="ro")
+        services = request.app.state.services
+        services.db.query("SELECT 1", account="ro")
+        services.pg.one("SELECT 1")
         return {"status": "ready", "version": __version__}
 
     api = APIRouter(prefix="/api/v1")

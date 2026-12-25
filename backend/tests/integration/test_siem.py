@@ -89,7 +89,7 @@ class RunningCollector:
 
 def collector_settings(tmp_path: Path, **values: Any) -> CollectorSettings:
     return CollectorSettings(
-        **{"syslog_host": "127.0.0.1", "syslog_port": 0, "syslog_tls_port": 0,
+        **{"syslog_host": "127.0.0.1", "syslog_port": 0, "syslog_tls_port": 0, "flow_port": 0, "sflow_port": 0, "snmp_port": 0,
            "spool_dir": tmp_path / "spool", "collector_flush_seconds": 0.2, "log_level": "WARNING",
            **ACCOUNTS, **values}
     )  # fmt: skip
@@ -135,7 +135,9 @@ def test_collector_receives_udp_tcp_and_tls(
             context.wrap_socket(plain, server_hostname="localhost") as tls,
         ):
             tls.sendall(line.format(host="via-tls").encode() + b"\n")
-        page = wait_for(lambda: (p := search(client, as_admin, "host:via-*"))["total"] == 3 and p)
+        page = wait_for(
+            lambda: len((p := search(client, as_admin, "host:via-*"))["rows"]) == 3 and p
+        )
     assert {r["host"] for r in page["rows"]} == {"via-udp", "via-tcp", "via-tls"}
     assert {r["source_name"] for r in page["rows"]} == {"Loopback devices"}
     assert {(r["action"], r["outcome"], r["user"]) for r in page["rows"]} == {
@@ -215,7 +217,7 @@ def http_source(client: TestClient, as_admin: Headers, services: Services) -> di
 
 def test_http_intake(client: TestClient, as_admin: Headers, http_source: dict[str, Any]) -> None:
     key = http_source["key"]
-    assert key.startswith("esl_")
+    assert key.startswith("vgt_default.")
     assert key not in json.dumps(client.get(f"{API}/sources", headers=as_admin).json())
     now = datetime.now(UTC).isoformat()
     records = [{"timestamp": now, "message": "login failed", "event": "logon", "outcome": "failure",
@@ -237,7 +239,11 @@ def test_http_intake(client: TestClient, as_admin: Headers, http_source: dict[st
 
 def test_http_intake_refuses(client: TestClient, http_source: dict[str, Any]) -> None:
     good = {"Authorization": f"Bearer {http_source['key']}"}
-    for headers in ({}, {"Authorization": "Bearer esl_" + "0" * 40}, {"X-Vigitara-Key": "x"}):
+    for headers in (
+        {},
+        {"Authorization": "Bearer vgt_default." + "0" * 40},
+        {"X-Vigitara-Key": "x"},
+    ):
         assert client.post(f"{API}/logs", content=b"x", headers=headers).status_code == 401
     assert client.post(f"{API}/logs", content=b"", headers=good).status_code == 400
     assert client.post(f"{API}/logs", content=b"x" * 300_000, headers=good).status_code == 413
@@ -259,9 +265,7 @@ def test_a_rotated_or_disabled_key_stops_working(
 
     def send(key: str) -> int:
         services.pipeline.refresh(force=True)
-        return client.post(
-            f"{API}/logs", content=b"x", headers={"X-Vigitara-Key": key}
-        ).status_code
+        return client.post(f"{API}/logs", content=b"x", headers={"X-Vigitara-Key": key}).status_code
 
     assert send(created["key"]) == 200
     new_key = client.post(f"{url}/key", headers=as_admin).json()["key"]
@@ -374,9 +378,7 @@ def failed_logons(
                     "outcome": "failure", "user": "victim", "src_ip": address, "message": "no"})
         for i in range(count)
     ]  # fmt: skip
-    response = client.post(
-        f"{API}/logs", content="\n".join(lines), headers={"X-Vigitara-Key": key}
-    )
+    response = client.post(f"{API}/logs", content="\n".join(lines), headers={"X-Vigitara-Key": key})
     assert response.json()["received"] == count
 
 
@@ -825,7 +827,7 @@ def test_changes_are_in_the_audit_log(client: TestClient, as_admin: Headers) -> 
         "intel.import",
     ):
         assert action in rows.text
-    assert "esl_" not in rows.text, "keys are never written to the log"
+    assert "vgt_" not in rows.text, "keys are never written to the log"
 
 
 def test_retention_can_be_applied_to_stored_events(

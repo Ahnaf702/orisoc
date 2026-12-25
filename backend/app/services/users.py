@@ -2,8 +2,9 @@
 
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 from uuid import UUID, uuid4
 
 import jwt
@@ -13,22 +14,38 @@ from pydantic import BaseModel, ConfigDict, SecretStr, StringConstraints
 
 from app.core.clickhouse import Database
 from app.core.config import Settings
-from app.core.errors import AuthenticationError, BadRequestError, ConflictError, NotFoundError
+from app.core.errors import (
+    AuthenticationError,
+    BadRequestError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+)
+from app.core.tenants import DEFAULT
 
-Role = Literal["viewer", "analyst", "admin"]
+Role = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{1,39}$")]
 Permission = Literal[
     "dashboards:read", "views:write", "events:read", "exports:read", "assistant:use",
     "ingest:write", "schemas:read", "schemas:write", "users:manage", "audit:read",
     "soc:read", "logs:read", "alerts:read", "alerts:write", "detections:read", "detections:write",
     "intel:read", "intel:write", "sources:read", "sources:write",
+    "cases:read", "cases:write", "assets:read", "assets:write", "behavior:read",
+    "response:read", "response:request", "response:approve", "reports:read", "reports:write",
+    "tenants:manage",
 ]  # fmt: skip
+PERMISSIONS: tuple[Permission, ...] = get_args(Permission)
 
-_VIEWER: frozenset[Permission] = frozenset({"dashboards:read", "views:write", "soc:read"})
+_VIEWER: frozenset[Permission] = frozenset(
+    {"dashboards:read", "views:write", "soc:read", "reports:read"}
+)
 _ANALYST: frozenset[Permission] = _VIEWER | {
     "events:read", "exports:read", "assistant:use", "ingest:write", "schemas:read",
     "logs:read", "alerts:read", "alerts:write", "detections:read", "intel:read", "sources:read",
+    "cases:read", "cases:write", "assets:read", "assets:write", "behavior:read",
+    "response:read", "response:request",
 }  # fmt: skip
-ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
+# "tenants:manage" is not here: only administrators of the first tenant have it.
+ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     "viewer": _VIEWER,
     "analyst": _ANALYST,
     "admin": _ANALYST
@@ -39,6 +56,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
         "detections:write",
         "intel:write",
         "sources:write",
+        "response:approve",
+        "reports:write",
     },
 }
 
@@ -60,13 +79,10 @@ class User(BaseModel):
     email: str
     display_name: str
     role: Role
+    tenant: str = DEFAULT
     is_active: bool
     created_at: datetime
     updated_at: datetime
-
-    @property
-    def permissions(self) -> frozenset[Permission]:
-        return ROLE_PERMISSIONS[self.role]
 
 
 class StoredUser(User):
@@ -93,10 +109,11 @@ class UserUpdate(BaseModel):
     password: SecretStr | None = None
 
 
-_COLUMNS = ["id", "email", "display_name", "password_hash", "role", "is_active", "token_version",
+_COLUMNS = ["id", "email", "display_name", "password_hash", "role", "tenant", "is_active",
+            "token_version",
             "created_at", "updated_at", "version"]  # fmt: skip
 
-DEMO_USERS: tuple[tuple[str, str, Role], ...] = (
+DEMO_USERS: tuple[tuple[str, str, str], ...] = (
     ("admin@example.com", "Demo Admin", "admin"),
     ("analyst@example.com", "Demo Analyst", "analyst"),
     ("viewer@example.com", "Demo Viewer", "viewer"),
@@ -106,9 +123,13 @@ DEMO_USERS: tuple[tuple[str, str, Role], ...] = (
 class UserService:
     CACHE_SECONDS = 5.0
 
-    def __init__(self, db: Database, settings: Settings) -> None:
+    def __init__(
+        self, db: Database, settings: Settings,
+        custom_roles: Callable[[str], dict[str, frozenset[Permission]]] | None = None,
+    ) -> None:  # fmt: skip
         self.db = db
         self.settings = settings
+        self._custom_roles = custom_roles or (lambda _tenant: {})
         self.table = f"{db.app}.users"
         self._hasher = PasswordHasher()
         # Verified for unknown emails, so timing does not show which accounts exist.
@@ -128,7 +149,7 @@ class UserService:
         return [StoredUser(**row) for row in result.dicts()]
 
     def _write(self, u: StoredUser) -> None:
-        row = [u.id, u.email, u.display_name, u.password_hash, u.role, u.is_active,
+        row = [u.id, u.email, u.display_name, u.password_hash, u.role, u.tenant, u.is_active,
                u.token_version, u.created_at, u.updated_at, time.time_ns()]  # fmt: skip
         self.db.insert(self.table, [row], _COLUMNS)
         self._sessions.clear()
@@ -143,8 +164,25 @@ class UserService:
             raise NotFoundError("This user does not exist.")
         return found[0]
 
-    def all(self) -> list[User]:
-        return [u.public() for u in self._select("1", {})]
+    def all(self, tenant: str = DEFAULT) -> list[User]:
+        return [u.public() for u in self._select("tenant = {t:String}", {"t": tenant})]
+
+    # --- roles ---
+
+    def permissions(self, user: User) -> frozenset[Permission]:
+        found = ROLE_PERMISSIONS.get(user.role)
+        if found is None:
+            found = self._custom_roles(user.tenant).get(user.role, frozenset())
+        if user.role == "admin" and user.tenant == DEFAULT:
+            found = found | {"tenants:manage"}
+        return found
+
+    def _check_role(self, role: str, tenant: str, granted_by: frozenset[Permission] | None) -> None:
+        known = ROLE_PERMISSIONS | self._custom_roles(tenant)
+        if role not in known:
+            raise BadRequestError(f"There is no role named {role}.")
+        if granted_by is not None and not known[role] <= granted_by:
+            raise ForbiddenError("You cannot give a role that has more rights than your own.")
 
     # --- changes ---
 
@@ -154,7 +192,11 @@ class UserService:
             raise BadRequestError(f"Use a password of {MIN_PASSWORD} to 200 characters.")
         return self._hasher.hash(plain)
 
-    def create(self, data: UserCreate) -> User:
+    def create(
+        self, data: UserCreate, tenant: str = DEFAULT,
+        granted_by: frozenset[Permission] | None = None,
+    ) -> User:  # fmt: skip
+        self._check_role(data.role, tenant, granted_by)
         password_hash = self._hash(data.password)
         now = datetime.now(UTC)
         with self._lock:
@@ -162,23 +204,35 @@ class UserService:
                 raise ConflictError("A user with this email already exists.")
             user = StoredUser(
                 id=uuid4(), email=data.email, display_name=data.display_name, role=data.role,
-                is_active=True, created_at=now, updated_at=now, password_hash=password_hash,
-                token_version=1,
+                tenant=tenant, is_active=True, created_at=now, updated_at=now,
+                password_hash=password_hash, token_version=1,
             )  # fmt: skip
             self._write(user)
         return user.public()
 
-    def update(self, user_id: UUID, data: UserUpdate) -> User:
+    def update(
+        self, user_id: UUID, data: UserUpdate, tenant: str = DEFAULT,
+        granted_by: frozenset[Permission] | None = None,
+    ) -> User:  # fmt: skip
+        if data.role:
+            self._check_role(data.role, tenant, granted_by)
         password_hash = self._hash(data.password) if data.password else None
         with self._lock:
             user = self.by_id(user_id)
+            if user.tenant != tenant:
+                raise NotFoundError("This user does not exist.")
+            if (
+                granted_by is not None
+                and not self.permissions(user) - {"tenants:manage"} <= granted_by
+            ):
+                raise ForbiddenError("This user has more rights than you.")
             changes = data.model_dump(exclude_none=True, exclude={"password"})
             loses_admin = (
                 user.role == "admin"
                 and user.is_active
                 and (changes.get("role", "admin") != "admin" or changes.get("is_active") is False)
             )
-            if loses_admin and self._active_admins() <= 1:
+            if loses_admin and self._active_admins(tenant) <= 1:
                 raise ConflictError("This is the last active administrator.")
             if password_hash:
                 changes["password_hash"] = password_hash
@@ -189,8 +243,13 @@ class UserService:
             self._write(updated)
         return updated.public()
 
-    def _active_admins(self) -> int:
-        return len(self._select("role = 'admin' AND is_active = true", {}))
+    def _active_admins(self, tenant: str) -> int:
+        where = "role = 'admin' AND is_active = true AND tenant = {t:String}"
+        return len(self._select(where, {"t": tenant}))
+
+    def forget_sessions(self) -> None:
+        """Rights have changed, so look at the accounts again."""
+        self._sessions.clear()
 
     def ensure_demo_users(self) -> int:
         added = 0
@@ -267,3 +326,19 @@ class UserService:
             f"{self.db.app}.revoked_tokens", [[claims["jti"], expires]], ["jti", "expires_at"]
         )
         self._sessions.pop(str(claims["jti"]), None)
+
+
+def disable_tenant_users(db: Database, tenant: str) -> None:
+    """For the command that removes a tenant."""
+    rows = db.query(
+        f"SELECT {', '.join(_COLUMNS[:-1])} FROM {db.app}.users FINAL WHERE tenant = {{t:String}}",
+        {"t": tenant},
+        account="rw",
+    ).dicts()
+    changed = [
+        [*{**row, "is_active": False, "token_version": row["token_version"] + 1}.values(),
+         time.time_ns()]
+        for row in rows
+    ]  # fmt: skip
+    if changed:
+        db.insert(f"{db.app}.users", changed, _COLUMNS)
