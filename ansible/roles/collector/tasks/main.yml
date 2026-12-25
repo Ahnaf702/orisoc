@@ -69,13 +69,13 @@
   ansible.builtin.copy:
     dest: "{{ vigitara_config }}/collector.env"
     content: |
-      # {{ ansible_managed }}
+      # Written by Ansible
       VIGITARA_VERSION={{ vigitara_release | basename }}
       CLICKHOUSE_HOST={{ hostvars[vigitara_central].vigitara_domain | default(vigitara_domain) }}
       CLICKHOUSE_TLS_PORT={{ vigitara_clickhouse_port }}
       CLICKHOUSE_CA_FILE=/certs/ca.crt
       {{ vigitara_ingest.stdout }}
-      COLLECTOR_NAME={{ inventory_hostname_short }}
+      COLLECTOR_NAME={{ ansible_facts.hostname }}
       CERTS_DIR={{ vigitara_config }}/certs
       SYSLOG_PORT={{ vigitara_syslog_port }}
       SYSLOG_TLS_PORT={{ vigitara_syslog_tls_port }}

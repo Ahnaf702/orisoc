@@ -5,7 +5,6 @@
     owner: root
     group: root
     mode: "0755"
-  notify: Apply the firewall
 
 - name: Install the service that applies them
   ansible.builtin.template:
@@ -15,7 +14,6 @@
     group: root
     mode: "0644"
   register: vigitara_firewall_unit
-  notify: Apply the firewall
 
 - name: Limit who can connect, now and after a restart
   ansible.builtin.systemd_service:
@@ -25,5 +23,18 @@
     daemon_reload: "{{ vigitara_firewall_unit is changed }}"
   when: not ansible_check_mode or vigitara_firewall_unit is not changed
 
-- name: Apply changed rules before anything else starts
-  ansible.builtin.meta: flush_handlers
+# The rules that were applied leave a copy in /run, which is empty after a restart.
+- name: Compare the rules with those that are active
+  ansible.builtin.command: cmp {{ vigitara_config }}/firewall.sh /run/vigitara-firewall.sh
+  register: vigitara_firewall_active
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Apply the rules
+  ansible.builtin.systemd_service:
+    name: vigitara-firewall
+    state: restarted
+  when:
+    - vigitara_firewall_active.rc != 0
+    - not ansible_check_mode or vigitara_firewall_unit is not changed

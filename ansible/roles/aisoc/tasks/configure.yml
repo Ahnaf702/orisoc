@@ -34,7 +34,6 @@
     ENV_FILE: "{{ vigitara_config }}/vigitara.env"
   register: vigitara_env
   changed_when: vigitara_env.stdout is search("Added |Created ")
-  notify: Apply the settings
 
 - name: Look for the settings file
   ansible.builtin.stat:
@@ -61,7 +60,6 @@
     label: "{{ item.key }}"
   no_log: "{{ item.key is search('KEY|TOKEN|SECRET|PASSWORD|WEBHOOK') or item.key in vigitara_secret_settings }}"
   when: vigitara_env_file.stat.exists  # a first run with --check has not created it
-  notify: Apply the settings
   vars:
     vigitara_managed:
       COMPOSE_FILE: "{{ (['docker-compose.yml', 'docker-compose.tls.yml']

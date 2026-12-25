@@ -1,0 +1,7 @@
+# Compose compares the settings with the running containers, and only starts those again that
+# differ. That is also right after an earlier run stopped halfway, when a handler would be lost.
+- name: Apply the settings to a running installation
+  ansible.builtin.command: /usr/local/bin/vigitara up -d --remove-orphans
+  register: vigitara_applied
+  changed_when: vigitara_applied.stderr is search("Recreated|Created")
+  when: vigitara_current.stat.exists  # otherwise the services start with them later

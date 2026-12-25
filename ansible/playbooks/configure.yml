@@ -22,3 +22,7 @@
     - name: Prepare the backup
       ansible.builtin.include_role:
         name: backup
+    - name: Apply the settings
+      ansible.builtin.include_role:
+        name: aisoc
+        tasks_from: apply

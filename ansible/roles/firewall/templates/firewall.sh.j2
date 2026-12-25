@@ -33,6 +33,7 @@ limit() {
 }
 
 clear_rules
+rm -f /run/vigitara-firewall.sh
 [ "${1:-start}" = start ] || exit 0
 for tool in iptables ip6tables; do
     "$tool" -w -n -L DOCKER-USER > /dev/null 2>&1 || continue
@@ -54,3 +55,4 @@ limit tcp {{ vigitara_clickhouse_port }} {{ vigitara_collector_networks | join('
 limit tcp {{ vigitara_https_port }} {{ vigitara_web_networks | join(' ') }}
 limit tcp {{ vigitara_http_port }} {{ vigitara_web_networks | join(' ') }}
 {% endif %}
+cp "$0" /run/vigitara-firewall.sh
