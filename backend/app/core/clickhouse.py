@@ -106,14 +106,16 @@ class Database:
                 host=s.clickhouse_host,
                 port=s.clickhouse_port,
                 secure=s.clickhouse_secure,
-                ca_cert=s.clickhouse_ca_file or None,
                 username=user,
                 password=password.get_secret_value(),
                 connect_timeout=5,
                 send_receive_timeout=timeout,
                 tz_mode="aware",  # otherwise JSON times lose "Z" and browsers read them as local
                 autogenerate_session_id=False,  # no session, so threads can share the client
-                pool_mgr=httputil.get_pool_manager(maxsize=32),
+                # A pool of our own ignores the driver's certificate options, so it gets them here.
+                pool_mgr=httputil.get_pool_manager(
+                    ca_cert=s.clickhouse_ca_file or None, maxsize=32
+                ),
             )
         except ClickHouseError as exc:
             logger.error("clickhouse_connect_failed", extra={"account": account, "error": str(exc)})

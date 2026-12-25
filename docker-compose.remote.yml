@@ -1,0 +1,20 @@
+# On the central server: an encrypted port of ClickHouse for collectors on other servers.
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.remote.yml
+#   CLICKHOUSE_BIND=10.0.0.10            an address of the internal network, never a public one
+# ClickHouse runs as user 101 and needs its own copy of the certificate:
+#   sudo install -o 101 -m 0400 certs/server.crt certs/clickhouse.crt
+#   sudo install -o 101 -m 0400 certs/server.key certs/clickhouse.key
+# Allow port 8443 in the firewall only for the collector servers. A collector signs in with the
+# ingest account, which can add events and read parser settings, and nothing else.
+services:
+  clickhouse:
+    ports:
+      - "${CLICKHOUSE_BIND:?An internal address of this server}:${CLICKHOUSE_TLS_PORT:-8443}:8443"
+    volumes:
+      - ./clickhouse/config/tls.xml:/etc/clickhouse-server/config.d/tls.xml:ro
+      - ${CERTS_DIR:-./certs}:/certs:ro
+    # Docker publishes no ports of the internal network "data".
+    networks: [data, collectors]
+
+networks:
+  collectors:

@@ -1,0 +1,54 @@
+# On another server: only the collector. It stores in ClickHouse on the central server, and keeps
+# logs on its own disk while that cannot be reached.
+#
+#   cp collector.env.example .env        # change the values
+#   docker compose -f docker-compose.collector.yml up -d --build
+name: vigitara-collector
+
+services:
+  collector:
+    image: vigitara-backend:${VIGITARA_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.siem.collector"]
+    environment:
+      CLICKHOUSE_HOST: ${CLICKHOUSE_HOST:?The name or address of the central server}
+      CLICKHOUSE_PORT: ${CLICKHOUSE_TLS_PORT:-8443}
+      CLICKHOUSE_SECURE: "true"
+      CLICKHOUSE_CA_FILE: ${CLICKHOUSE_CA_FILE:-}
+      CLICKHOUSE_INGEST_PASSWORD: ${CLICKHOUSE_INGEST_PASSWORD:?The value of .env on the central server}
+      COLLECTOR_NAME: ${COLLECTOR_NAME:?A name for this collector}
+      COLLECTOR_ACCEPT_UNKNOWN: ${COLLECTOR_ACCEPT_UNKNOWN:-true}
+      SYSLOG_TLS_CERT: ${SYSLOG_TLS_CERT:-}
+      SYSLOG_TLS_KEY: ${SYSLOG_TLS_KEY:-}
+      SYSLOG_TLS_CLIENT_CA: ${SYSLOG_TLS_CLIENT_CA:-}
+      SPOOL_MAX_BYTES: ${SPOOL_MAX_BYTES:-1000000000}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${SYSLOG_BIND:-0.0.0.0}:${SYSLOG_PORT:-514}:5514/udp"
+      - "${SYSLOG_BIND:-0.0.0.0}:${SYSLOG_PORT:-514}:5514/tcp"
+      - "${SYSLOG_BIND:-0.0.0.0}:${SYSLOG_TLS_PORT:-6514}:6514/tcp"
+      - "${SYSLOG_BIND:-0.0.0.0}:${FLOW_PORT:-2055}:2055/udp"
+      - "${SYSLOG_BIND:-0.0.0.0}:${SFLOW_PORT:-6343}:6343/udp"
+      - "${SYSLOG_BIND:-0.0.0.0}:${SNMP_TRAP_PORT:-162}:5162/udp"
+    volumes:
+      - collector_spool:/var/lib/vigitara/spool
+      - ${CERTS_DIR:-./certs}:/certs:ro
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.siem.collector", "--check"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 4
+    logging: {driver: json-file, options: {max-size: 20m, max-file: "5"}}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  collector_spool:

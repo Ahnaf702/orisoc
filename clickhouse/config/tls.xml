@@ -1,0 +1,12 @@
+<!-- An encrypted port for collectors on other servers. Used by docker-compose.remote.yml. -->
+<clickhouse>
+    <https_port>8443</https_port>
+    <openSSL>
+        <server>
+            <certificateFile>/certs/clickhouse.crt</certificateFile>
+            <privateKeyFile>/certs/clickhouse.key</privateKeyFile>
+            <verificationMode>none</verificationMode>
+            <disableProtocols>sslv2,sslv3,tlsv1,tlsv1_1</disableProtocols>
+        </server>
+    </openSSL>
+</clickhouse>

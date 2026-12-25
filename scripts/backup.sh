@@ -49,7 +49,7 @@ if [ "$status" != BACKUP_CREATED ]; then
     echo "ClickHouse did not finish the backup: $status" >&2
     exit 1
 fi
-docker compose cp "clickhouse:/backups/$name.zip" "$work/content/clickhouse.zip" > /dev/null
+docker compose --progress quiet cp "clickhouse:/backups/$name.zip" "$work/content/clickhouse.zip" > /dev/null
 echo "$databases" > "$work/content/databases"
 if [ "${WITH_ENV:-0}" = 1 ]; then cp .env "$work/content/env"; fi
 

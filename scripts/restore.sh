@@ -77,7 +77,7 @@ if pg_exists vigitara_before_restore; then
     exit 1
 fi
 docker compose stop backend detector inputs
-docker compose cp "$work/clickhouse.zip" clickhouse:/backups/restore.zip > /dev/null
+docker compose --progress quiet cp "$work/clickhouse.zip" clickhouse:/backups/restore.zip > /dev/null
 docker compose exec -T -u root clickhouse chown clickhouse:clickhouse /backups/restore.zip
 
 # The collector writes to its disk spool while it may not insert. "migrate" gives the right back.
