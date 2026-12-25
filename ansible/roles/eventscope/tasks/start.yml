@@ -1,3 +1,9 @@
+- name: Read the present images
+  ansible.builtin.command: docker image inspect --format {{ '{{.Id}}' }} eventscope-backend eventscope-frontend
+  register: eventscope_images_before
+  changed_when: false
+  failed_when: false
+
 - name: Build the images
   ansible.builtin.command:
     argv: "{{ ['docker', 'compose', 'build'] + eventscope_build_args }}"
@@ -5,8 +11,12 @@
   environment:
     # Build records hold the time, and would make each build a new image.
     BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
-  register: eventscope_build
-  changed_when: "'CACHED' not in eventscope_build.stderr"
+  changed_when: false  # the next step looks at the result
+
+- name: Compare the images
+  ansible.builtin.command: docker image inspect --format {{ '{{.Id}}' }} eventscope-backend eventscope-frontend
+  register: eventscope_images
+  changed_when: eventscope_images.stdout != eventscope_images_before.stdout
 
 # Until here the running version was not touched.
 - name: Switch to this release
@@ -18,7 +28,8 @@
 - name: Start the services
   ansible.builtin.command: /usr/local/bin/eventscope up -d --remove-orphans
   register: eventscope_up
-  changed_when: eventscope_up.stderr is search("Started|Recreated|Created")
+  # "migrate" and "seed" start at every run, and have nothing to do.
+  changed_when: eventscope_up.stderr is search("Recreated|Created")
 
 - name: Wait until the web app and the API answer
   ansible.builtin.uri:
