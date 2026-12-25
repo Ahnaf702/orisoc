@@ -2,6 +2,7 @@
   ansible.builtin.command: docker compose version --short
   register: docker_compose_present
   changed_when: false
+  check_mode: false
   failed_when: false
 
 # Ubuntu's own packages, so that no other package source is needed. An installation from
@@ -24,6 +25,7 @@
   ansible.builtin.command: docker compose version --short
   register: docker_compose_version
   changed_when: false
+  check_mode: false
 
 - name: Check the Compose version
   ansible.builtin.assert:

@@ -12,7 +12,8 @@ services:
       - "${CLICKHOUSE_BIND:?An internal address of this server}:${CLICKHOUSE_TLS_PORT:-8443}:8443"
     volumes:
       - ./clickhouse/config/tls.xml:/etc/clickhouse-server/config.d/tls.xml:ro
-      - ${CERTS_DIR:-./certs}:/certs:ro
+      - ${CERTS_DIR:-./certs}/clickhouse.crt:/certs/clickhouse.crt:ro
+      - ${CERTS_DIR:-./certs}/clickhouse.key:/certs/clickhouse.key:ro
     # Docker publishes no ports of the internal network "data".
     networks: [data, collectors]
 
