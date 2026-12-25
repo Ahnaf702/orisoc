@@ -107,3 +107,41 @@
     chdir: "{{ vigitara_release }}"
   register: vigitara_collector_up
   changed_when: vigitara_collector_up.stderr is search("Recreated|Created")
+
+- name: Check that the collector reaches the central server
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --env-file
+      - "{{ vigitara_config }}/collector.env"
+      - -f
+      - docker-compose.collector.yml
+      - exec
+      - -T
+      - collector
+      - python
+      - -c
+      - >-
+        import os, ssl, urllib.request;
+        urllib.request.urlopen(
+        "https://" + os.environ["CLICKHOUSE_HOST"] + ":" + os.environ["CLICKHOUSE_PORT"] + "/ping",
+        timeout=10, context=ssl.create_default_context(cafile="/certs/ca.crt"))
+    chdir: "{{ vigitara_release }}"
+  register: vigitara_reaches
+  changed_when: false
+  failed_when: false
+  retries: 5
+  delay: 3
+  until: vigitara_reaches.rc == 0
+  when: not ansible_check_mode
+
+- name: Stop when it does not
+  ansible.builtin.assert:
+    that: vigitara_reaches.rc == 0
+    quiet: true
+    fail_msg: >-
+      The collector runs and keeps logs on its disk, but cannot reach the central server:
+      {{ vigitara_reaches.stderr_lines | default(['no answer'], true) | last }}.
+      Check the name in DNS, vigitara_collector_networks on the central server, and the certificate.
+  when: not ansible_check_mode
