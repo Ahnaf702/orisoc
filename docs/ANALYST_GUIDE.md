@@ -84,7 +84,9 @@ Open **Logs**. Terms are joined with *and*.
 
 ## Hunting
 
-Hunting is a search without an alert. Choose a template on the left, such as "Office program started a shell",
+![The connections of one address](images/hunting.png)
+
+Hunting is a search without an alert. Choose a template on the right, such as "Office program started a shell",
 or build a search from fields. Then look at the same events in six ways:
 
 | View | Shows |
@@ -105,6 +107,8 @@ Users, hosts and addresses with their risk, and why: "60 failed logons on this d
 [what the models can and cannot do](AI_ENGINE_DOCUMENTATION.md#behavior-analysis).
 
 ## Network
+
+![Who talks to whom](images/network.png)
 
 Built from firewall logs and network flows: traffic over time, the addresses that send the most, scans,
 protocols that do not belong there, and who talks to whom. Select an address to follow it.

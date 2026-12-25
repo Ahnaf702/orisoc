@@ -10,6 +10,8 @@
 
 ## From alert to closed case
 
+![A case with its analysis](images/case.png)
+
 | Step | In the web app | Who |
 |---|---|---|
 | 1. Look | Open the alert. Its risk shows every reason. Read "Why this was raised" and the events. | Analyst |
@@ -19,7 +21,7 @@
 | 5. Contain | Request [response actions](#response-actions). Set the status to Contained. | Analyst asks, another person approves |
 | 6. Escalate | Raise the level: tier 1, tier 2, incident management | Analyst |
 | 7. Close | Say what it was (real, false positive, harmless, duplicate) and what was done. The alerts of the case close with it. | Analyst |
-| 8. Report | Create the investigation report as PDF and CSV | Analyst |
+| 8. Report | Select Write report for the investigation report as PDF and CSV | Analyst |
 
 The timeline of a case holds everything in order: events, alerts, notes, evidence, changes with their
 author, and actions. Nothing in it can be edited afterwards.

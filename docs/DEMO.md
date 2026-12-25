@@ -51,7 +51,7 @@ api "$SIEM/api/v1/logs/search" -d "{\"range\": $RANGE, \"query\": \"host:$HOST\"
   jq '.total, (.rows[0] | {timestamp, action, outcome, user, src_ip, host, source_type})'
 ```
 
-Expect 12 events, with fields such as `"action": "logon"`.
+Expect 12 events. The newest comes first: `"action": "account_created"` on your host.
 
 ## 4. Raw and normalized events in ClickHouse
 
@@ -105,7 +105,7 @@ the attacking addresses. The alert itself is at `/alerts/` followed by its id.
 ```sh
 CASE=$(api "$SIEM/api/v1/cases" -d "{\"title\": \"Break-in on $HOST\", \"assignee\": \"analyst@example.com\",
   \"alert_ids\": [\"$ALERT\"]}" | jq -r .id)
-api "$SIEM/api/v1/cases/$CASE/evidence" -d "$(jq '.rows[0] | {kind: "event", event_id, timestamp}' /tmp/found.json)" | jq
+api "$SIEM/api/v1/cases/$CASE/evidence" -d "$(jq '.rows[0] | {kind: "event", event_id, timestamp}' /tmp/found.json)" | jq '{title, sha256}'
 ```
 
 ## 11. Related events and the timeline

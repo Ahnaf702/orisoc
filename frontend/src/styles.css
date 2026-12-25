@@ -387,7 +387,7 @@ textarea.text { font-family: inherit; font-size: inherit; }
 .mini { display: block; width: 84px; }
 .mini .spark { margin: 0; height: 22px; }
 .wrap-text { white-space: normal; overflow-wrap: anywhere; }
-td > .wrap-text { display: block; min-width: 200px; }
+td > .wrap-text { display: block; min-width: 130px; }
 .grow { flex: 1 1 200px; }
 .tag-quiet { background: var(--wash); color: var(--ink); }
 .graph { overflow-x: auto; }

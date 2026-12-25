@@ -49,7 +49,11 @@ jobs:
       - name: Generated documents are up to date
         run: python -m tools.generate_docs --check
       - name: Known vulnerabilities in Python packages
-        run: pipx run pip-audit==2.10.1 --require-hashes -r requirements.lock
+        # CVE-2026-137940 is in ImageMath of Pillow, which fpdf2 brings along. No code here uses ImageMath or
+        # opens images, and no fixed version exists. Remove the exception when there is one.
+        run: >-
+          pipx run pip-audit==2.10.1 --require-hashes -r requirements.lock
+          --ignore-vuln CVE-2026-137940
       - name: Start the databases, Kafka, NATS and the vCenter simulator
         working-directory: .
         run: docker compose -f docker-compose.test.yml --profile inputs up -d --wait
@@ -144,7 +148,7 @@ jobs:
       - name: Known vulnerabilities in the images
         run: |
           for image in vigitara-backend vigitara-frontend; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.72.0 image \
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln "$image:latest"
           done
       - name: Logs

@@ -89,7 +89,7 @@ it knows nothing about systems that send no logs.
 | What services and your own events know about an indicator | Hunting, One subject, or Threat intelligence |
 | What a technique means, and which rules look for it | Select a technique anywhere |
 | Executive summary | Reports, Executive security report |
-| Investigation report | Case, Create report |
+| Investigation report | Case, Write report |
 
 **Without a language model**, fixed rules write all of these texts. Ask then understands common questions
 and variations of them, and says so when it does not. This is also what happens when a model does not answer.

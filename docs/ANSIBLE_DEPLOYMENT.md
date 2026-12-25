@@ -206,7 +206,7 @@ vigitara_build_args:
   - HTTPS_PROXY=http://proxy.company.example:3128
 ```
 
-If the proxy replaces certificates, also pass `PYTHON_IMAGE` and `NODE_IMAGE` with base images that
+If the proxy replaces certificates, also pass `PYTHON_IMAGE`, `NODE_IMAGE` and `NGINX_IMAGE` with base images that
 trust your CA.
 
 ## Remove it

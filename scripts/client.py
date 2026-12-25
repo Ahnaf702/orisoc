@@ -44,7 +44,11 @@ def check(name: str, passed: bool, detail: Any = "") -> None:
 
 def sign_in(user: str) -> str:
     body = {"email": f"{user}@example.com", "password": PASSWORD}
-    status, reply = call("POST", "/api/v1/auth/token", body)
+    for _ in range(20):
+        status, reply = call("POST", "/api/v1/auth/token", body)
+        if status != 429:  # nginx slows down many sign-ins from one address
+            break
+        time.sleep(1)
     check(f"{user} can sign in", status == 200, reply)
     return reply["access_token"] if status == 200 else ""
 

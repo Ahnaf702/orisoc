@@ -134,7 +134,7 @@ questions is pattern matching and can miss some, so do not type confidential dat
 | Separate networks | The databases are on an internal network without a route out. The collector cannot reach the web app. |
 | Published ports | Only what the [table of ports](DEPLOYMENT_GUIDE.md#ports) lists. By default, everything listens on 127.0.0.1. |
 | Web app | A strict content security policy. Nothing is loaded from other servers. |
-| Versions | Python and npm packages are fixed with hashes. CI checks them and the images for known vulnerabilities. |
+| Versions | Python and npm packages are fixed with hashes. CI checks them, and the two images that this project builds, for known vulnerabilities. |
 | Secrets | In one file for root, never in the image, the database or a log. Inputs name files, not passwords. |
 
 ## Audit
