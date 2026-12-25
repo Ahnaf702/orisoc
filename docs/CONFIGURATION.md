@@ -1,0 +1,86 @@
+# Configuration
+
+Settings are environment variables. `.env.example` lists all of them with comments.
+
+| Installation | Where to change them |
+|---|---|
+| Ansible | `eventscope_settings` in `vars.yml`, then run the playbook. Values that you do not list there can also be changed in `/etc/eventscope/eventscope.env`, followed by `sudo eventscope up -d`. |
+| Compose | `.env`, then `docker compose up -d` |
+
+Log sources, rules, formats, indicators, event schemas and users are not settings. They are changed in the
+web app and stored in the database.
+
+## Application
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `APP_ENV` | development | `production` refuses placeholder secrets, demo accounts and insecure cookies, and hides the API documentation |
+| `LOG_LEVEL` | INFO | DEBUG, INFO, WARNING or ERROR |
+| `HTTP_BIND`, `HTTP_PORT` | 127.0.0.1, 8080 | Address and port of the web app |
+| `HTTPS_PORT` | 443 | With `docker-compose.tls.yml` |
+| `COMPOSE_FILE` | docker-compose.yml | Add `:docker-compose.tls.yml` for HTTPS |
+| `PUBLIC_URL` | http://127.0.0.1:8080 | Address in notifications |
+| `JWT_SECRET` | random | At least 32 characters. A new value signs everybody out. |
+| `ACCESS_TOKEN_MINUTES` | 480 | Length of a session |
+| `COOKIE_SECURE` | false | Must be true with HTTPS |
+| `LOGIN_MAX_FAILURES`, `LOGIN_WINDOW_SECONDS` | 10, 300 | Failed sign-ins before a pause |
+| `SEED_DEMO_USERS`, `DEMO_PASSWORD`, `SEED_SAMPLE_DATA` | true in `.env.example` | Demo accounts and data |
+| `MAX_UPLOAD_BYTES` | 50 MB | Import of business events. nginx allows 55 MB. |
+
+## Database
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `CLICKHOUSE_ADMIN_USER`, `CLICKHOUSE_ADMIN_PASSWORD` | ch_admin, random | Used by migrations, backup and restore only |
+| `CLICKHOUSE_RW_PASSWORD`, `CLICKHOUSE_RO_PASSWORD`, `CLICKHOUSE_AI_PASSWORD`, `CLICKHOUSE_INGEST_PASSWORD` | random | The four accounts of the services. To change one, edit it and start again; the migration job sets it. |
+| `CLICKHOUSE_MEMORY` | 4g | Memory limit of the container. About half of the server's memory. |
+| `DASHBOARD_MAX_EXECUTION_SECONDS`, `DASHBOARD_MAX_MEMORY_BYTES` | 15, 2 GB | Limits for screens, log search and detection rules |
+| `AI_MAX_EXECUTION_SECONDS`, `AI_MAX_ROWS_TO_READ`, `AI_MAX_MEMORY_BYTES`, `AI_MAX_RESULT_ROWS`, `AI_MAX_QUERIES_PER_HOUR` | 10, 50 million, 1 GB, 1000, 2000 | Limits for the assistant |
+
+The administrator's password cannot be changed by editing the file, because ClickHouse sets it only when
+its volume is new.
+
+## Log collection
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `SYSLOG_BIND`, `SYSLOG_PORT`, `SYSLOG_TLS_PORT` | 127.0.0.1, 5514, 6514 | Address and ports on the server. Ansible uses 0.0.0.0, 514 and 6514. |
+| `CERTS_DIR` | ./certs | Folder that the containers see as `/certs` |
+| `SYSLOG_TLS_CERT`, `SYSLOG_TLS_KEY` | empty | TLS starts when both are set |
+| `SYSLOG_TLS_CLIENT_CA` | empty | Senders then need a certificate from this CA |
+| `COLLECTOR_ACCEPT_UNKNOWN` | true | false refuses senders that no log source lists |
+| `COLLECTOR_BATCH_ROWS`, `COLLECTOR_FLUSH_SECONDS` | 5000, 1 | A batch is stored when it is full or this old |
+| `COLLECTOR_MAX_BUFFER` | 100000 | Events in memory. TCP senders are slowed down at 80%, UDP is dropped at 100%. |
+| `SPOOL_MAX_BYTES` | 1 GB | Disk space for logs that wait while ClickHouse is down |
+| `SIEM_RETENTION_DAYS` | 90 | For events without a log source. Each source has its own setting. |
+| `MAX_LOG_BODY_BYTES` | 20 MB | Largest HTTPS request, also after unpacking |
+
+## Detection and notifications
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DETECTION_INTERVAL_SECONDS` | 60 | Time between two runs |
+| `DETECTION_LATENESS_SECONDS` | 300 | Each run looks this much further back |
+| `DETECTION_BACKFILL_HOURS` | 24 | How far back rules look after a start, and for late logs |
+| `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_MIN_SEVERITY` | empty, high | See [Integrations](INTEGRATIONS.md#webhook) |
+
+## Threat intelligence
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `OPENCTI_URL`, `OPENCTI_TOKEN`, `OPENCTI_CA_FILE` | empty | See [Integrations](INTEGRATIONS.md#opencti) |
+| `OPENCTI_SYNC_MINUTES`, `OPENCTI_MIN_SCORE`, `OPENCTI_MAX_INDICATORS` | 60, 50, 200000 | What is copied, and how often |
+| `VIRUSTOTAL_API_KEY`, `VIRUSTOTAL_REQUESTS_PER_MINUTE`, `VIRUSTOTAL_REQUESTS_PER_DAY` | empty, 4, 500 | See [Integrations](INTEGRATIONS.md#virustotal) |
+| `INTEL_CACHE_HOURS` | 24 | How long an answer is used again |
+| `INTEL_AUTO_ENRICH` | false | Look up new high and critical alerts |
+| `INTEL_INTERNAL_DOMAINS` | local,lan,internal,corp,home.arpa | Never sent to outside services |
+
+## Assistant
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `AI_PROVIDER` | mock | `mock`, `openai_compatible` or `anthropic` |
+| `AI_MODEL`, `AI_BASE_URL`, `AI_API_KEY`, `AI_TIMEOUT_SECONDS` | empty, 30 | The model |
+| `AI_REQUESTS_PER_MINUTE` | 20 | Questions per user |
+| `AI_SHARE_AGGREGATES` | false | Send small results to word the answer |
+| `AI_SHARE_ALERT_CONTEXT` | false | Send evidence, without internal names, to write alert summaries |

@@ -39,6 +39,8 @@ ACCOUNTS: dict[str, Any] = {
     "clickhouse_ai_user": "bench_ai", "clickhouse_rw_password": SecretStr("bench-rw"),
     "clickhouse_ro_password": SecretStr("bench-ro"),
     "clickhouse_ai_password": SecretStr("bench-ai"),
+    "clickhouse_ingest_user": "bench_ingest",
+    "clickhouse_ingest_password": SecretStr("bench-ingest"),
     "dashboard_max_execution_seconds": 60, "ai_max_execution_seconds": 60,
     "ai_max_rows_to_read": 2_000_000_000, "ai_max_queries_per_hour": 1_000_000,
 }  # fmt: skip
@@ -94,6 +96,14 @@ def measure(run: Callable[[], Any], repeat: int) -> dict[str, float]:
     }
 
 
+def drop(admin: Any) -> None:
+    for database in ("bench_analytics", "bench_app"):
+        admin.command(f"DROP DATABASE IF EXISTS {database} SYNC")
+    admin.command("DROP USER IF EXISTS bench_rw, bench_ro, bench_ai, bench_ingest")
+    admin.command("DROP SETTINGS PROFILE IF EXISTS bench_ro_profile, bench_ai_profile")
+    admin.command("DROP QUOTA IF EXISTS bench_ai_quota")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--events", type=int, default=5_000_000)
@@ -107,20 +117,13 @@ def main() -> int:
                         app_env="test", seed_demo_users=False, **ACCOUNTS)  # fmt: skip
     admin = connect(admin_settings, attempts=3)
 
-    def drop() -> None:
-        for database in ("bench_analytics", "bench_app"):
-            admin.command(f"DROP DATABASE IF EXISTS {database} SYNC")
-        admin.command("DROP USER IF EXISTS bench_rw, bench_ro, bench_ai")
-        admin.command("DROP SETTINGS PROFILE IF EXISTS bench_ro_profile, bench_ai_profile")
-        admin.command("DROP QUOTA IF EXISTS bench_ai_quota")
-
-    drop()
+    drop(admin)
     try:
         apply_migrations(admin, admin_settings)
         apply_accounts(admin, admin_settings)
         results = run_all(admin, settings, args.events, args.repeat)
     finally:
-        drop()
+        drop(admin)
     print_table(results)
     if args.output:
         args.output.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")

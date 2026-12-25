@@ -2,7 +2,39 @@
 
 Migrations are in `clickhouse/migrations`. They run once, in order, and are checked for later edits.
 
-## Tables
+## Security tables
+
+| Table | Engine | Partition | Sorting key | Kept for |
+|---|---|---|---|---|
+| `analytics.security_events` | MergeTree | week | source_type, hour, host, timestamp, event_id | per log source |
+| `analytics.security_hourly` | SummingMergeTree | month | hour, source, category, action, outcome, severity | 730 days |
+| `analytics.source_activity` | AggregatingMergeTree | none | source_name, source_type, hour | 90 days |
+| `app.alerts`, `app.alert_state` | ReplacingMergeTree | none | id | 1095 days |
+| `app.alert_activity` | MergeTree | none | alert_id, ts | 1095 days |
+| `app.indicators` | ReplacingMergeTree | none | type, value, source | until removed |
+| `app.intel_lookups` | ReplacingMergeTree | none | provider, type, value | 90 days |
+| `app.log_sources`, `custom_parsers`, `detection_rules`, `rule_state` | ReplacingMergeTree | none | id or name | unlimited |
+| `app.service_heartbeats` | MergeTree | none | service, instance, ts | 7 days |
+
+**Weekly partitions**, because logs are many and are usually searched for days, not months.
+
+**Searching text.** `raw` has a full-text index on its words. A search for whole words uses it; a search
+with a star reads all rows of the period. Addresses, users, hosts, domains and hashes have Bloom filter
+indexes, so a rare value is found quickly in a long period.
+
+**Two times.** `timestamp` is when something happened, `received_at` when the collector got it. The hidden
+column `inserted_at` is set by ClickHouse, and shows the detector which events arrived late.
+
+**Retention per row.** `retention_days` comes from the log source, and the table's TTL uses it.
+
+**Alerts.** `app.alerts` holds what detection found, and `app.alert_state` what analysts decided. The view
+`app.alerts_current` joins them. `analytics.alerts` is a view of it for dashboards and the assistant, without
+evidence and history.
+
+The materialized views run with the rights of the administrator who created them. The collector's account
+can therefore fill them without being allowed to read anything.
+
+## Tables for business events
 
 | Table | Engine | Partition | Sorting key | Kept for |
 |---|---|---|---|---|
@@ -29,7 +61,7 @@ import id.
 `duration_ms`, where zero and unknown differ. Properties outside the typed columns go into
 `Map(String, String)`.
 
-## Materialized views
+## Materialized views for business events
 
 Both views run on every insert into `events`.
 
@@ -79,5 +111,6 @@ period can then show different numbers with a filter that needs the raw table, s
 |---|---|
 | `demo-telemetry` | About 120,000 events over 60 days, with a checkout incident 6 days before loading |
 | `incident-drill` | About 8,000 events over 24 hours, with an incident in the last 6 hours |
+| `soc-demo` | About 11,500 log lines over 3 days, with an intrusion in the last 5 hours |
 
 All of it is generated from a fixed seed. One error message contains a prompt injection on purpose.

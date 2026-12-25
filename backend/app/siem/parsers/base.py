@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, tzinfo
 from typing import Any, ClassVar
 
+from app.siem import patterns
+
 Record = Mapping[str, Any]
 Parsed = dict[str, Any]
 
@@ -57,19 +59,22 @@ def register(cls: type[Parser]) -> type[Parser]:
 
 # --- syslog envelope -------------------------------------------------------------------------
 
-_PRI = re.compile(r"^<(\d{1,3})>")
-_RFC5424 = re.compile(r"^1 (\S+) (\S+) (\S+) (\S+) (\S+) ")
-_ISO = re.compile(
+_PRI = patterns.compile(r"^<(\d{1,3})>")
+_RFC5424 = patterns.compile(r"^1 (\S+) (\S+) (\S+) (\S+) (\S+) ")
+_ISO = patterns.compile(
     r"^(\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:[.,]\d{1,9})?(?:Z|[+-]\d\d:?\d\d)?) +(\S+) +"
 )
-_BSD = re.compile(r"^([A-Z][a-z]{2}) +(\d{1,2})(?: (\d{4}))? (\d\d):(\d\d):(\d\d)(?:\.\d+)? +")
-_CISCO_PREFIX = re.compile(
-    r"^(?:\d+: )?(?:(\S+): )?[*.]?([A-Z][a-z]{2}) +(\d{1,2})(?: (\d{4}))? "
-    r"(\d\d):(\d\d):(\d\d)(?:\.\d+)?(?: [A-Z]{2,5})?: (?=%)"
+_BSD = patterns.compile(
+    r"^([A-Z][a-z]{2}) +(\d{1,2})(?: (\d{4}))? (\d\d):(\d\d):(\d\d)(?:\.\d+)? +"
 )
-_TAG = re.compile(r"^([A-Za-z0-9_./()@-]{1,64})(?:\[(\d{1,10})\])?: ?")
-_SD = re.compile(r'\[([^\s\]="]{1,64})((?: [^\s=\]"]{1,64}="(?:[^"\\]|\\.)*")*)\]')
-_SD_PARAM = re.compile(r' ([^\s=\]"]{1,64})="((?:[^"\\]|\\.)*)"')
+_CISCO_PREFIX = patterns.compile(
+    r"^(?:\d+: )?(?:(\S+): )?[*.]?([A-Z][a-z]{2}) +(\d{1,2})(?: (\d{4}))? "
+    r"(\d\d):(\d\d):(\d\d)(?:\.\d+)?(?: [A-Z]{2,5})?: %"
+)
+_TAG = patterns.compile(r"^([A-Za-z0-9_./()@-]{1,64})(?:\[(\d{1,10})\])?: ?")
+_SD = patterns.compile(r'\[([^\s\]="]{1,64})((?: [^\s=\]"]{1,64}="(?:[^"\\]|\\.)*")*)\]')
+_SD_PARAM = patterns.compile(r' ([^\s=\]"]{1,64})="((?:[^"\\]|\\.)*)"')
+MAX_ELEMENTS = 20  # of structured data
 _MONTHS = {m: i for i, m in enumerate(
     ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}  # fmt: skip
 _SEVERITIES = (
@@ -118,7 +123,7 @@ def parse_time(value: Any, zone: tzinfo = UTC) -> datetime | None:
     text = str(value).strip().replace(",", ".")
     try:
         # Python reads up to microseconds; Windows and Cloud logs have up to nine digits.
-        moment = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", text))
+        moment = datetime.fromisoformat(patterns.sub(r"(\.\d{6})\d+", r"\1", text))
     except ValueError:
         return None
     if moment.tzinfo is None:
@@ -149,9 +154,11 @@ def open_envelope(
         if rest.startswith("-"):
             rest = rest[1:]
         else:
-            while found := _SD.match(rest):
+            for _ in range(MAX_ELEMENTS):
+                if not (found := _SD.match(rest)):
+                    break
                 for key, value in _SD_PARAM.findall(found[2]):
-                    data[key] = re.sub(r"\\(.)", r"\1", value)
+                    data[key] = patterns.sub(r"\\(.)", r"\1", value)
                 rest = rest[found.end() :]
         return Envelope(
             received_at, zone, sender, _dash(host), _dash(program), _dash(pid), severity,
@@ -164,7 +171,7 @@ def open_envelope(
         host = match[1] or ""
         timestamp = _bsd_time(match[2], match[3], match[4], (match[5], match[6], match[7]),
                               received_at, zone)  # fmt: skip
-        rest = rest[match.end() :]
+        rest = rest[match.end() - 1 :]
     elif match := _ISO.match(rest):
         timestamp, host = parse_time(match[1], zone), match[2]
         rest = rest[match.end() :]
@@ -172,7 +179,7 @@ def open_envelope(
         timestamp = _bsd_time(match[1], match[2], match[3], (match[4], match[5], match[6]),
                               received_at, zone)  # fmt: skip
         rest = rest[match.end() :]
-        if not rest.startswith("%") and (split := re.match(r"(\S+) +", rest)):
+        if not rest.startswith("%") and (split := patterns.match(r"(\S+) +", rest)):
             host = split[1].rstrip(":")
             rest = rest[split.end() :].removeprefix(": ")
     program = pid = ""
@@ -190,13 +197,13 @@ def _dash(value: str) -> str:
 
 # --- helpers ---------------------------------------------------------------------------------
 
-_KV = re.compile(r'([A-Za-z_][\w.\-]{0,63})=(?:"((?:[^"\\]|\\.)*)"|([^\s"]*))')
+_KV = patterns.compile(r'([A-Za-z_][\w.\-]{0,63})=(?:"((?:[^"\\]|\\.)*)"|([^\s"]*))')
 
 
 def key_values(message: str) -> dict[str, str]:
     """key=value pairs, with or without double quotes."""
     return {
-        key: re.sub(r'\\(["\\])', r"\1", quoted) if quoted else plain
+        key: patterns.sub(r'\\(["\\])', r"\1", quoted) if quoted else plain
         for key, quoted, plain in _KV.findall(message)
     }
 

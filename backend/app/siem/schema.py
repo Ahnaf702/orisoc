@@ -192,6 +192,14 @@ class Origin:
     retention_days: int = 90
 
 
+_KINDS = {name: field.type for name, field in FIELDS.items()}
+_HIGHEST = {"src_port": 65535, "dst_port": 65535, "http_status": 999, "threat_score": 100}
+_BLANK: dict[str, Any] = {
+    name: 0 if kind == "number" else "informational" if kind == "severity" else ""
+    for name, kind in _KINDS.items()
+}
+
+
 def normalize(
     parsed: dict[str, Any],
     *,
@@ -201,7 +209,7 @@ def normalize(
     raw: str,
 ) -> dict[str, Any]:
     """Build a complete, clean row. Unknown keys go into the fields map."""
-    row: dict[str, Any] = {}
+    row = _BLANK.copy()
     extra: dict[str, str] = {}
     for key, value in (parsed.get("fields") or {}).items():
         if len(extra) >= MAX_FIELDS:
@@ -209,17 +217,18 @@ def normalize(
         if cleaned := text(value):
             extra[str(key)[:100]] = cleaned[:2000]
 
-    for name, field in FIELDS.items():
-        value = parsed.get(name)
-        if field.type == "number":
-            limits = {"src_port": 65535, "dst_port": 65535, "http_status": 999, "threat_score": 100}
-            row[name] = _number(value, limits.get(name, 2**63))
-        elif field.type == "ip":
-            row[name] = clean_ip(value) if isinstance(value, str) and value else ""
-            if value and not row[name] and (kept := text(value)):
+    for name, value in parsed.items():
+        kind = _KINDS.get(name)
+        if kind is None or value is None or value == "":
+            continue
+        if kind == "number":
+            row[name] = _number(value, _HIGHEST.get(name, 2**63))
+        elif kind == "ip":
+            row[name] = clean_ip(value) if isinstance(value, str) else ""
+            if not row[name] and (kept := text(value)):
                 extra.setdefault(name, kept[:200])
-        elif field.type == "severity":
-            row[name] = severity_name(value or "informational")
+        elif kind == "severity":
+            row[name] = severity_name(value)
         else:
             row[name] = text(value)[: _LIMITS.get(name, 1000)]
 

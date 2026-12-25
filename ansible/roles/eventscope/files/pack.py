@@ -17,7 +17,8 @@ PARTS = ("backend", "clickhouse", "frontend", "scripts", "agents", "certs", "doc
          "docker-compose.yml", "docker-compose.tls.yml", ".dockerignore", ".env.example", "LICENSE",
          "README.md", "CHANGELOG.md")  # fmt: skip
 SKIP = {"node_modules", "dist", "__pycache__", ".venv", "venv", ".pytest_cache", ".mypy_cache",
-        ".ruff_cache", ".coverage", "htmlcov", ".env", ".DS_Store", "tests", "benchmarks"}  # fmt: skip
+        ".ruff_cache", ".coverage", "htmlcov", ".env", ".DS_Store", "tests",
+        "benchmarks"}  # fmt: skip
 SECRET = re.compile(r"\.(key|pem|crt|csr|p12|vault)$")
 
 

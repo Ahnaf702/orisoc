@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 from typing import Any
 
+from app.siem import patterns
 from app.siem.parsers.base import (
     Envelope,
     Parsed,
@@ -131,7 +132,7 @@ class PaloAltoParser(Parser):
 
     def matches(self, message: str, record: Record | None, env: Envelope) -> bool:
         return record is None and bool(
-            re.match(r"^\d*,\d{4}/\d\d/\d\d \d\d:\d\d:\d\d,\w+,(TRAFFIC|THREAT|SYSTEM|CONFIG|"
+            patterns.match(r"^\d*,\d{4}/\d\d/\d\d \d\d:\d\d:\d\d,\w+,(TRAFFIC|THREAT|SYSTEM|CONFIG|"
                      r"GLOBALPROTECT|USERID|URL),", message)
         )  # fmt: skip
 
@@ -171,14 +172,14 @@ class PaloAltoParser(Parser):
             event["fields"].update(threat_id=at(32), target=at(31), threat_category=at(33))
             if event["category"] == "threat":
                 event["fields"]["policy"] = at(11)
-                event["rule_name"] = re.sub(r"\(\d+\)$", "", at(32))
+                event["rule_name"] = patterns.sub(r"\(\d+\)$", "", at(32))
         elif kind == "SYSTEM":
             text = at(14)
             failed = "fail" in text.lower()
             event.update(message=text, severity=at(13), event_code=at(8) or event["event_code"])
             if at(4) in ("auth", "globalprotect") or "auth" in at(8):
-                user = re.search(r"user '([^']+)'", text)
-                ip = re.search(r"From: ([0-9a-fA-F.:]+)", text)
+                user = patterns.search(r"user '([^']+)'", text)
+                ip = patterns.search(r"From: ([0-9a-fA-F.:]+)", text)
                 event.update(category="authentication", action="logon",
                              outcome="failure" if failed else "success",
                              user=user[1] if user else "", src_ip=ip[1].rstrip(".") if ip else "")  # fmt: skip
@@ -204,7 +205,9 @@ class CiscoParser(Parser):
         "<164>Dec 25 2026 10:15:00 asa-edge : %ASA-4-106023: Deny tcp src "
         'outside:203.0.113.45/51234 dst inside:10.0.1.10/22 by access-group "outside_in" [0x0, 0x0]'
     )
-    _CODE = re.compile(r"%(ASA|FTD|PIX|[A-Z0-9_]+(?:-[A-Z0-9_]+)*?)-(\d)-([A-Z0-9_]+): ?(.*)", re.S)
+    _CODE = patterns.compile(
+        r"(?s)%(ASA|FTD|PIX|[A-Z0-9_]+(?:-[A-Z0-9_]+)*?)-(\d)-([A-Z0-9_]+): ?(.*)"
+    )
 
     def matches(self, message: str, record: Record | None, env: Envelope) -> bool:
         return record is None and bool(self._CODE.search(message[:200]))
@@ -236,19 +239,19 @@ class CiscoParser(Parser):
 
     def _asa(self, code: str, text: str, event: Parsed) -> None:
         if code in ("106023", "106100") and (
-            m := re.search(
+            m := patterns.search(
                 rf"(\w+) src {_ENDPOINT} dst {_ENDPOINT}(?:.*?access-group \"([^\"]+)\")?", text
             )
         ):
             event.update(category="network", protocol=m[1], rule_name=m[6], **self._flow(m, 2),
                          **_verdict("permitted" in text.lower()), severity="low")  # fmt: skip
         elif code in ("106001", "106006", "106007", "106015") and (
-            m := re.search(rf"(?:from) {_ENDPOINT} to {_ENDPOINT}", text)
+            m := patterns.search(rf"(?:from) {_ENDPOINT} to {_ENDPOINT}", text)
         ):
             event.update(category="network", **self._flow(m), **_verdict(False), severity="low",
                          protocol="udp" if code != "106001" and "UDP" in text else "tcp")  # fmt: skip
         elif code in ("302013", "302015") and (
-            m := re.search(
+            m := patterns.search(
                 rf"Built (inbound|outbound) (\w+) connection \d+ for {_ENDPOINT} \S+ to {_ENDPOINT}",
                 text,
             )
@@ -258,7 +261,7 @@ class CiscoParser(Parser):
                 flow = {"src_ip": m[5], "src_port": m[6], "dst_ip": m[3], "dst_port": m[4]}
             event.update(category="network", protocol=m[2], **flow, **_verdict(True))
         elif code in ("302014", "302016") and (
-            m := re.search(
+            m := patterns.search(
                 rf"Teardown (\w+) connection \d+ for {_ENDPOINT} to {_ENDPOINT} duration \S+ bytes (\d+)",
                 text,
             )
@@ -269,24 +272,24 @@ class CiscoParser(Parser):
             event.update(category="network", action="connection_closed", outcome="success",
                          protocol=m[1], **flow, fields={"bytes_total": m[6]})  # fmt: skip
         elif code in ("605004", "605005") and (
-            m := re.search(rf"from {_ENDPOINT} to \S+ for user \"([^\"]*)\"", text)
+            m := patterns.search(rf"from {_ENDPOINT} to \S+ for user \"([^\"]*)\"", text)
         ):
             event.update(self._login(code == "605005", m[3], m[1]))
         elif code in ("113005", "113015", "113004", "113012"):
-            user = re.search(r"user = (\S+)", text)
-            address = re.search(r"user IP = (\S+)", text)
+            user = patterns.search(r"user = (\S+)", text)
+            address = patterns.search(r"user IP = (\S+)", text)
             event.update(self._login(code in ("113004", "113012"), user[1] if user else "",
                                      address[1] if address else ""))  # fmt: skip
-        elif code == "722051" and (m := re.search(r"User <([^>]*)> IP <([^>]*)>", text)):
+        elif code == "722051" and (m := patterns.search(r"User <([^>]*)> IP <([^>]*)>", text)):
             event.update(self._login(True, m[1], m[2]))
-        elif code == "113019" and (m := re.search(r"Username = ([^,]+), IP = ([^,]+)", text)):
+        elif code == "113019" and (m := patterns.search(r"Username = ([^,]+), IP = ([^,]+)", text)):
             event.update(category="authentication", action="logoff", outcome="success", user=m[1],
                          src_ip=m[2])  # fmt: skip
-        elif code in ("111008", "111010") and (m := re.search(r"[Uu]ser '([^']+)'", text)):
+        elif code in ("111008", "111010") and (m := patterns.search(r"[Uu]ser '([^']+)'", text)):
             event.update(category="configuration", action="config_changed", outcome="success",
                          user=m[1])  # fmt: skip
         elif code.startswith("4000") and len(code) == 6:
-            m = re.search(r"IDS:\d+ (.*?) from (\S+) to (\S+)", text)
+            m = patterns.search(r"IDS:\d+ (.*?) from (\S+) to (\S+)", text)
             event.update(category="threat", action="threat_detected",
                          rule_name=m[1] if m else "", src_ip=m[2] if m else "",
                          dst_ip=m[3] if m else "")  # fmt: skip
@@ -301,16 +304,16 @@ class CiscoParser(Parser):
 
     def _ios(self, facility: str, code: str, text: str, event: Parsed) -> None:
         if facility == "SEC_LOGIN" or code in ("LOGIN_FAILED", "LOGIN_SUCCESS"):
-            user = re.search(r"\[user: ([^\]]*)\]", text)
-            source = re.search(r"\[Source: ([^\]]*)\]", text)
+            user = patterns.search(r"\[user: ([^\]]*)\]", text)
+            source = patterns.search(r"\[Source: ([^\]]*)\]", text)
             event.update(self._login("SUCCESS" in code, user[1] if user else "",
                                      source[1] if source else ""))  # fmt: skip
         elif code == "CONFIG_I":
-            m = re.search(r"by (\S+)(?: on \S+)?(?: \(([\d.]+)\))?", text)
+            m = patterns.search(r"by (\S+)(?: on \S+)?(?: \(([\d.]+)\))?", text)
             event.update(category="configuration", action="config_changed", outcome="success",
                          user=m[1] if m else "", src_ip=m[2] if m and m[2] else "")  # fmt: skip
         elif code.startswith("IPACCESSLOG") and (
-            m := re.search(
+            m := patterns.search(
                 r"list (\S+) (denied|permitted) (\w+) ([\d.]+)(?:\((\d+)\))?.*?-> ([\d.]+)(?:\((\d+)\))?",
                 text,
             )

@@ -4,6 +4,7 @@ import contextlib
 import re
 from datetime import UTC, datetime
 
+from app.siem import patterns
 from app.siem.parsers.base import (
     Envelope,
     Parsed,
@@ -15,7 +16,7 @@ from app.siem.parsers.base import (
     register,
 )  # fmt: skip
 
-_ACCESS = re.compile(
+_ACCESS = patterns.compile(
     r'^(?P<ip>\S+) \S+ (?P<user>.*?) \[(?P<time>[^\]]+)\] "(?P<method>[A-Z]{3,10}) '
     r'(?P<url>\S+)(?: HTTP/[\d.]+)?" (?P<status>\d{3}) (?P<bytes>\d+|-)'
     r'(?: "(?P<referrer>[^"]*)" "(?P<agent>[^"]*)")?'
@@ -57,8 +58,8 @@ class WebAccessParser(Parser):
 
     def _error(self, match: re.Match[str], env: Envelope) -> Parsed:
         event = base(env, self, match["text"])
-        client = re.search(r", client: ([^,]+)", match["text"])
-        request = re.search(r', request: "(\S+) (\S+)', match["text"])
+        client = patterns.search(r", client: ([^,]+)", match["text"])
+        request = patterns.search(r', request: "(\S+) (\S+)', match["text"])
         event.update(
             timestamp=parse_time(match["time"].replace("/", "-"), env.zone) or env.timestamp,
             category="web", action="other", outcome="failure", product="Error log",
@@ -70,14 +71,13 @@ class WebAccessParser(Parser):
         return event
 
 
-_NGINX_ERROR = re.compile(
-    r"^(?P<time>\d{4}/\d\d/\d\d \d\d:\d\d:\d\d) \[(?P<level>[a-z]+)\] \d+#\d+: (?P<text>.*)$", re.S
+_NGINX_ERROR = patterns.compile(
+    r"(?s)^(?P<time>\d{4}/\d\d/\d\d \d\d:\d\d:\d\d) \[(?P<level>[a-z]+)\] \d+#\d+: (?P<text>.*)$"
 )
-_PG = re.compile(
-    r"^(?:(?P<time>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?) (?P<zone>\S+) )?\[(?P<pid>\d+)(?:-\d+)?\]"
-    r"(?: (?:user=)?(?P<user>[^@,\s:]+)(?:@|,db=)(?P<db>[^,\s:]+)\S*)?:? +"
+_PG = patterns.compile(
+    r"(?s)^(?:(?P<time>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?) (?P<zone>\S+) )?\[(?P<pid>\d+)(?:-\d+)?\]"
+    r"(?: (?:user=)?(?P<user>[^@,\s:]+)(?:@|,db=)(?P<db>[^,\s:]+)(?:[,:]\S*)?)?:? +"
     r"(?P<level>LOG|FATAL|ERROR|WARNING|PANIC|NOTICE|DETAIL|HINT|STATEMENT): +(?P<text>.*)$",
-    re.S,
 )
 
 
@@ -108,33 +108,32 @@ class PostgresParser(Parser):
                 match["level"], "informational"),
             event_code=match["level"], fields={"database": match["db"]},
         )  # fmt: skip
-        if found := re.search(r'authentication failed for user "([^"]+)"', text):
+        if found := patterns.search(r'authentication failed for user "([^"]+)"', text):
             event.update(
                 category="authentication", action="logon", outcome="failure", user=found[1]
             )
-        elif found := re.search(r"connection authorized: user=(\S+)", text):
+        elif found := patterns.search(r"connection authorized: user=(\S+)", text):
             event.update(
                 category="authentication", action="logon", outcome="success", user=found[1]
             )
-        elif found := re.search(r"connection received: host=(\S+)(?: port=(\d+))?", text):
+        elif found := patterns.search(r"connection received: host=(\S+)(?: port=(\d+))?", text):
             event.update(category="network", action="connection_allowed", src_ip=found[1],
                          src_port=found[2])  # fmt: skip
-        elif re.match(
+        elif patterns.match(
             r"(?:statement|execute [^:]*|AUDIT|duration: [\d.]+ ms\s+statement): ?", text
         ):
             statement = text.split(":", 1)[1].strip()
             event.update(action="database_query", outcome="success", command_line=statement)
-            if re.match(r"(?i)(alter|create|drop) (role|user)|grant |revoke ", statement):
+            if patterns.match(r"(?i)(alter|create|drop) (role|user)|grant |revoke ", statement):
                 event.update(category="identity", action="account_changed", severity="low")
         elif match["level"] in ("ERROR", "FATAL"):
             event["outcome"] = "failure"
         return event
 
 
-_MYSQL = re.compile(
-    r"^(?P<time>\d{4}-\d\d-\d\dT\S+)\s+(?P<thread>\d+)\s+\[(?P<level>\w+)\]\s*"
+_MYSQL = patterns.compile(
+    r"(?s)^(?P<time>\d{4}-\d\d-\d\dT\S+)\s+(?P<thread>\d+)\s+\[(?P<level>\w+)\]\s*"
     r"(?:\[(?P<code>MY-\d+)\]\s*)?(?:\[(?P<part>\w+)\]\s*)?(?P<text>.*)$",
-    re.S,
 )
 
 
@@ -160,7 +159,7 @@ class MySqlParser(Parser):
             process="mysqld", event_code=match["code"],
             severity={"ERROR": "medium", "Warning": "low"}.get(match["level"], "informational"),
         )  # fmt: skip
-        if found := re.search(r"Access denied for user '([^']*)'@'([^']*)'", match["text"]):
+        if found := patterns.search(r"Access denied for user '([^']*)'@'([^']*)'", match["text"]):
             event.update(category="authentication", action="logon", outcome="failure",
                          user=found[1], src_ip=found[2], severity="low")  # fmt: skip
         return event

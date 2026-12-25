@@ -23,14 +23,14 @@ failures = 0
 
 
 def call(method: str, path: str, body: Any = None, token: str = "") -> tuple[int, Any]:
-    request = urllib.request.Request(BASE + path, method=method)
+    request = urllib.request.Request(BASE + path, method=method)  # noqa: S310
     if body is not None:
         request.data = json.dumps(body).encode()
         request.add_header("Content-Type", "application/json")
     if token:
         request.add_header("Authorization", f"Bearer {token}")
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
             text, status = response.read().decode(), response.status
     except urllib.error.HTTPError as error:
         text, status = error.read().decode(), error.code
@@ -82,8 +82,8 @@ def check_security(admin: str, analyst: str, viewer: str) -> None:
     with socket.create_connection((server, int(port)), timeout=10) as tcp:
         for i in range(12):
             stamp = (datetime.now(UTC) - timedelta(seconds=12 - i)).isoformat()
-            tcp.sendall(f"<38>1 {stamp} {host} sshd {i} - - Failed password for root from {address} "
-                        f"port {40000 + i} ssh2\n".encode())  # fmt: skip
+            text = f"Failed password for root from {address} port {40000 + i} ssh2"
+            tcp.sendall(f"<38>1 {stamp} {host} sshd {i} - - {text}\n".encode())
     page = wait_for("syslog can be searched",
                     lambda: (p := search(f"host:{host}")).get("total") == 12 and p, 30)  # fmt: skip
     row = page["rows"][0] if page else {}
@@ -93,7 +93,8 @@ def check_security(admin: str, analyst: str, viewer: str) -> None:
     if found:
         path = f"/api/v1/alerts/{found[0]['id']}"
         status, reply = call("POST", f"{path}/summary", {}, analyst)
-        check("a summary shows its queries", status == 200 and "SELECT" in reply["findings"][0]["sql"],
+        shown = status == 200 and "SELECT" in reply["findings"][0]["sql"]
+        check("a summary shows its queries", shown,
               reply)  # fmt: skip
         status, reply = call("PATCH", path, {"status": "resolved", "note": "Smoke test"}, analyst)
         check("an alert can be closed", status == 200 and reply["closed_at"], reply)
@@ -115,8 +116,8 @@ def check_security(admin: str, analyst: str, viewer: str) -> None:
     check("logs without a valid key are refused", status == 401, status)
     status, _ = call("GET", "/api/v1/alerts", token=viewer)
     check("viewer cannot open alerts", status == 403, status)
-    status, reply = call("POST", "/api/v1/assistant/ask",
-                         {"question": "Failed logons by source IP in the last 24 hours"}, analyst)  # fmt: skip
+    question = {"question": "Failed logons by source IP in the last 24 hours"}
+    status, reply = call("POST", "/api/v1/assistant/ask", question, analyst)
     check(
         "assistant answers about security",
         reply.get("status") == "answered" and reply["rows"],
@@ -150,8 +151,10 @@ def main() -> int:
     check("viewer cannot open the explorer", status == 403, status)
 
     event = {"event_name": "page_viewed", "timestamp": end.isoformat(), "source": "smoke-test",
-             "user_id": "smoke", "session_id": "smoke", "properties": {"path": "/smoke"}}  # fmt: skip
-    status, reply = call("POST", "/api/v1/ingest/events", {"events": [event, {"bad": 1}]}, analyst)
+             "user_id": "smoke", "session_id": "smoke",
+             "properties": {"path": "/smoke"}}  # fmt: skip
+    batch = {"events": [event, {"bad": 1}]}
+    status, reply = call("POST", "/api/v1/ingest/events", batch, analyst)
     check("import stores good and reports bad records",
           (reply.get("accepted"), reply.get("rejected")) == (1, 1), reply)  # fmt: skip
 

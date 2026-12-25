@@ -2,7 +2,7 @@
 # Check a running installation on this machine from end to end: a test message goes in by
 # syslog, and has to come out of ClickHouse. Needs no account of the web app.
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 failed=0
 setting() { sed -n "s/^$1=//p" "${ENV_FILE:-.env}" 2>/dev/null | tail -n 1; }
 result() {

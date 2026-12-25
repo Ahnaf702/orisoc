@@ -1,6 +1,7 @@
 """Every parser with its sample line, and the odd shapes that real devices send."""
 
 import json
+import time
 from datetime import UTC, datetime
 from ipaddress import ip_network
 from typing import Any
@@ -135,6 +136,22 @@ def test_broken_input_is_kept_and_never_raises() -> None:
         assert row["timestamp"].tzinfo is not None
     row = parse("no format at all")
     assert (row["parse_status"], row["raw"]) == ("failed", "no format at all")
+
+
+@pytest.mark.parametrize("name", sorted(REGISTRY))
+def test_hostile_lines_do_not_keep_a_parser_busy(name: str) -> None:
+    """One line must not hold up the collector, whatever it says."""
+    sample = REGISTRY[name].sample
+    slowest = 0.0
+    for length in (590, 65_000):
+        for start in range(0, len(sample), max(1, len(sample) // 8)):
+            for filler in ("a", "1", " ", "=", "a=", "x=y ", '"', "\\", "[", "1.", ": "):
+                line = sample[:start] + filler * (length // len(filler)) + sample[start:]
+                began = time.process_time()
+                event = parse(line[:65_536], parser=name)
+                slowest = max(slowest, time.process_time() - began)
+                assert event["raw"]
+    assert slowest < 1
 
 
 def test_a_parser_that_does_not_fit_is_reported() -> None:

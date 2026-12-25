@@ -3,6 +3,7 @@
 import re
 from typing import Any
 
+from app.siem import patterns
 from app.siem.parsers.base import (
     Envelope,
     Parsed,
@@ -29,17 +30,17 @@ _WORDS: tuple[tuple[str, str, str], ...] = (
     (r"\bdns\b", "dns", "dns_query"),
     (r"connection|traffic|firewall|session", "network", "other"),
 )  # fmt: skip
-_FAILED = re.compile(
-    r"fail|den(?:y|ied)|block|reject|drop|prevent|invalid|quarantin|unsuccessful", re.I
+_FAILED = patterns.compile(
+    r"(?i)fail|den(?:y|ied)|block|reject|drop|prevent|invalid|quarantin|unsuccessful"
 )
-_PASSED = re.compile(r"success|allow|accept|permit|pass(?:ed)?\b|granted", re.I)
+_PASSED = patterns.compile(r"(?i)success|allow|accept|permit|pass(?:ed)?\b|granted")
 
 
 def classify(text: str) -> tuple[str, str]:
     """A careful guess for products without a parser of their own."""
     lower = text.lower()
     for pattern, category, action in _WORDS:
-        if re.search(pattern, lower):
+        if patterns.search(pattern, lower):
             return category, action
     return "other", "other"
 
@@ -61,9 +62,12 @@ _CEF_KEYS = {
 }  # fmt: skip
 
 
+_CEF_KEY = patterns.compile(r"(?:^|\s)([A-Za-z0-9_.\-\[\]]{1,64})=")
+
+
 def split_extension(text: str) -> dict[str, str]:
     """CEF extension: values hold spaces, and '=' inside a value is escaped."""
-    keys = list(re.finditer(r"(?:^|\s)([A-Za-z0-9_.\-\[\]]{1,64})=", text))
+    keys = list(_CEF_KEY.finditer(text))
     pairs = {}
     for index, match in enumerate(keys):
         end = keys[index + 1].start() if index + 1 < len(keys) else len(text)
@@ -89,7 +93,10 @@ class CefParser(Parser):
         return record is None and "CEF:" in message[:80]
 
     def parse(self, message: str, record: Record | None, env: Envelope) -> Parsed | None:
-        parts = re.split(r"(?<!\\)\|", message[message.index("CEF:") + 4 :], maxsplit=7)
+        start = message.find("CEF:")
+        if start < 0:
+            return None
+        parts = re.split(r"(?<!\\)\|", message[start + 4 :], maxsplit=7)
         if len(parts) < 7:
             return None
         _version, vendor, product, _release, signature, name, severity = parts[:7]
@@ -137,7 +144,10 @@ class LeefParser(Parser):
         return record is None and "LEEF:" in message[:80]
 
     def parse(self, message: str, record: Record | None, env: Envelope) -> Parsed | None:
-        body = message[message.index("LEEF:") + 5 :]
+        start = message.find("LEEF:")
+        if start < 0:
+            return None
+        body = message[start + 5 :]
         parts = body.split("|", 6 if body.startswith("2") else 5)
         if len(parts) < 6:
             return None

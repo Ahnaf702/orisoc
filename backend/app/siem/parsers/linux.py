@@ -1,7 +1,6 @@
 """Linux: sshd, sudo, su, account tools, PAM, netfilter (UFW, iptables) and auditd."""
 
-import re
-
+from app.siem import patterns
 from app.siem.parsers.base import (
     Envelope,
     Parsed,
@@ -13,30 +12,32 @@ from app.siem.parsers.base import (
     register,
 )  # fmt: skip
 
-_SSH_LOGIN = re.compile(r"^(Accepted|Failed) (\S+) for (invalid user )?(.*?) from (\S+) port (\d+)")
-_SSH_OTHER = re.compile(
+_SSH_LOGIN = patterns.compile(
+    r"^(Accepted|Failed) (\S+) for (invalid user )?(.*?) from (\S+) port (\d+)"
+)
+_SSH_OTHER = patterns.compile(
     r"^(?:(?:Invalid user|error: maximum authentication attempts exceeded for(?: invalid user)?) "
     r"(?P<u1>.*?) from (?P<a1>\S+)(?: port (?P<p1>\d+))?"
     r"|(?:Connection (?:closed|reset)|Disconnected) (?:by|from) (?:authenticating |invalid )?"
     r"(?:user (?P<u2>\S*) )?(?P<a2>[0-9a-fA-F.:]+) port (?P<p2>\d+))"
 )
-_SESSION = re.compile(
+_SESSION = patterns.compile(
     r"pam_unix\((?P<svc>[^:)]+):session\): session (?P<what>opened|closed) for user "
     r"(?P<user>[^\s(]+)"
 )
-_PAM_FAIL = re.compile(
+_PAM_FAIL = patterns.compile(
     r"pam_\w+\((?P<svc>[^:)]+):auth\): authentication failure;.*?(?:rhost=(?P<rhost>\S*))?"
     r"(?:\s+user=(?P<user>\S+))?$"
 )
-_SUDO = re.compile(r"^\s*(\S+) : (.*)$")
-_SU = re.compile(r"^(FAILED SU )?\(to (\S+)\) (\S+) on ")
-_USERADD = re.compile(r"^new user: name=([^,\s]+)")
-_USERDEL = re.compile(r"^delete user '([^']+)'")
-_GROUP_ADD = re.compile(r"^add '([^']+)' to (?:shadow )?group '([^']+)'")
-_GPASSWD = re.compile(r"^user (\S+) (added|removed) by (\S+) (?:to|from) group (\S+)")
-_PASSWD = re.compile(r"password changed for (\S+)")
-_NETFILTER = re.compile(r"\bIN=\S* .*?\bSRC=\S+ DST=\S+ ")
-_NF_PREFIX = re.compile(r"^(?:\[\s*[\d.]+\] )?\[?([^\]]{0,60}?)\]? ?IN=")
+_SUDO = patterns.compile(r"^\s*(\S+) : (.*)$")
+_SU = patterns.compile(r"^(FAILED SU )?\(to (\S+)\) (\S+) on ")
+_USERADD = patterns.compile(r"^new user: name=([^,\s]+)")
+_USERDEL = patterns.compile(r"^delete user '([^']+)'")
+_GROUP_ADD = patterns.compile(r"^add '([^']+)' to (?:shadow )?group '([^']+)'")
+_GPASSWD = patterns.compile(r"^user (\S+) (added|removed) by (\S+) (?:to|from) group (\S+)")
+_PASSWD = patterns.compile(r"password changed for (\S+)")
+_NETFILTER = patterns.compile(r"\bIN=\S* .*?\bSRC=\S+ DST=\S+ ")
+_NF_PREFIX = patterns.compile(r"^(?:\[\s*[\d.]+\] )?\[?([^\]]{0,60}?)\]? ?IN=")
 _PROGRAMS = frozenset({
     "sshd", "sshd-session", "sudo", "su", "useradd", "userdel", "usermod", "groupadd", "gpasswd",
     "passwd", "chpasswd", "systemd", "systemd-logind", "cron", "crond", "kernel", "login", "auditd",
@@ -174,8 +175,8 @@ class LinuxParser(Parser):
     def _netfilter(message: str, event: Parsed) -> Parsed:
         pairs = key_values(message)
         prefix = (_NF_PREFIX.match(message) or [None, ""])[1] or ""
-        denied = bool(re.search(r"block|deny|drop|reject", prefix, re.I))
-        allowed = bool(re.search(r"allow|accept|audit", prefix, re.I))
+        denied = bool(patterns.search(r"(?i)block|deny|drop|reject", prefix))
+        allowed = bool(patterns.search(r"(?i)allow|accept|audit", prefix))
         event.update(
             category="network", product="netfilter", process="kernel", rule_name=prefix.strip(" :"),
             action="connection_denied" if denied
@@ -190,9 +191,9 @@ class LinuxParser(Parser):
 
     @staticmethod
     def _audit(message: str, event: Parsed) -> Parsed:
-        kind = (re.search(r"\btype=(\S+)", message) or [None, ""])[1] or ""
+        kind = (patterns.search(r"\btype=(\S+)", message) or [None, ""])[1] or ""
         pairs = key_values(message.replace("'", " "))
-        if match := re.search(r"audit\((\d+\.\d+):(\d+)\)", message):
+        if match := patterns.search(r"audit\((\d+\.\d+):(\d+)\)", message):
             event["timestamp"] = parse_time(match[1])
         ok = pairs.get("res", pairs.get("success", "")).lower() in ("success", "yes", "1")
         event.update(

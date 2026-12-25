@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-25T05:00:59+00:00",
+  "machine": {
+    "cpus": 2,
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "clickhouse": "26.8.75.5"
+  },
+  "days": 7,
+  "repeat": 20,
+  "collector": {
+    "events": 300000,
+    "seconds": 29.86,
+    "dropped": 0,
+    "events_per_second": 10048,
+    "cpu_seconds_per_million": 88
+  },
+  "server_side_fill": {
+    "events": 5000600,
+    "seconds": 28.9,
+    "events_per_second": 173285
+  },
+  "security_events_megabytes": 350.4,
+  "raw_megabytes": 1277.4,
+  "queries": {
+    "Newest events, 24 hours": {
+      "p50_ms": 33.2,
+      "p95_ms": 40.9
+    },
+    "Failed logons, 7 days": {
+      "p50_ms": 43.9,
+      "p95_ms": 72.0
+    },
+    "One rare address, 7 days": {
+      "p50_ms": 41.6,
+      "p95_ms": 48.7
+    },
+    "A network, 24 hours": {
+      "p50_ms": 55.7,
+      "p95_ms": 73.9
+    },
+    "A word in the original text, 7 days": {
+      "p50_ms": 37.6,
+      "p95_ms": 44.3
+    },
+    "Any part of the original text, 24 hours": {
+      "p50_ms": 113.4,
+      "p95_ms": 144.5
+    },
+    "Most common users, 7 days": {
+      "p50_ms": 70.8,
+      "p95_ms": 82.1
+    },
+    "Security overview, 24 hours": {
+      "p50_ms": 88.5,
+      "p95_ms": 101.6
+    },
+    "Report, 7 days": {
+      "p50_ms": 89.1,
+      "p95_ms": 101.4
+    }
+  },
+  "detection": {
+    "rules": 16,
+    "first_run_24_hours_s": 17.7,
+    "ordinary_run": {
+      "p50_ms": 1762.7,
+      "p95_ms": 1794.7
+    }
+  }
+}
