@@ -70,7 +70,9 @@
   environment:
     VIGITARA_VERSION: "{{ vigitara_release | basename }}"
   changed_when: true
-  when: vigitara_images.rc != 0
+  when:
+    - vigitara_images.rc != 0
+    - not ansible_check_mode or vigitara_release_folder is not changed
 
 - name: Switch to this release
   ansible.builtin.file:
