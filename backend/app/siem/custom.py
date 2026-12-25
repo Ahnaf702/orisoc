@@ -4,6 +4,8 @@ Patterns run on RE2, which has no backtracking: a badly written pattern can be s
 nothing, but it cannot hang a collector.
 """
 
+import csv
+import io
 import json
 from datetime import datetime
 from typing import Any, Literal, Self
@@ -23,6 +25,7 @@ from app.siem.parsers.base import (
     pick,
 )
 from app.siem.schema import ACTIONS, CATEGORIES, FIELDS, OUTCOMES
+from app.siem.xml_records import load_xml
 
 NAME = r"^[a-z][a-z0-9_]{1,48}$"
 _FIXED = {"source_type", "source_name", "collector", "parse_status", "threat_indicator",
@@ -36,7 +39,7 @@ _WORDS: dict[str, tuple[str, ...]] = {
 class CustomParserDefinition(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    format: Literal["regex", "key_value", "json"]
+    format: Literal["regex", "key_value", "json", "csv"]
     match: str = Field(default="", max_length=500)
     pattern: str = Field(default="", max_length=4000)
     fields: dict[str, str] = Field(default_factory=dict, max_length=60)
@@ -58,6 +61,8 @@ class CustomParserDefinition(BaseModel):
                     raise ValueError(f"{name}: is not a valid RE2 expression: {exc}") from exc
         if self.format == "regex" and not (self._pattern and self._pattern.groupindex):
             raise ValueError("pattern: needs at least one named group, such as (?P<src_ip>\\S+)")
+        if self.format == "csv" and len(self.columns) < 2:
+            raise ValueError("pattern: name the columns in their order, for example time;user;ip")
         for part in ("fields", "constants", "value_map"):
             if unknown := sorted(set(getattr(self, part)) - set(TARGETS)):
                 raise ValueError(f"{part}: unknown field {', '.join(unknown)}")
@@ -67,6 +72,15 @@ class CustomParserDefinition(BaseModel):
             if wrong := sorted(given - set(words)):
                 raise ValueError(f"{name}: {', '.join(wrong)} is not one of {', '.join(words)}")
         return self
+
+    @property
+    def columns(self) -> list[str]:
+        """For CSV, the pattern holds the names of the columns, with the separator between them."""
+        return [c.strip() for c in self.pattern.split(self.separator)]
+
+    @property
+    def separator(self) -> str:
+        return next((s for s in ("\t", ";", "|") if s in self.pattern), ",")
 
 
 class CustomParser:
@@ -91,10 +105,15 @@ class CustomParser:
             values = {k: v for k, v in found.groupdict().items() if v is not None}
         elif d.format == "key_value":
             values = key_values(message)
+        elif d.format == "csv":
+            row = next(csv.reader(io.StringIO(message), delimiter=d.separator), [])
+            if len(row) < 2 or row == d.columns:  # a header line is not an event
+                return None
+            values = {k: v for k, v in zip(d.columns, row, strict=False) if k and v}
         else:
             if record is None:
                 try:
-                    record = json.loads(message)
+                    record = load_xml(message) or json.loads(message)
                 except ValueError:
                     return None
             if not isinstance(record, dict):

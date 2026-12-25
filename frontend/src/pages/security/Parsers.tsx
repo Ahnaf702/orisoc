@@ -80,7 +80,8 @@ function ParserDialog({ parser, onClose }: { parser: CustomParser | null; onClos
                 <select id={id} value={d.format} onChange={(e) => setD({ ...d, format: e.target.value as ParserDefinition["format"] })}>
                   <option value="regex">Text, with a pattern</option>
                   <option value="key_value">key=value pairs</option>
-                  <option value="json">JSON</option>
+                  <option value="json">JSON or XML</option>
+                  <option value="csv">CSV, separated values</option>
                 </select>
               )}
             </Field>
@@ -92,6 +93,11 @@ function ParserDialog({ parser, onClose }: { parser: CustomParser | null; onClos
           {d.format === "regex" && (
             <Field label="Pattern" hint="Name each part, such as (?P<src_ip>\S+)">
               {(id) => <textarea id={id} required rows={3} spellCheck={false} value={d.pattern} onChange={(e) => setD({ ...d, pattern: e.target.value })} />}
+            </Field>
+          )}
+          {d.format === "csv" && (
+            <Field label="Columns" hint="Their names in order, with the separator of the log between them: time;user;ip">
+              {(id) => <input id={id} required className="query" spellCheck={false} value={d.pattern} onChange={(e) => setD({ ...d, pattern: e.target.value })} />}
             </Field>
           )}
           <Field label="Fields" hint={`One per line: src_ip = client. Possible: ${(fields.data ?? []).join(", ")}`}>

@@ -1,4 +1,4 @@
-"""Windows event log and Sysmon, as JSON from Fluent Bit, NXLog, Winlogbeat or Vector."""
+"""Windows event log and Sysmon, as JSON from Fluent Bit, NXLog, Winlogbeat or Vector, or as XML."""
 
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -97,7 +97,7 @@ def _provider(record: Record) -> str:
 
 @register
 class WindowsParser(Parser):
-    name, title = "windows", "Windows event log and Sysmon (JSON)"
+    name, title = "windows", "Windows event log and Sysmon (JSON or XML)"
     vendor, product = "Microsoft", "Windows"
     sample = (
         '{"EventID": 4625, "ProviderName": "Microsoft-Windows-Security-Auditing", '

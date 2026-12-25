@@ -252,7 +252,7 @@ export interface ParserInfo {
   sample: string;
 }
 export interface ParserDefinition {
-  format: "regex" | "key_value" | "json";
+  format: "regex" | "key_value" | "json" | "csv";
   match: string;
   pattern: string;
   fields: Record<string, string>;

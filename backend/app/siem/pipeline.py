@@ -22,6 +22,7 @@ from app.siem.parsers import REGISTRY, Envelope, Parsed, open_envelope
 from app.siem.parsers.base import pick
 from app.siem.routing import Router
 from app.siem.schema import Origin, as_list, clean_ip, normalize
+from app.siem.xml_records import load_xml, looks_like_xml, split_xml
 
 logger = logging.getLogger(__name__)
 
@@ -186,7 +187,7 @@ class Pipeline:
         env, message = open_envelope(
             line, received_at=item.received_at, zone=source.zone, sender=item.sender
         )
-        if message.startswith("{") and (record := _load(message)) is not None:
+        if message.startswith(("{", "<")) and (record := _load(message)) is not None:
             return self._parse_record(record, item, source, env)
         bare = Envelope(item.received_at, source.zone, item.sender, host=item.sender)
 
@@ -291,6 +292,8 @@ def _dump(value: Any) -> str:
 
 
 def _load(value: str) -> dict[str, Any] | None:
+    if value.startswith("<"):
+        return load_xml(value)
     if not value.startswith("{"):
         return None
     try:
@@ -316,7 +319,7 @@ def expand(payload: Any) -> list[str | dict[str, Any]]:
 
 
 def split_body(body: bytes) -> list[str | dict[str, Any]]:
-    """The records of an HTTP request: a JSON value, one JSON value per line, or plain lines."""
+    """The records of an HTTP request: a JSON value, one JSON value per line, XML or lines."""
     text = body.decode("utf-8", errors="replace").strip()
     if not text:
         return []
@@ -325,6 +328,8 @@ def split_body(body: bytes) -> list[str | dict[str, Any]]:
             return expand(json.loads(text))
         except (ValueError, RecursionError):
             pass
+    if looks_like_xml(text):
+        return list(split_xml(text))
     records: list[str | dict[str, Any]] = []
     for line in re.split(r"\r?\n", text):
         loaded = _load(line.strip())

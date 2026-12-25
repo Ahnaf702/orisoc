@@ -11,7 +11,7 @@ import pytest
 
 from app.siem.custom import CustomParser, CustomParserDefinition
 from app.siem.parsers import REGISTRY
-from app.siem.parsers.base import key_values, open_envelope, parse_time
+from app.siem.parsers.base import Envelope, key_values, open_envelope, parse_time
 from app.siem.pipeline import Incoming, Indicator, Pipeline, Source, split_body
 from app.siem.schema import COLUMNS
 
@@ -777,3 +777,61 @@ def test_cloud_and_windows_records(name: str) -> None:
     row = parse(record)
     assert {k: row[k] for k in expected} == expected
     assert row["timestamp"] == datetime(2026, 12, 25, 10, 15, tzinfo=UTC)
+
+
+# --- XML and CSV ---
+
+WINDOWS_XML = (
+    "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System>"
+    "<Provider Name='Microsoft-Windows-Security-Auditing' Guid='{5}'/><EventID>4625</EventID>"
+    "<TimeCreated SystemTime='2026-12-25T10:15:01.1234567Z'/><Channel>Security</Channel>"
+    "<Computer>DC01.corp.example</Computer></System><EventData>"
+    "<Data Name='TargetUserName'>alice</Data><Data Name='LogonType'>3</Data>"
+    "<Data Name='IpAddress'>10.0.5.20</Data></EventData></Event>"
+)
+
+
+def test_windows_events_as_xml() -> None:
+    row = parse(WINDOWS_XML)
+    got = {k: row[k] for k in ("source_type", "action", "outcome", "user", "src_ip", "host")}
+    assert got == {"source_type": "windows", "action": "logon", "outcome": "failure", "user": "alice",
+                   "src_ip": "10.0.5.20", "host": "dc01.corp.example"}  # fmt: skip
+    assert row["raw"] == WINDOWS_XML
+    assert str(row["timestamp"]).startswith("2026-12-25 10:15:01")
+    body = f"<Events>\n{WINDOWS_XML}\n{WINDOWS_XML.replace('alice', 'bob')}\n</Events>"
+    assert [("bob" in str(r)) for r in split_body(body.encode())] == [False, True]
+
+
+def test_other_xml_is_read_like_json() -> None:
+    row = parse('<log level="info"><action>logon</action><outcome>failure</outcome>'
+                "<user>carol</user><src_ip>203.0.113.9</src_ip></log>")  # fmt: skip
+    assert (row["user"], row["src_ip"], row["action"]) == ("carol", "203.0.113.9", "logon")
+
+
+@pytest.mark.parametrize("text", [
+    '<!DOCTYPE x [<!ENTITY a "aaaa">]><x>&a;</x>', '<?xml version="1.0"?><!DOCTYPE x SYSTEM "file:///etc/passwd"><x/>',
+    "<a>" * 3000 + "</a>" * 3000, "<x>" + "<y/>" * 5000 + "</x>", "<x><y></x>", "<x>" + "z" * 600_000 + "</x>",
+])  # fmt: skip
+def test_dangerous_xml_is_not_opened(text: str) -> None:
+    from app.siem.xml_records import load_xml
+
+    assert load_xml(text) is None
+
+
+def test_custom_csv_format() -> None:
+    definition = CustomParserDefinition(
+        format="csv", pattern="when;who;address;result", fields={"user": "who", "src_ip": "address"},
+        constants={"action": "logon", "category": "authentication"}, timestamp_field="when",
+    )  # fmt: skip
+    parser = CustomParser("door", definition)
+    env = Envelope(received_at=NOW)
+    event = parser.parse('2026-12-25T10:00:00Z;"smith; j";10.0.0.9;ok', None, env)
+    assert event
+    assert (event["user"], event["src_ip"], event["fields"]) == (
+        "smith; j",
+        "10.0.0.9",
+        {"result": "ok"},
+    )
+    assert parser.parse("when;who;address;result", None, env) is None
+    with pytest.raises(ValueError, match="name the columns"):
+        CustomParserDefinition(format="csv", pattern="one")
