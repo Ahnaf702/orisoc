@@ -670,6 +670,25 @@ def test_network_overview(client: TestClient, as_analyst: Headers, services: Ser
     assert links["links"][0]["target"] == "203.0.113.200"
 
 
+def test_metrics_and_posture(client: TestClient, as_analyst: Headers, services: Services) -> None:
+    now = datetime.now(UTC)
+    span = {"start": (now - timedelta(days=1)).isoformat(), "end": now.isoformat()}
+    view = client.get(f"{API}/soc/overview", params=span, headers=as_analyst).json()
+    assert view["events_per_second"] > 0
+    posture = view["posture"]
+    assert posture["score"] == 100 + sum(r["points"] for r in posture["reasons"]) < 100
+    assert "203.0.113.44" in {a["name"] for a in view["attackers"]}
+    text = client.get("/metrics").text
+    assert (
+        'vigitara_http_requests_total{method="GET",route="/soc/overview",status="200"}'
+        in text
+    )
+    assert "vigitara_databases_up 1.0" in text
+    assert 'vigitara_open_alerts{severity="critical",tenant="default"}' in text
+    assert "vigitara_clickhouse_disk_bytes" in text
+    assert "10.4" not in text, "no addresses in figures"
+
+
 # --- reports ---
 
 

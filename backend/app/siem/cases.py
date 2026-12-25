@@ -136,6 +136,12 @@ class CaseService:
             raise NotFoundError("This case does not exist.")
         return Case(**row)
 
+    def open_by_severity(self) -> dict[str, int]:
+        rows = self.pg.all(
+            "SELECT severity, count(*) AS n FROM cases WHERE status <> 'closed' GROUP BY severity"
+        )
+        return {r["severity"]: int(r["n"]) for r in rows}
+
     def alerts_of(self, case_id: UUID) -> list[Alert]:
         rows = self.pg.all("SELECT alert_id FROM case_alerts WHERE case_id = %s", [case_id])
         return self.alerts.many([r["alert_id"] for r in rows])

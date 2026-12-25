@@ -200,6 +200,7 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
             for table in ("log_sources", "custom_parsers", "indicators", "routing_rules", "tenants")
         ),
         f"SELECT ON {m}.* TO {rw}",
+        f"SELECT ON system.disks TO {rw}",  # for monitoring
         *(
             f"INSERT ON {m}.{table} TO {rw}"
             for table in (

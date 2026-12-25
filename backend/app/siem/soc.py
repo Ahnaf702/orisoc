@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.core.clickhouse import Database
 from app.services.dashboards import percent_change
 from app.services.semantic import TimeRange, bucket_start, buckets, choose_interval
+from app.siem.posture import Posture
 
 
 class Count(BaseModel):
@@ -48,6 +49,13 @@ class SocOverview(BaseModel):
     threat_hosts: list[Count]
     techniques: list[Count]
     sources: list[Count]
+    events_per_second: float = 0
+    attackers: list[Count] = []
+    attacker_countries: list[Count] = []
+    targets: list[Count] = []
+    domains: list[Count] = []
+    open_cases: dict[str, int] = {}
+    posture: Posture | None = None
 
 
 class SocReport(BaseModel):
@@ -159,7 +167,34 @@ class SocService:
             blocked_sources=self._top("src_ip", "e.action = 'connection_denied'", current),
             threat_hosts=self._top("threat_indicator", "e.threat_indicator != ''", current),
             techniques=self._techniques(current), sources=self._sources(current),
+            events_per_second=self._events_per_second(),
+            attackers=self._entities("src_ip", current), targets=self._entities("host", current),
+            attacker_countries=self._top(
+                "src_country", f"(e.action = 'connection_denied' OR ({failed}) "
+                "OR e.threat_indicator != '')", current),
+            domains=self._top("domain", "e.domain != ''", current),
         )  # fmt: skip
+
+    def _events_per_second(self) -> float:
+        """Over the last five minutes, by the time of arrival."""
+        rows = self.db.query(
+            f"SELECT count() / 300 FROM {self.events} WHERE e.received_at > now() - INTERVAL 5 "
+            "MINUTE AND e.timestamp > now() - INTERVAL 2 DAY"
+        ).rows
+        return round(float(rows[0][0]), 1)
+
+    def _entities(self, name: str, time_range: TimeRange) -> list[Count]:
+        """The addresses and computers in most alerts, with severe ones first."""
+        rows = self.db.query(
+            f"SELECT arrayJoin(JSONExtract(a.entities, '{name}', 'Array(String)')) AS v, "
+            f"count() AS n, max(toInt8(a.severity)) AS worst "
+            f"FROM {self.db.app}.alerts_current AS a "
+            "WHERE a.created_at >= {start:DateTime64(3, 'UTC')} "
+            "AND a.created_at < {end:DateTime64(3, 'UTC')} "
+            "GROUP BY v HAVING v != '' ORDER BY worst DESC, n DESC, v LIMIT 8",
+            self._params(time_range), account="rw",
+        ).rows  # fmt: skip
+        return [Count(name=v, count=int(n)) for v, n, _ in rows]
 
     def _activity(self, current: TimeRange) -> CategorySeries:
         interval = choose_interval(current, None)

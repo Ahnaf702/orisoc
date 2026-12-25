@@ -37,6 +37,7 @@ from app.api import (
     sources,
 )
 from app.api.deps import build_services
+from app.api.metrics import Metrics
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging, request_id_var
@@ -62,12 +63,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         services = await run_in_threadpool(build_services, settings)
         app.state.services = services
+        metrics.watch(services.platform)
         if settings.seed_demo_users:
             await run_in_threadpool(services.users.ensure_demo_users)
         logger.info("started", extra={"env": settings.app_env, "ai_provider": settings.ai_provider})
         yield
         services.platform.close()
 
+    metrics = Metrics()
     app = FastAPI(
         title="Vigitara API",
         version=__version__,
@@ -93,7 +96,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 response = _error(500, "internal_error", "Something went wrong on the server.")
             response.headers["X-Request-ID"] = request_id
             response.headers.setdefault("Cache-Control", "no-store")
-            if request.url.path not in ("/healthz", "/readyz"):
+            if request.url.path not in ("/healthz", "/readyz", "/metrics"):
+                metrics.seen(
+                    request.method,
+                    request.scope,
+                    response.status_code,
+                    time.perf_counter() - started,
+                )
                 # The path only: query strings can hold filter values.
                 logger.info(
                     "request",
@@ -134,6 +143,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         services.db.query("SELECT 1", account="ro")
         services.pg.one("SELECT 1")
         return {"status": "ready", "version": __version__}
+
+    @app.get("/metrics", include_in_schema=False)
+    def read_metrics() -> Response:
+        return Response(metrics.text(), media_type="text/plain; version=0.0.4")
 
     api = APIRouter(prefix="/api/v1")
     for module in (

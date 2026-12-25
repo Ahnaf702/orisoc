@@ -1,4 +1,4 @@
-"""Demo logs: three quiet days in a small company, and one intrusion in the last hours.
+"""Demo logs: two quiet weeks in a small company, and one intrusion in the last hours.
 
 The lines have the original vendor formats and go through the normal pipeline, so the demo
 also shows that parsing, correlation and threat intelligence work. All addresses and names
@@ -27,11 +27,13 @@ if TYPE_CHECKING:
 
 NAME, TITLE = "soc-demo", "Security demo"
 DESCRIPTION = (
-    "3 days of logs from Linux, Windows, firewalls, web servers, AWS and Entra ID, with an "
-    "intrusion in the last 5 hours"
+    "17 days of logs from Linux, Windows, firewalls, network flows, web servers, AWS and Entra "
+    "ID, with an intrusion in the last 5 hours, and 17 assets"
 )
-APPROXIMATE_EVENTS = 11_500
+APPROXIMATE_EVENTS = 22_000
 DAYS, PER_DAY = 3, 5600
+# Older days hold fewer events. They tell the behavior analysis what is normal.
+HISTORY_DAYS, HISTORY_PER_DAY = 14, 800
 
 ATTACKER, SCANNER, COMMAND_SERVER = "203.0.113.45", "203.0.113.77", "198.51.100.23"
 BAD_DOMAIN = "update-cdn.example"
@@ -56,6 +58,7 @@ SOURCES = (
     SourceInput(name="Linux servers", transport="syslog", parser="auto", senders=["10.0.1.0/24"]),
     SourceInput(name="HQ firewall", transport="syslog", parser="fortigate", senders=["10.0.0.1"]),
     SourceInput(name="Edge firewall", transport="syslog", parser="cisco", senders=["10.0.0.2"]),
+    SourceInput(name="Core switch", transport="http", parser="flow"),
     SourceInput(name="Windows domain", transport="http", parser="windows"),
     SourceInput(name="AWS CloudTrail", transport="http", parser="aws_cloudtrail"),
     SourceInput(name="Entra ID", transport="http", parser="microsoft_cloud"),
@@ -167,6 +170,34 @@ class SocDemo:
                 t = start + timedelta(days=day, seconds=self.rng.randint(0, 3600))
                 if t < self.now - timedelta(hours=6):
                     yield self._entra(t, user, "192.0.2.10", "BD")
+
+    def history(self) -> Iterator[Line]:
+        start = self.now - timedelta(days=DAYS + HISTORY_DAYS)
+        for _ in range(HISTORY_DAYS * HISTORY_PER_DAY):
+            t = start + timedelta(seconds=self.rng.random() * HISTORY_DAYS * 86_400)
+            if 2 <= t.hour <= 12 or self.rng.random() < 0.4:
+                yield self._ordinary(t)
+
+    def flows(self) -> Iterator[Line]:
+        """What the core switch saw: clients talk to servers, and web01 to one more address."""
+        start = self.now - timedelta(days=DAYS)
+        for _ in range(1500):
+            t = start + timedelta(seconds=self.rng.random() * DAYS * 86_400)
+            client = f"10.0.5.{20 + self.rng.randrange(len(USERS))}"
+            server, port = self.rng.choice([("10.0.1.20", 443), ("10.0.1.30", 5432),
+                                            ("10.0.0.5", 53), ("10.0.0.5", 445)])  # fmt: skip
+            yield self._flow(t, client, server, port, self.rng.randint(400, 200_000))
+        t = self.now - timedelta(hours=3)
+        for _ in range(40):  # looks for file shares from the web server
+            t += timedelta(seconds=self.rng.uniform(1, 4))
+            yield self._flow(t, SERVERS["web01"], f"10.0.5.{self.rng.randint(1, 90)}", 445, 180)
+
+    def _flow(self, t: datetime, src: str, dst: str, port: int, amount: int) -> Line:
+        return t, "", {
+            "flow_type": "netflow_v9", "src_ip": src, "dst_ip": dst, "dst_port": port,
+            "src_port": self.rng.randint(49152, 65535), "protocol": 17 if port == 53 else 6,
+            "bytes": amount, "packets": max(1, amount // 900), "end": t.isoformat(),
+        }  # fmt: skip
 
     def _ordinary(self, t: datetime) -> Line:
         rng = self.rng
@@ -314,7 +345,7 @@ class SocDemo:
         yield self._aws(t, "StopLogging", root, ATTACKER, requestParameters={"name": "main-trail"})
 
     def lines(self) -> list[Line]:
-        lines = [*self.background(), *self.intrusion()]
+        lines = [*self.background(), *self.intrusion(), *self.history(), *self.flows()]
         return sorted((x for x in lines if x[0] <= self.now), key=lambda x: x[0])
 
 
@@ -322,9 +353,41 @@ def _source_for(sender: str, payload: str | dict[str, Any]) -> str:
     if isinstance(payload, dict):
         if "eventName" in payload:
             return "AWS CloudTrail"
+        if "flow_type" in payload:
+            return "Core switch"
         return "Windows domain" if "EventID" in payload else "Entra ID"
     return {"10.0.0.1": "HQ firewall", "10.0.0.2": "Edge firewall",
             "10.0.0.9": "Endpoint protection"}.get(sender, "Linux servers")  # fmt: skip
+
+
+ASSETS = """name,kind,ip_addresses,os,owner,location,criticality,tags,software,environment
+web01,server,10.0.1.10,Ubuntu 24.04,Web team,Dhaka,3,internet;demo,nginx 1.24; openssl 3.0,it
+app01,server,10.0.1.20,Ubuntu 24.04,Web team,Dhaka,3,demo,openjdk 21,it
+db01,database,10.0.1.30,Ubuntu 24.04,Database team,Dhaka,4,customer data;demo,postgresql 16,it
+dc01,server,10.0.0.5,Windows Server 2022,Infrastructure,Dhaka,4,active directory;demo,,it
+fgt-hq,network,10.0.0.1,FortiOS 7.4,Infrastructure,Dhaka,3,demo,,it
+asa-edge,network,10.0.0.2,Cisco ASA 9.20,Infrastructure,Dhaka,3,demo,,it
+plc-line1,ot_controller,10.0.9.11,,Plant,Gazipur,4,demo,,ot
+"""
+VULNERABILITIES = """asset,cve,title,cvss,exploited,source
+web01,CVE-2023-44487,HTTP/2 rapid reset,7.5,true,demo scan
+db01,CVE-2024-10979,PostgreSQL environment variables,8.8,false,demo scan
+dc01,CVE-2020-1472,Netlogon elevation of privilege,10.0,true,demo scan
+"""
+
+
+def _load_assets(services: "Services", actor: str) -> None:
+    stations = "".join(
+        f"ws-{20 + i:03d},workstation,10.0.5.{20 + i},Windows 11,{user},Dhaka,2,demo,,it\n"
+        for i, user in enumerate(USERS)
+    )
+    for content, load_them in (
+        (ASSETS + stations, services.assets.import_assets),
+        (VULNERABILITIES, services.assets.import_vulnerabilities),
+    ):
+        report = load_them(content, "demo", actor)
+        if report.errors:
+            raise RuntimeError(f"The demo assets are not valid: {report.errors[0]}")
 
 
 def load(services: "Services", actor: str) -> BatchReport:
@@ -336,6 +399,7 @@ def load(services: "Services", actor: str) -> BatchReport:
     services.intel.add([
         IndicatorInput(value=v, source="Demo list", score=s, description=d) for v, s, d in INDICATORS
     ])  # fmt: skip
+    _load_assets(services, actor)
 
     pipeline = Pipeline("demo")
     services.pipeline.refresh(force=True)
