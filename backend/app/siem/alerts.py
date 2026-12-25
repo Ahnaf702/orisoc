@@ -30,6 +30,10 @@ class Evidence(BaseModel):
     count: int
 
 
+def counted(number: int, noun: str) -> str:
+    return f"{number:,} {noun}{'' if number == 1 else 's'}"
+
+
 class Alert(BaseModel):
     id: UUID
     rule_id: UUID

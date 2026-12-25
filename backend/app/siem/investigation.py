@@ -18,7 +18,7 @@ from app.ai.prompts import CASE_PROMPT
 from app.ai.providers import LLMProvider
 from app.core.config import Settings
 from app.core.errors import AppError, BadRequestError
-from app.siem.alerts import Alert, AlertService
+from app.siem.alerts import Alert, AlertService, counted
 from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
 from app.siem.cases import CaseService
@@ -120,8 +120,8 @@ class Investigator:
         case = self.cases.get(case_id)
         alerts = self.cases.alerts_of(case_id)
         analysis = self._analyze(f"Case #{case.number}: {case.title}", alerts)
-        self.cases.record(case_id, "analysis", actor, f"Analysis with {len(alerts)} alerts",
-                          analysis.model_dump(mode="json"))  # fmt: skip
+        text = f"Analysis with {counted(len(alerts), 'alert')}"
+        self.cases.record(case_id, "analysis", actor, text, analysis.model_dump(mode="json"))
         return analysis
 
     def entity(self, kind: Literal["user", "host", "address"], value: str, days: int) -> Analysis:

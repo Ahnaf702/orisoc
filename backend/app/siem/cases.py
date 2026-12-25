@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from app.core.config import Severity
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.core.postgres import Postgres
-from app.siem.alerts import Alert, AlertService, AlertUpdate
+from app.siem.alerts import Alert, AlertService, AlertUpdate, counted
 from app.siem.logs import LogSearchService
 from app.siem.schema import SEVERITIES
 
@@ -204,7 +204,7 @@ class CaseService:
             ).fetchone()  # fmt: skip
             assert row is not None  # noqa: S101  # INSERT ... RETURNING returns its row
             case_id: UUID = row["id"]
-            self._log(c, case_id, "created", actor, f"Opened with {len(alerts)} alerts")
+            self._log(c, case_id, "created", actor, f"Opened with {counted(len(alerts), 'alert')}")
             self._attach(c, case_id, alerts, actor)
         self._follow_alerts(alerts, actor, data.assignee)
         return self.get(case_id)

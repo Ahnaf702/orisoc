@@ -30,10 +30,8 @@ DESCRIPTION = (
     "17 days of logs from Linux, Windows, firewalls, network flows, web servers, AWS and Entra "
     "ID, with an intrusion in the last 5 hours, and 17 assets"
 )
-APPROXIMATE_EVENTS = 22_000
-DAYS, PER_DAY = 3, 5600
-# Older days hold fewer events. They tell the behavior analysis what is normal.
-HISTORY_DAYS, HISTORY_PER_DAY = 14, 800
+APPROXIMATE_EVENTS = 26_000
+DAYS, PER_DAY = 17, 2000  # enough days for the behavior analysis to learn what is normal
 
 ATTACKER, SCANNER, COMMAND_SERVER = "203.0.113.45", "203.0.113.77", "198.51.100.23"
 BAD_DOMAIN = "update-cdn.example"
@@ -171,17 +169,10 @@ class SocDemo:
                 if t < self.now - timedelta(hours=6):
                     yield self._entra(t, user, "192.0.2.10", "BD")
 
-    def history(self) -> Iterator[Line]:
-        start = self.now - timedelta(days=DAYS + HISTORY_DAYS)
-        for _ in range(HISTORY_DAYS * HISTORY_PER_DAY):
-            t = start + timedelta(seconds=self.rng.random() * HISTORY_DAYS * 86_400)
-            if 2 <= t.hour <= 12 or self.rng.random() < 0.4:
-                yield self._ordinary(t)
-
     def flows(self) -> Iterator[Line]:
         """What the core switch saw: clients talk to servers, and web01 to one more address."""
         start = self.now - timedelta(days=DAYS)
-        for _ in range(1500):
+        for _ in range(3000):
             t = start + timedelta(seconds=self.rng.random() * DAYS * 86_400)
             client = f"10.0.5.{20 + self.rng.randrange(len(USERS))}"
             server, port = self.rng.choice([("10.0.1.20", 443), ("10.0.1.30", 5432),
@@ -345,7 +336,7 @@ class SocDemo:
         yield self._aws(t, "StopLogging", root, ATTACKER, requestParameters={"name": "main-trail"})
 
     def lines(self) -> list[Line]:
-        lines = [*self.background(), *self.intrusion(), *self.history(), *self.flows()]
+        lines = [*self.background(), *self.intrusion(), *self.flows()]
         return sorted((x for x in lines if x[0] <= self.now), key=lambda x: x[0])
 
 

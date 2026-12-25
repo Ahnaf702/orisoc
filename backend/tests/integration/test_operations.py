@@ -255,12 +255,13 @@ def test_discovery_finds_hosts_and_devices(
         "src_ip": "10.46.0.9",
         "dst_ip": "203.0.113.5",
     }
-    store(services, [{"host": "new-host-1", "source_type": "linux", "timestamp": now}, *[{**flow, "timestamp": now}] * 3,
+    store(services, [{"host": "pay-01.corp.example", "source_type": "windows", "timestamp": now},
+                     {"host": "new-host-1", "source_type": "linux", "timestamp": now}, *[{**flow, "timestamp": now}] * 3,
                      {**flow, "src_ip": "203.0.113.6", "dst_ip": "10.46.0.9", "timestamp": now}])  # fmt: skip
     found = client.post(f"{API}/assets/discover", headers=as_analyst).json()
     assert {"new-host-1", "10.46.0.9"} <= set(found)
     assert "203.0.113.6" not in found, "the internet is not our inventory"
-    assert "pay-01" not in found
+    assert not {"pay-01", "pay-01.corp.example"} & set(found), "it is known by its short name"
     assert client.post(f"{API}/assets/discover", headers=as_analyst).json() == []
     page = client.get(f"{API}/assets?unconfirmed=true", headers=as_analyst).json()
     assert page["unconfirmed"] >= 2
@@ -679,12 +680,9 @@ def test_metrics_and_posture(client: TestClient, as_analyst: Headers, services: 
     assert posture["score"] == 100 + sum(r["points"] for r in posture["reasons"]) < 100
     assert "203.0.113.44" in {a["name"] for a in view["attackers"]}
     text = client.get("/metrics").text
-    assert (
-        'vigitara_http_requests_total{method="GET",route="/soc/overview",status="200"}'
-        in text
-    )
+    assert 'vigitara_http_requests_total{method="GET",route="/soc/overview",status="200"}' in text
     assert "vigitara_databases_up 1.0" in text
-    assert 'vigitara_open_alerts{severity="critical",tenant="default"}' in text
+    assert 'vigitara_open_alerts{tenant="default",severity="critical"}' in text
     assert "vigitara_clickhouse_disk_bytes" in text
     assert "10.4" not in text, "no addresses in figures"
 

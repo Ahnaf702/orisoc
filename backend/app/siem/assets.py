@@ -135,6 +135,10 @@ LEFT JOIN (SELECT asset_id, count(*) AS open, count(*) FILTER (WHERE exploited) 
 """
 
 
+# The name of an asset can be the first part of a host name.
+_KNOWN_AS = "if({0} IN {{names:Array(String)}}, {0}, splitByChar('.', assumeNotNull({0}))[1])"
+
+
 class AssetService:
     def __init__(self, pg: Postgres, db: Database) -> None:
         self.pg = pg
@@ -242,18 +246,19 @@ class AssetService:
             return
         names = [a.name for a in assets]
         rows = self.db.query(
-            "SELECT host, count() AS n, max(risk_score) AS worst "
+            f"SELECT {_KNOWN_AS.format('host')} AS name, count() AS n, max(risk_score) AS worst "
             f"FROM {self.db.app}.alerts_current WHERE status IN ('new', 'investigating') "
-            "AND host IN {names:Array(String)} GROUP BY host",
+            "AND name IN {names:Array(String)} GROUP BY name",
             {"names": names}, account="rw",
         ).rows  # fmt: skip
         alerts = {row[0]: (int(row[1]), int(row[2])) for row in rows}
         behavior = {
             row[0]: int(row[1])
             for row in self.db.query(
-                f"SELECT entity, argMax(score, day) FROM {self.db.analytics}.entity_risk FINAL "
-                "WHERE kind = 'host' AND day >= today() - 7 AND entity IN {names:Array(String)} "
-                "GROUP BY entity",
+                f"SELECT {_KNOWN_AS.format('entity')} AS name, argMax(score, (day, score)) "
+                f"FROM {self.db.analytics}.entity_risk FINAL "
+                "WHERE kind = 'host' AND day >= today() - 7 AND name IN {names:Array(String)} "
+                "GROUP BY name",
                 {"names": names},
             ).rows
         }
@@ -553,7 +558,10 @@ class AssetService:
             c.execute("SELECT pg_advisory_xact_lock(hashtext('discover ' || current_tenant()))")
             known = {r["name"]: r for r in c.execute("SELECT id, name, ip_addresses FROM assets")}
             addresses = {ip for r in known.values() for ip in r["ip_addresses"]}
-            for name, seen, kind in hosts:
+            for full_name, seen, kind in hosts:
+                # Windows writes dc01.corp.example, and an inventory often says dc01.
+                short = full_name.split(".")[0]
+                name = short if full_name not in known and short in known else full_name
                 if name in known:
                     c.execute(
                         "UPDATE assets SET last_seen = greatest(last_seen, %s) WHERE name = %s",
