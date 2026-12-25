@@ -5,7 +5,7 @@
   environment:
     ENV_FILE: "{{ eventscope_config }}/eventscope.env"
   register: eventscope_env
-  changed_when: "'Added ' in eventscope_env.stdout"
+  changed_when: eventscope_env.stdout is search("Added |Created ")
 
 - name: Check the names of your settings
   ansible.builtin.assert:

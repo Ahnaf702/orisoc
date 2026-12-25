@@ -2,6 +2,9 @@
   ansible.builtin.command:
     argv: "{{ ['docker', 'compose', 'build'] + eventscope_build_args }}"
     chdir: "{{ eventscope_release }}"
+  environment:
+    # Build records hold the time, and would make each build a new image.
+    BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
   register: eventscope_build
   changed_when: "'CACHED' not in eventscope_build.stderr"
 

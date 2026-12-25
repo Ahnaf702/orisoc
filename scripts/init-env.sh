@@ -2,7 +2,8 @@
 # Create .env from .env.example, with a random value for every "change-me" placeholder.
 #
 #   ./scripts/init-env.sh             create .env; stops when it exists
-#   ./scripts/init-env.sh --update    after an upgrade: add settings that .env does not have yet
+#   ./scripts/init-env.sh --update    after an upgrade: add settings that .env does not have yet,
+#                                     or create it when there is none
 #
 # ENV_FILE names another file than .env.
 set -eu
@@ -20,9 +21,10 @@ value_of() {
     esac
 }
 
+[ "$mode" != --update ] || [ -s "$target" ] || mode=create
 case "$mode" in
     create)
-        if [ -e "$target" ]; then
+        if [ -s "$target" ]; then
             echo "$target already exists, so nothing was changed. Use --update to add new settings." >&2
             exit 1
         fi
@@ -31,7 +33,6 @@ case "$mode" in
         done < .env.example > "$target"
         echo "Created $target with random secrets." ;;
     --update)
-        [ -e "$target" ] || : > "$target"
         added=0
         while IFS= read -r line || [ -n "$line" ]; do
             case "$line" in
