@@ -83,7 +83,7 @@ export default function SecurityOverview() {
               <AlertTable alerts={latest.data.alerts} compact />
             </Panel>
           )}
-          <section className="panel kpis" aria-label="Figures" aria-busy={overview.isFetching}>
+          <section className="panel kpis" aria-label="Figures" aria-busy={overview.isPlaceholderData}>
             {FIGURES.map(({ key, label, query }) => {
               const figure = data.figures[key] ?? { value: 0, previous: 0, change_percent: null };
               const number = formatNumber(figure.value);

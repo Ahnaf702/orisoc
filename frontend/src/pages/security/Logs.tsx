@@ -171,7 +171,7 @@ export default function Logs() {
               go({ range: value });
             }} />
           </Panel>
-          <div className="with-side" aria-busy={logs.isFetching}>
+          <div className="with-side" aria-busy={logs.isPlaceholderData}>
             <div className="stack">
               <section className="panel flush">
                 {data.rows.length === 0

@@ -76,7 +76,7 @@ export default function Alerts() {
         <button type="submit" className="primary">Search</button>
       </form>
       <ErrorNote error={alerts.error} retry={() => void alerts.refetch()} />
-      <section className="panel flush" aria-busy={alerts.isFetching}>
+      <section className="panel flush" aria-busy={alerts.isPlaceholderData}>
         {alerts.isPending && <Loading height={240} />}
         {data && data.alerts.length === 0 && (
           <Empty>{view === "open" ? "No open alerts match." : "No alerts match."}</Empty>

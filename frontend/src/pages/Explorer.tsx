@@ -117,7 +117,7 @@ export default function Explorer() {
       </form>
       <ErrorNote error={events.error ?? exporting.error} retry={() => void events.refetch()} />
 
-      <section className="panel flush" aria-busy={events.isFetching}>
+      <section className="panel flush" aria-busy={events.isPlaceholderData}>
         {events.isPending && <Loading height={300} />}
         {data && data.rows.length === 0 && (
           <Empty>No events match. Try a longer period or fewer filters.</Empty>

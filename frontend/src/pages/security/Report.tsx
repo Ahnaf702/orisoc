@@ -82,7 +82,7 @@ export default function Report() {
       <ErrorNote error={report.error ?? exporting.error} retry={() => void report.refetch()} />
       {report.isPending && <Loading height={400} />}
       {data && figures && (
-        <div className="stack" aria-busy={report.isFetching}>
+        <div className="stack" aria-busy={report.isPlaceholderData}>
           <p>{formatDateTime(data.range.start)} to {formatDateTime(data.range.end)} UTC, prepared for {user.display_name}</p>
           <section className="panel kpis four" aria-label="Figures">
             {figures.map(({ label, figure }) => (

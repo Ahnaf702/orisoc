@@ -314,7 +314,7 @@ export default function Dashboard() {
       <FilterBar meta={meta.data} filters={config.filters} onChange={(filters) => change({ filters })} />
 
       <ErrorNote error={meta.error ?? overview.error} retry={() => void overview.refetch()} />
-      <section className="panel kpis" aria-label="Key figures" aria-busy={overview.isFetching}>
+      <section className="panel kpis" aria-label="Key figures" aria-busy={overview.isPlaceholderData}>
         {overview.data
           ? overview.data.kpis.map((kpi) => <KpiCell key={kpi.metric} kpi={kpi} />)
           : <Loading height={130} />}
