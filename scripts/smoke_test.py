@@ -5,63 +5,17 @@ Needs only the standard library. Uses the demo users from .env.example, and send
 SYSLOG_ADDRESS (default 127.0.0.1:5514).
 """
 
-import json
 import os
 import secrets
 import socket
+import struct
 import sys
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080").rstrip("/")
-PASSWORD = os.environ.get("DEMO_PASSWORD", "vigitara-demo")
-failures = 0
-
-
-def call(method: str, path: str, body: Any = None, token: str = "") -> tuple[int, Any]:
-    request = urllib.request.Request(BASE + path, method=method)  # noqa: S310
-    if body is not None:
-        request.data = json.dumps(body).encode()
-        request.add_header("Content-Type", "application/json")
-    if token:
-        request.add_header("Authorization", f"Bearer {token}")
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-            text, status = response.read().decode(), response.status
-    except urllib.error.HTTPError as error:
-        text, status = error.read().decode(), error.code
-    try:
-        return status, json.loads(text)
-    except ValueError:
-        return status, text
-
-
-def check(name: str, passed: bool, detail: Any = "") -> None:
-    global failures
-    failures += not passed
-    print(f"{'ok  ' if passed else 'FAIL'} {name}{'' if passed else f': {str(detail)[:300]}'}")
-
-
-def sign_in(user: str) -> str:
-    body = {"email": f"{user}@example.com", "password": PASSWORD}
-    status, reply = call("POST", "/api/v1/auth/token", body)
-    check(f"{user} can sign in", status == 200, reply)
-    return reply["access_token"] if status == 200 else ""
-
-
-def wait_for(name: str, read: Any, seconds: int = 150) -> Any:
-    """Repeat until the result is not empty. Collection and detection take a moment."""
-    deadline = time.time() + seconds
-    result = read()
-    while not result and time.time() < deadline:
-        time.sleep(2)
-        result = read()
-    check(name, bool(result), result)
-    return result
+from client import call, check, finish, sign_in, wait_for
 
 
 def check_security(admin: str, analyst: str, viewer: str) -> None:
@@ -112,7 +66,7 @@ def check_security(admin: str, analyst: str, viewer: str) -> None:
         check("logs arrive over HTTP", status == 200 and reply["received"] == 1, reply)
         status, _ = call("DELETE", f"/api/v1/sources/{created['source']['id']}", token=admin)
         check("admin can delete a log source", status == 204, status)
-    status, _ = call("POST", "/api/v1/logs", {"message": "x"}, "esl_" + "0" * 40)
+    status, _ = call("POST", "/api/v1/logs", {"message": "x"}, "vgt_default." + "0" * 40)
     check("logs without a valid key are refused", status == 401, status)
     status, _ = call("GET", "/api/v1/alerts", token=viewer)
     check("viewer cannot open alerts", status == 403, status)
@@ -123,6 +77,84 @@ def check_security(admin: str, analyst: str, viewer: str) -> None:
         reply.get("status") == "answered" and reply["rows"],
         reply,
     )
+
+
+def check_operations(admin: str, analyst: str, viewer: str) -> None:
+    """Flows, cases, assets, response, behavior, network, hunting, reports and roles."""
+    now = datetime.now(UTC)
+    span = {"start": (now - timedelta(hours=24)).isoformat(),
+            "end": (now + timedelta(minutes=10)).isoformat()}  # fmt: skip
+    period = urllib.parse.urlencode(span)
+
+    def get(path: str, token: str = analyst) -> Any:
+        return call("GET", f"/api/v1{path}", token=token)[1]
+
+    def post(path: str, body: Any, token: str = analyst) -> tuple[int, Any]:
+        return call("POST", f"/api/v1{path}", body, token)
+
+    # One NetFlow version 5 packet, as a router would send it.
+    source = f"10.77.{secrets.randbelow(250)}.{secrets.randbelow(250) + 1}"
+    seconds = int(time.time())
+    packet = struct.pack("!HHIIIIBBH", 5, 1, 100_000, seconds, 0, 1, 0, 0, 0) + struct.pack(
+        "!4s4s4sHHIIIIHHBBBBHHBBH", socket.inet_aton(source), socket.inet_aton("203.0.113.7"),
+        bytes(4), 1, 2, 10, 4321, 90_000, 95_000, 51515, 443, 0, 27, 6, 0, 0, 0, 24, 24, 0,
+    )  # fmt: skip
+    server, port = os.environ.get("FLOW_ADDRESS", "127.0.0.1:2055").rsplit(":", 1)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        udp.sendto(packet, (server, int(port)))
+    query = {"range": span, "query": f"source_type:flow src_ip:{source}"}
+    wait_for(
+        "NetFlow can be searched", lambda: post("/logs/search", query)[1].get("total") == 1, 30
+    )
+
+    found = get("/alerts?search=203.0.113.45&sort=risk&page_size=100")["alerts"]
+    title = "Successful logon after brute force: 203.0.113.45"
+    alert = next((a for a in found if a["title"] == title), None)
+    check("alerts have a risk score with reasons", bool(alert and alert["risk_reasons"]), found[:1])
+    case = get(f"/cases/by-alert/{alert['id']}") if alert else None
+    if alert and not case:
+        status, case = post("/cases", {"title": "Smoke test", "alert_ids": [alert["id"]]})
+        check("a case can be opened", status == 201, case)
+    if case:
+        status, reply = post(f"/cases/{case['id']}/analysis", {})
+        named = status == 200 and all(o["events"] for o in reply["observations"])
+        check("an analysis names the events it rests on", named, reply)
+        action = {"kind": "block_ip", "target": "203.0.113.45", "reason": "Smoke test",
+                  "case_id": case["id"]}  # fmt: skip
+        status, reply = post("/response/actions", action)
+        simulated = status == 201 and reply["mode"] == "simulation" and reply["status"] == "done"
+        check("a response action is simulated", simulated, reply)
+        status, reply = post("/response/actions", action, viewer)
+        check("viewer cannot ask for an action", status == 403, reply)
+        status, reply = post(f"/cases/{case['id']}/report", {})
+        pdf = (
+            call("GET", f"/api/v1/reports/{reply['id']}.pdf", token=analyst)[1]
+            if status == 201
+            else b""
+        )
+        check("a case report is a PDF", isinstance(pdf, bytes), pdf)
+    check("the audit chain is intact", get("/response/audit", admin).get("is_intact") is True)
+
+    status, reply = post(
+        "/assets/import?source=smoke", "name,kind,owner\nsmoke-asset,server,Tests\n"
+    )
+    check("assets can be imported", status == 200 and not reply["errors"], reply)
+    check("assets have a risk score", get("/assets?search=web01")["assets"][0]["risk_score"] > 0)
+    network = get(f"/network/overview?{period}")
+    check("the network page has traffic", network["totals"]["connections"] > 100, network)
+    graph = post("/hunts/correlate", {"range": span, "query": "src_ip:203.0.113.45"})[1]
+    check("hunting connects names", len(graph.get("edges", [])) > 2, graph)
+    wait_for("unusual behavior is found", lambda: get("/behavior/anomalies"), 180)
+    coverage = get("/detections/coverage")
+    covered = sum(t["rules"] > 0 for items in coverage["techniques"].values() for t in items)
+    check("rules cover ATT&CK techniques", covered > 100, covered)
+    overview = get(f"/soc/overview?{period}")
+    check("the overview has a posture", 0 <= overview["posture"]["score"] < 100, overview)
+    services = {s["service"]: s["is_healthy"] for s in get("/soc/services", admin)}
+    expected = {"collector", "detector", "inputs"}
+    check("all services report", expected <= services.keys() and all(services.values()), services)
+    status, _ = call("GET", "/metrics")
+    check("figures for Prometheus are not public", status == 200 and "vigitara_" not in str(_), _)
 
 
 def main() -> int:
@@ -167,14 +199,14 @@ def main() -> int:
     check("assistant refuses to change data", ask("Delete all events").get("status") == "refused")
 
     check_security(admin, analyst, viewer)
+    check_operations(admin, analyst, viewer)
 
     status, reply = call("GET", "/api/v1/audit?action=assistant.ask", token=admin)
     check("actions are in the audit log", status == 200 and reply["total"] >= 3, reply)
     status, _ = call("GET", "/api/v1/audit")
     check("audit log needs a session", status == 401, status)
 
-    print("All checks passed." if not failures else f"{failures} checks failed.")
-    return 1 if failures else 0
+    return finish()
 
 
 if __name__ == "__main__":
