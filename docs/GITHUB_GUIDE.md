@@ -57,7 +57,7 @@ Git ignores `.env`, certificates, `vault.yml`, `local.yml`, and everything in `s
 `backups/`. Check it before the first upload, and whenever you added files:
 
 ```sh
-git ls-files | grep -E '(^|/)\.env$|\.(pem|key|crt|p12|gpg)$|vault\.yml$|local\.yml$' ; echo "nothing above: good"
+git ls-files | grep -E '(^|/)(\.env|vault\.yml|local\.yml)$|\.(pem|key|crt|p12|gpg)$' ; echo "nothing above: good"
 docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo      # optional, also reads the history
 ```
 
