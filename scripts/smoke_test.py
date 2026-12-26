@@ -24,9 +24,7 @@ def check_security(admin: str, analyst: str, viewer: str) -> None:
             "end": (now + timedelta(minutes=10)).isoformat()}  # fmt: skip
 
     def search(query: str) -> Any:
-        return call(
-            "POST", "/api/v1/logs/search", {"range": span, "query": query}, analyst
-        )[1]
+        return call("POST", "/api/v1/logs/search", {"range": span, "query": query}, analyst)[1]
 
     def alerts(text: str) -> Any:
         path = f"/api/v1/alerts?search={urllib.parse.quote(text)}"
@@ -55,9 +53,7 @@ def check_security(admin: str, analyst: str, viewer: str) -> None:
         shown = status == 200 and "SELECT" in reply["findings"][0]["sql"]
         check("a summary shows its queries", shown,
               reply)  # fmt: skip
-        status, reply = call(
-            "PATCH", path, {"status": "resolved", "note": "Smoke test"}, analyst
-        )
+        status, reply = call("PATCH", path, {"status": "resolved", "note": "Smoke test"}, analyst)
         check("an alert can be closed", status == 200 and reply["closed_at"], reply)
     demo = wait_for("the simulated intrusion is found",
                     lambda: alerts("Successful logon after brute force: 203.0.113.45"))  # fmt: skip
@@ -75,13 +71,9 @@ def check_security(admin: str, analyst: str, viewer: str) -> None:
             "POST", "/api/v1/logs", {"message": "hello", "host": host}, created["key"]
         )
         check("logs arrive over HTTP", status == 200 and reply["received"] == 1, reply)
-        status, _ = call(
-            "DELETE", f"/api/v1/sources/{created['source']['id']}", token=admin
-        )
+        status, _ = call("DELETE", f"/api/v1/sources/{created['source']['id']}", token=admin)
         check("admin can delete a log source", status == 204, status)
-    status, _ = call(
-        "POST", "/api/v1/logs", {"message": "x"}, "ori_default." + "0" * 40
-    )
+    status, _ = call("POST", "/api/v1/logs", {"message": "x"}, "ori_default." + "0" * 40)
     check("logs without a valid key are refused", status == 401, status)
     status, _ = call("GET", "/api/v1/alerts", token=viewer)
     check("viewer cannot open alerts", status == 403, status)
@@ -122,11 +114,7 @@ def check_integrations(admin: str, analyst: str, viewer: str) -> None:
     test = f"/api/v1/inputs/tests/{reply.get('id')}"
     result = wait_for("a connection can be tested", lambda: (
         r := call("GET", test, token=admin)[1]).get("result") and r, 40)  # fmt: skip
-    said = (
-        bool(result)
-        and result["status"] == "failed"
-        and "answer" in str(result["result"])
-    )
+    said = bool(result) and result["status"] == "failed" and "answer" in str(result["result"])
     check("the test names the problem", said, result)
 
     source = {"name": f"Hook {word}", "transport": "http", "parser": "auto"}
@@ -150,20 +138,14 @@ def check_integrations(admin: str, analyst: str, viewer: str) -> None:
             "POST", "/api/v1/logs/search", search, analyst)[1].get("total") == 2, 30)  # fmt: skip
         call("DELETE", f"/api/v1/sources/{created['source']['id']}", token=admin)
 
-    question = {
-        "question": "Show me all suspicious login activities from the last 24 hours"
-    }
-    status, reply = call(
-        "POST", "/api/v1/assistant/conversations?wait=60", question, analyst
-    )
+    question = {"question": "Show me all suspicious login activities from the last 24 hours"}
+    status, reply = call("POST", "/api/v1/assistant/conversations?wait=60", question, analyst)
     answer = reply["messages"][-1]["answer"] if status == 201 else {}
     events = [e for item in answer.get("evidence", []) for e in item["events"]]
     good = answer.get("status") == "done" and events
     check("the assistant answers with evidence", good, reply)
     named = all(e["id"] and e["timestamp"] and e["source"] for e in events)
-    check(
-        "its events have an id, a time and a source", bool(events) and named, events[:1]
-    )
+    check("its events have an id, a time and a source", bool(events) and named, events[:1])
     refs = {e["ref"] for e in answer.get("evidence", [])}
     facts = [s for s in answer.get("statements", []) if s["kind"] == "fact"]
     check(
@@ -172,9 +154,7 @@ def check_integrations(admin: str, analyst: str, viewer: str) -> None:
     )
     if status == 201:
         own = f"/api/v1/assistant/conversations/{reply['id']}"
-        check(
-            "others cannot read a conversation", call("GET", own, token=admin)[0] == 404
-        )
+        check("others cannot read a conversation", call("GET", own, token=admin)[0] == 404)
         call("DELETE", own, token=analyst)
     status, reply = call("GET", "/api/v1/chains", token=analyst)
     check("alerts are joined into attack chains", status == 200 and bool(reply), reply)
@@ -223,9 +203,7 @@ def check_operations(admin: str, analyst: str, viewer: str) -> None:
     )
     case = get(f"/cases/by-alert/{alert['id']}") if alert else None
     if alert and not case:
-        status, case = post(
-            "/cases", {"title": "Smoke test", "alert_ids": [alert["id"]]}
-        )
+        status, case = post("/cases", {"title": "Smoke test", "alert_ids": [alert["id"]]})
         check("a case can be opened", status == 201, case)
     if case:
         status, reply = post(f"/cases/{case['id']}/analysis", {})
@@ -234,11 +212,7 @@ def check_operations(admin: str, analyst: str, viewer: str) -> None:
         action = {"kind": "block_ip", "target": "203.0.113.45", "reason": "Smoke test",
                   "case_id": case["id"]}  # fmt: skip
         status, reply = post("/response/actions", action)
-        simulated = (
-            status == 201
-            and reply["mode"] == "simulation"
-            and reply["status"] == "done"
-        )
+        simulated = status == 201 and reply["mode"] == "simulation" and reply["status"] == "done"
         check("a response action is simulated", simulated, reply)
         status, reply = post("/response/actions", action, viewer)
         check("viewer cannot ask for an action", status == 403, reply)
@@ -263,21 +237,15 @@ def check_operations(admin: str, analyst: str, viewer: str) -> None:
         get("/assets?search=web01")["assets"][0]["risk_score"] > 0,
     )
     network = get(f"/network/overview?{period}")
-    check(
-        "the network page has traffic", network["totals"]["connections"] > 100, network
-    )
+    check("the network page has traffic", network["totals"]["connections"] > 100, network)
     graph = post("/hunts/correlate", {"range": span, "query": "src_ip:203.0.113.45"})[1]
     check("hunting connects names", len(graph.get("edges", [])) > 2, graph)
     wait_for("unusual behavior is found", lambda: get("/behavior/anomalies"), 180)
     coverage = get("/detections/coverage")
-    covered = sum(
-        t["rules"] > 0 for items in coverage["techniques"].values() for t in items
-    )
+    covered = sum(t["rules"] > 0 for items in coverage["techniques"].values() for t in items)
     check("rules cover ATT&CK techniques", covered > 100, covered)
     overview = get(f"/soc/overview?{period}")
-    check(
-        "the overview has a posture", 0 <= overview["posture"]["score"] < 100, overview
-    )
+    check("the overview has a posture", 0 <= overview["posture"]["score"] < 100, overview)
     services = {s["service"]: s["is_healthy"] for s in get("/soc/services", admin)}
     expected = {"collector", "detector", "inputs"}
     check(
@@ -314,9 +282,7 @@ def main() -> int:
     check("dashboard has sample data", (kpis.get("events") or 0) > 10_000, reply)
 
     status, reply = call("POST", "/api/v1/events/search", {"range": span}, analyst)
-    check(
-        "event explorer returns rows", status == 200 and len(reply["rows"]) == 50, reply
-    )
+    check("event explorer returns rows", status == 200 and len(reply["rows"]) == 50, reply)
     status, _ = call("POST", "/api/v1/events/search", {"range": span}, viewer)
     check("viewer cannot open the explorer", status == 403, status)
 
