@@ -1,0 +1,129 @@
+# Databases and search engines.
+profiles:
+  - id: mariadb_audit
+    title: MariaDB audit plugin
+    vendor: MariaDB
+    product: MariaDB Server
+    covers: Connections, failed connections, queries and changes to tables (server_audit)
+    detect: '(^|\s)\d{8} \d\d:\d\d:\d\d,[^,]*,[^,]*,[^,]*,\d+,\d+,(CONNECT|DISCONNECT|FAILED_CONNECT|QUERY|READ|WRITE|CREATE|ALTER|RENAME|DROP),|mysql-server_auditing: '
+    normalize:
+      format: regex
+      pattern: '(?:(?P<at>\d{8} \d\d:\d\d:\d\d),)?(?P<server>[^,\s]*),(?P<user>[^,]*),(?P<client>[^,]*),(?P<connection>\d+),(?P<query_id>\d+),(?P<event_code>[A-Z_]+),(?P<database>[^,]*),(?P<rest>.*)$'
+      extract:
+        client: ['^(?P<src_ip>[0-9a-fA-F:.]+)$']
+        rest: ["^'(?P<command_line>.*)',\\d+$", ',(?P<code>\d+)$']
+      fields: {host: server}
+      timestamp_field: at
+      timestamp_format: '%Y%m%d %H:%M:%S'
+      constants: {category: database, action: database_query, outcome: success, severity: informational}
+      when:
+        - {path: event_code, is: '^CONNECT', set: {category: authentication, action: logon}}
+        - {path: event_code, is: '^FAILED_CONNECT', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: event_code, is: '^DISCONNECT', set: {category: authentication, action: logoff}}
+        - {path: code, is: '^[1-9]', set: {outcome: failure}}
+        - {path: command_line, is: '(?i)^\s*(create|alter|drop) user|^\s*(grant|revoke) ', set: {category: identity, action: account_changed}}
+    samples:
+      - line: '20261225 10:15:00,db01,root,203.0.113.45,12,0,FAILED_CONNECT,,,1045'
+        expect: {action: logon, outcome: failure, user: root, src_ip: 203.0.113.45, host: db01, category: authentication}
+      - line: "20261225 10:15:00,db01,app,localhost,12,99,QUERY,shop,'SELECT * FROM users',0"
+        expect: {action: database_query, outcome: success, user: app, command_line: SELECT * FROM users, category: database}
+
+  - id: mssql_errorlog
+    title: Microsoft SQL Server error log
+    vendor: Microsoft
+    product: SQL Server
+    covers: Logons, failed logons and errors
+    detect: "Login (failed|succeeded) for (user|login) '|\\b(Logon|Server|spid\\d+s?) +Error: \\d+, Severity: \\d+"
+    normalize:
+      format: regex
+      pattern: '(?P<text>(?:Login (?P<verdict>failed|succeeded) for (?:user|login) ''(?P<user>[^'']*)''|(?:Logon|Server|spid\d+s?) +Error: (?P<event_code>\d+), Severity: (?P<level>\d+)).*)$'
+      extract:
+        text: ['\[CLIENT: (?P<src_ip>[0-9a-fA-F.:]+)\]', 'Reason: (?P<rule_name>[^\[]+?)\.? ?\[']
+        message: ['^(?P<at>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?)']
+      timestamp_field: at
+      constants: {category: database, action: other, severity: informational}
+      when:
+        - {path: verdict, is: 'failed', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: verdict, is: 'succeeded', set: {category: authentication, action: logon, outcome: success}}
+        - {path: level, is: '^(1[7-9]|2)', set: {severity: medium, outcome: failure}}
+    samples:
+      - line: "2026-12-25 10:15:00.12 Logon       Login failed for user 'sa'. Reason: Password did not match that for the login provided. [CLIENT: 203.0.113.45]"
+        expect: {action: logon, outcome: failure, user: sa, src_ip: 203.0.113.45, category: authentication}
+
+  - id: oracle_audit
+    title: Oracle Database unified audit trail
+    vendor: Oracle
+    product: Oracle Database
+    covers: Rows of the view UNIFIED_AUDIT_TRAIL that the SQL input reads
+    detect: '"dbusername":.*"action_name":|"action_name":.*"dbusername":'
+    normalize:
+      format: json
+      fields: {user: dbusername, target_user: target_user, host: dbid, command_line: sql_text, event_code: action_name, file_path: object_name, process: client_program_name}
+      extract:
+        userhost: ['^(?P<client>.+)$']
+        authentication_type: ['HOST=(?P<src_ip>[0-9.]+)']
+      timestamp_field: event_timestamp_utc event_none
+      constants: {category: database, action: database_query, outcome: success, severity: informational}
+      when:
+        - {path: return_code, is: '^[1-9]', set: {outcome: failure}}
+        - {path: action_name, is: '^LOGON', set: {category: authentication, action: logon}}
+        - {path: action_name, is: '^LOGOFF', set: {category: authentication, action: logoff}}
+        - {path: action_name, is: '^CREATE USER', set: {category: identity, action: account_created}}
+        - {path: action_name, is: '^DROP USER', set: {category: identity, action: account_deleted}}
+        - {path: action_name, is: '^(ALTER USER|GRANT|REVOKE|CREATE ROLE)', set: {category: identity, action: account_changed}}
+        - {path: action_name, is: '^(ALTER SYSTEM|NOAUDIT|DROP AUDIT)', set: {category: configuration, action: config_changed}}
+    samples:
+      - line: {event_timestamp_utc: '2026-12-25T10:15:00.123456', dbusername: SCOTT, action_name: LOGON, return_code: 1017, userhost: WS-017, os_username: alice, client_program_name: sqlplus.exe, authentication_type: '(TYPE=(DATABASE));(CLIENT ADDRESS=((ADDRESS=(PROTOCOL=tcp)(HOST=203.0.113.45)(PORT=51515))));', dbid: 1234}
+        expect: {action: logon, outcome: failure, user: scott, src_ip: 203.0.113.45, category: authentication, event_code: LOGON}
+
+  - id: mongodb
+    title: MongoDB structured log
+    vendor: MongoDB
+    product: MongoDB
+    covers: Authentications, connections and warnings of the server
+    detect: '"t":\{"\$date":'
+    normalize:
+      format: json
+      extract:
+        attr.remote: ['^(?P<src_ip>.+):(?P<src_port>\d+)$']
+        attr.client: ['^(?P<src_ip>.+):(?P<src_port>\d+)$']
+        attr.user.user: ['^(?P<user>.+)$']
+      fields: {user: attr.principalName, event_code: id, message: msg, severity: s, rule_name: c, process: ctx}
+      value_map: {severity: {F: critical, E: medium, W: low, I: informational}}
+      timestamp_field: t.$date
+      constants: {category: database, action: other}
+      when:
+        - {path: msg, is: '(?i)^(successfully authenticated|authentication succeeded)', set: {category: authentication, action: logon, outcome: success}}
+        - {path: msg, is: '(?i)^authentication failed', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: msg, is: '(?i)^connection accepted', set: {category: network, action: connection_allowed, outcome: success}}
+    samples:
+      - line: {t: {$date: '2026-12-25T10:15:00.123+00:00'}, s: I, c: ACCESS, id: 20249, ctx: conn12, msg: Authentication failed, attr: {mechanism: SCRAM-SHA-256, principalName: root, authenticationDatabase: admin, remote: '203.0.113.45:51515', result: 'UserNotFound'}}
+        expect: {action: logon, outcome: failure, user: root, src_ip: 203.0.113.45, src_port: 51515, category: authentication}
+
+  - id: elasticsearch_audit
+    title: Elasticsearch and OpenSearch audit log
+    vendor: Elastic
+    product: Elasticsearch
+    covers: Authentications, refused access and changes to security settings
+    detect: '"type":"audit".*"event\.action":|"audit_category":"'
+    normalize:
+      format: json
+      extract:
+        origin.address: ['^\[?(?P<src_ip>[0-9a-fA-F.:]+?)\]?:(?P<src_port>\d+)$']
+        audit_request_remote_address: ['^(?P<src_ip>.+)$']
+        audit_request_effective_user: ['^(?P<who>.+)$']
+        user.name: ['^(?P<who>.+)$']
+        event.action: ['^(?P<kind>.+)$']
+        audit_category: ['^(?P<kind>.+)$']
+      fields: {user: who, event_code: kind, url: url.path, http_method: request.method, host: node.name, message: kind}
+      timestamp_field: timestamp
+      constants: {category: database, action: api_call, severity: informational}
+      when:
+        - {path: kind, is: '(?i)(authentication_success|authenticated|granted)', set: {outcome: success}}
+        - {path: kind, is: '(?i)authentication_success|^authenticated', set: {category: authentication, action: logon}}
+        - {path: kind, is: '(?i)(authentication_failed|failed_login|missing_privileges|denied|tampered)', set: {outcome: failure}}
+        - {path: kind, is: '(?i)authentication_failed|failed_login', set: {category: authentication, action: logon}}
+        - {path: kind, is: '(?i)security_config_change|put_user|delete_user|put_role', set: {category: configuration, action: config_changed, outcome: success}}
+    samples:
+      - line: {type: audit, timestamp: '2026-12-25T10:15:00,123+0000', node.name: es-1, event.type: rest, event.action: authentication_failed, user.name: elastic, origin.type: rest, origin.address: '203.0.113.45:51515', url.path: /_security/user, request.method: GET}
+        expect: {action: logon, outcome: failure, user: elastic, src_ip: 203.0.113.45, host: es-1, event_code: authentication_failed}

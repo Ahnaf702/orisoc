@@ -25,6 +25,12 @@ dependencies = [
     "pyvmomi>=9.1,<10",
     "prometheus-client>=0.27,<0.28",
     "pymysql>=1.1,<2",
+    "cryptography>=50,<52",
+    "python-tds>=1.17,<2",
+    "pyopenssl>=26,<28",
+    "oracledb>=26.2,<27",
+    "firebirdsql>=1.5,<2",
+    "pysnmp>=7.1,<8",
 ]
 
 [project.optional-dependencies]
@@ -66,5 +72,5 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["clickhouse_connect.*", "re2.*", "graphql.*", "sklearn.*", "aiokafka.*", "pyVim.*", "pyVmomi.*", "pyftpdlib.*"]
+module = ["clickhouse_connect.*", "re2.*", "graphql.*", "sklearn.*", "aiokafka.*", "pyVim.*", "pyVmomi.*", "pyftpdlib.*", "pytds.*", "oracledb.*", "firebirdsql.*", "pysnmp.*"]
 ignore_missing_imports = true

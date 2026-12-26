@@ -1,0 +1,171 @@
+# Products that send CEF or LEEF. The shared parser reads the line; these profiles add what the
+# vendor means. A product without a profile still works with the shared parser.
+profiles:
+  - id: imperva_securesphere
+    title: Imperva SecureSphere and WAF Gateway
+    vendor: Imperva
+    product: WAF Gateway
+    covers: Alerts of the web and database firewall, and administrator actions
+    detect: 'CEF:0\|Imperva Inc\.\|'
+    normalize:
+      format: cef
+      constants: {category: threat, action: threat_detected}
+      when:
+        - {path: act, is: '(?i)block|deny', set: {outcome: failure}}
+        - {path: act, is: '(?i)^(none|allow|accept)', set: {outcome: success}}
+        - {path: product, is: '(?i)audit|system', set: {category: configuration, action: config_changed}}
+    samples:
+      - line: 'CEF:0|Imperva Inc.|SecureSphere|14.7.0|Signature|SQL injection attempt|High|act=Block dst=10.0.1.10 dpt=443 duser=n/a src=203.0.113.45 spt=51515 proto=TCP rt=Dec 25 2026 10:15:00 cat=Alert cs1=Web policy cs1Label=Policy cs2=shop cs2Label=ServerGroup'
+        expect: {action: threat_detected, category: threat, outcome: failure, src_ip: 203.0.113.45, dst_port: 443, severity: high}
+
+  - id: imperva_cloud_waf
+    title: Imperva Cloud WAF (Incapsula)
+    vendor: Imperva
+    product: Cloud WAF
+    covers: Requests and attacks that the service passed or blocked
+    detect: 'CEF:0\|Incapsula\|'
+    normalize:
+      format: cef
+      fields: {domain: sourceServiceName, http_status: cn1, src_country: ccode, rule_name: rule_name}
+      constants: {category: web, action: web_request}
+      when:
+        - {path: act, is: '^REQ_(PASSED|CACHED)', set: {outcome: success}}
+        - {path: act, is: '^REQ_(BLOCKED|CHALLENGE|BAD)', set: {outcome: failure}}
+        - {path: rule_name, is: '(?i)SQL|XSS|Cross|illegal|RFI|remote|bot access|backdoor|DDoS', set: {category: threat, action: threat_detected, severity: medium}}
+    samples:
+      - line: 'CEF:0|Incapsula|SIEMintegration|1|1|SQL Injection|0| fileId=1 sourceServiceName=shop.example siteid=15 suid=50 requestClientApplication=sqlmap/1.8 deviceFacility=ams ccode=NL src=203.0.113.45 spt=51515 in=0 xff=203.0.113.45 cn1=403 act=REQ_BLOCKED_SECURITY request=shop.example/item requestMethod=GET start=1798193700000 rt=1798193700000'
+        expect: {action: threat_detected, outcome: failure, src_ip: 203.0.113.45, http_status: 403, domain: shop.example, severity: medium}
+
+  - id: forepoint
+    title: Forepoint Web, Email and Data Security
+    vendor: Forepoint
+    product: Security
+    covers: Web transactions and data loss incidents
+    detect: 'CEF:0\|(Forepoint|Websense)\|'
+    normalize:
+      format: cef
+      extract:
+        user: ['CN=(?P<name>[^,\\]+)']
+      constants: {category: web, action: web_request}
+      when:
+        - {path: act, is: '(?i)^(block|quarantine|deny)', set: {outcome: failure}}
+        - {path: act, is: '(?i)^(permit|allow|release)', set: {outcome: success}}
+        - {path: product, is: '(?i)DLP|data', set: {category: threat, action: threat_detected, severity: medium}}
+        - {path: rule_name, is: '(?i)malicious|phishing|botnet|exploit', set: {category: threat, action: threat_detected, severity: medium}}
+    samples:
+      - line: 'CEF:0|Forepoint|Security|8.5.5|194|Transaction blocked|7| act=blocked app=https dvc=10.0.0.8 dst=198.51.100.23 dhost=login.bad.example dpt=443 src=10.0.5.20 spt=51515 suser=alice requestMethod=GET request=https://login.bad.example/ cat=76 rt=1798193700000'
+        expect: {category: web, outcome: failure, user: alice, src_ip: 10.0.5.20, domain: login.bad.example, action: web_request}
+
+  - id: thales_ciphertrust
+    title: Thales CipherTrust and Vormetric Data Security
+    vendor: Thales
+    product: CipherTrust Manager
+    covers: Access to protected files that was allowed or refused, and administrator actions
+    detect: 'CEF:0\|(Vormetric, Inc\.|Vormetric|Thales[^|]*)\|'
+    normalize:
+      format: cef
+      extract:
+        fname: ['^(?P<file_path>.+)$']
+      constants: {category: file, action: file_changed}
+      when:
+        - {path: outcome, is: '(?i)denied|fail', set: {outcome: failure}}
+        - {path: act, is: '(?i)deny|denied', set: {outcome: failure}}
+        - {path: act, is: '(?i)permit|allow', set: {outcome: success}}
+        - {path: rule_name, is: '(?i)admin|login', set: {category: authentication, action: logon}}
+    samples:
+      - line: 'CEF:0|Vormetric, Inc.|vee-fs|6.4.2|CGP2606E|Audit access event|5|cs1Label=logger cs1=CGP spid=2100 cat=CGP2606E pri=ERROR msg=[DENIED] Policy[db] User[bob] rt=1798193700000 dvchost=db-1 suser=bob filePath=/data/db/users.ibd act=denied'
+        expect: {category: file, outcome: failure, user: bob, host: db-1, file_path: /data/db/users.ibd}
+
+  - id: illumio_pce
+    title: Illumio Policy Compute Engine
+    vendor: Illumio
+    product: PCE
+    covers: Changes to policies, logons and blocked traffic
+    detect: 'CEF:0\|Illumio\|'
+    normalize:
+      format: cef
+      constants: {category: configuration, action: config_changed}
+      when:
+        - {path: event_code, is: '(sign_in|authenticat|login)', set: {category: authentication, action: logon}}
+        - {path: event_code, is: '(failed|unauthorized|denied)', set: {outcome: failure}}
+        - {path: event_code, is: '^(traffic|flow)', set: {category: network, action: connection_denied, outcome: failure}}
+        - {path: outcome, is: '^success', set: {outcome: success}}
+    samples:
+      - line: 'CEF:0|Illumio|PCE|24.2.0|request.authentication_failed|Request Authentication Failed|5|rt=Dec 25 2026 10:15:00 dvchost=pce1.corp.example duser=system dst=203.0.113.45 outcome=failure cat=audit_events request=/api/v2/users/login requestMethod=POST reason='
+        expect: {action: logon, category: authentication, outcome: failure, event_code: request.authentication_failed}
+
+  - id: claroty_ctd
+    title: Claroty Continuous Threat Detection
+    vendor: Claroty
+    product: CTD
+    covers: Alerts and events of industrial networks
+    detect: 'CEF:0\|Claroty\|'
+    normalize:
+      format: cef
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: rule_name, is: '(?i)login', set: {category: authentication, action: logon}}
+        - {path: rule_name, is: '(?i)configuration (download|upload)|firmware|mode change', set: {category: configuration, action: config_changed, severity: medium}}
+    samples:
+      - line: 'CEF:0|Claroty|CTD|4.8.0|Alert/Known Threat Alert|Known Threat Alert|9|src=10.44.0.5 dst=10.44.0.9 cat=Alert rt=Dec 25 2026 10:15:00 cs1Label=SiteName cs1=Plant 1 msg=Known threat was seen in the network'
+        expect: {action: threat_detected, category: threat, src_ip: 10.44.0.5, dst_ip: 10.44.0.9, severity: critical}
+
+  - id: nozomi_guardian
+    title: Nozomi Networks Guardian
+    vendor: Nozomi Networks
+    product: Guardian
+    covers: Alerts, health and audit events of industrial networks
+    detect: 'CEF:0\|Nozomi Networks\|'
+    normalize:
+      format: cef
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: event_code, is: '(?i)audit', set: {category: configuration, action: config_changed, severity: informational}}
+        - {path: event_code, is: '(?i)health', set: {category: system, action: other, severity: informational}}
+    samples:
+      - line: 'CEF:0|Nozomi Networks|N2OS|24.1.0|SIGN:MULTIPLE-UNSUCCESSFUL-LOGINS|Multiple unsuccessful logins|8|app=smb dvc=10.44.0.2 dvchost=guardian-1 cs1=8.0 cs1Label=Risk dst=10.44.0.9 dpt=445 msg=Multiple unsuccessful logins src=10.44.0.5 spt=51515 proto=TCP start=1798193700000 rt=1798193700000'
+        expect: {action: threat_detected, category: threat, src_ip: 10.44.0.5, dst_port: 445, severity: high, host: guardian-1}
+
+  - id: vectra
+    title: Vectra AI detections
+    vendor: Vectra AI
+    product: Vectra Detect
+    covers: Suspicious behaviour of hosts and accounts
+    detect: 'CEF:0\|Vectra Networks\|'
+    normalize:
+      format: cef
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      fields: {host: host}
+      when:
+        - {path: event_code, is: '^(audit|health)', set: {category: configuration, action: config_changed, severity: informational}}
+    samples:
+      - line: 'CEF:0|Vectra Networks|X Series|8.4|smash_n_grab|Smash and Grab|7|externalId=42 cat=EXFILTRATION dvc=10.0.0.9 dvchost=vectra-1 shost=ws-017 src=10.0.5.20 flexNumber1Label=threat flexNumber1=80 dst=198.51.100.23 proto=tcp dpt=443 out=91022000 in=100 start=1798193700000 rt=1798193700000'
+        expect: {action: threat_detected, host: ws-017, src_ip: 10.0.5.20, severity: high, bytes_out: 91022000}
+
+  - id: darktrace
+    title: Darktrace model breaches
+    vendor: Darktrace
+    product: DETECT
+    covers: Breaches of models, with the device and the score
+    detect: 'CEF:0\|Darktrace\|'
+    normalize:
+      format: cef
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: event_code, is: '(?i)^system', set: {category: system, action: other}}
+    samples:
+      - line: 'CEF:0|Darktrace|DCIP|6.1|1234|Device / Large Number of Connections|8|externalId=5 deviceExternalId=77 dhost=c2.bad.example dst=198.51.100.23 src=10.0.5.20 shost=ws-017 rt=1798193700000 cs1=https://darktrace.example/#5 cs1Label=breachUrl'
+        expect: {action: threat_detected, category: threat, host: ws-017, src_ip: 10.0.5.20, severity: high}
+
+  - id: microsoft_defender_identity
+    title: Microsoft Defender for Identity (CEF)
+    vendor: Microsoft
+    product: Defender for Identity
+    covers: Alerts about accounts and domain controllers, sent by the sensor over syslog
+    detect: 'CEF:0\|Microsoft\|(Azure ATP|ATA|Microsoft Defender for Identity|Defender for Identity)\|'
+    normalize:
+      format: cef
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+    samples:
+      - line: 'CEF:0|Microsoft|Azure ATP|2.230.0.0|AccountEnumerationSecurityAlert|Account enumeration reconnaissance|5|start=2026-12-25T10:15:00.0000000Z app=Kerberos shost=WS-017 msg=An actor on WS-017 made suspicious account enumeration attempts. externalId=2003 cs1Label=url cs1=https://portal.example rt=1798193700000'
+        expect: {action: threat_detected, category: threat, host: ws-017, event_code: AccountEnumerationSecurityAlert, severity: medium}

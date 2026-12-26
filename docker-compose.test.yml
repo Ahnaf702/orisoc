@@ -59,3 +59,35 @@ services:
     profiles: [inputs]
     command: ["-l", "0.0.0.0:8989"]
     ports: ["127.0.0.1:18989:8989"]
+
+  # Other databases, for the SQL input: --profile databases. The image of SQL Server is not here,
+  # because starting it accepts the licence of Microsoft: that is your decision. See
+  # backend/tests/integration/test_databases.py for tests against a server that you have.
+  mariadb:
+    image: mariadb:11.4
+    profiles: [databases]
+    environment:
+      MARIADB_ROOT_PASSWORD: test-only-password
+      MARIADB_DATABASE: shop
+    ports: ["127.0.0.1:13306:3306"]
+
+  cockroachdb:
+    image: cockroachdb/cockroach:v23.1.30
+    profiles: [databases]
+    command: ["start-single-node", "--insecure", "--store=type=mem,size=700MiB"]
+    ports: ["127.0.0.1:26257:26257"]
+
+  firebird:
+    image: firebirdsql/firebird:5
+    profiles: [databases]
+    environment:
+      FIREBIRD_ROOT_PASSWORD: test-only-password
+      FIREBIRD_USER: reader
+      FIREBIRD_PASSWORD: test-only-password
+      FIREBIRD_DATABASE: shop.fdb
+    ports: ["127.0.0.1:13050:3050"]
+
+  snmp:
+    build: backend/tests/snmpd
+    profiles: [databases]
+    ports: ["127.0.0.1:10161:161/udp"]

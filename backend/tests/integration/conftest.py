@@ -24,7 +24,8 @@ from app.core.config import AdminSettings, Settings
 from app.main import create_app
 from app.services.ingestion import parse_events
 from app.services.sample_data import DATASETS, Generator
-from app.siem.inputs import InputData, InputService, Runner, Setup
+from app.siem.inputs import InputData, InputService, Setup
+from app.siem.inputs.runner import Runner
 
 PASSWORD = "integration-password"
 ACCOUNTS: dict[str, Any] = {

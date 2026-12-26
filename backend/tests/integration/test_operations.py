@@ -880,7 +880,7 @@ def test_elasticsearch_input_with_equal_times(services: Services, make: Any, web
     with pytest.raises(Exception, match="HTTP 401"):
         refused.step()
     missing = make("elasticsearch", url=web, index="logs-*", auth_file="nothing")
-    with pytest.raises(Exception, match="no file nothing"):
+    with pytest.raises(Exception, match="no credential named nothing"):
         missing.step()
 
 
@@ -947,7 +947,7 @@ def test_taxii_and_indicator_lists(services: Services, make: Any, web: str) -> N
 
 
 def test_an_unchanged_indicator_list_does_not_expire() -> None:
-    from app.siem.inputs import IndicatorListInput
+    from app.siem.inputs.feeds import IndicatorListInput
 
     sent: list[str] = []
 
@@ -983,7 +983,7 @@ def test_a_repeated_round_stores_nothing_twice(
 def test_input_api(client: TestClient, as_admin: Headers, as_analyst: Headers) -> None:
     kinds = {k["kind"] for k in client.get(f"{API}/inputs/catalog", headers=as_analyst).json()}
     assert kinds == set(INPUTS)
-    assert len(kinds) == 11
+    assert len(kinds) == 12
     body = {
         "name": "Queue",
         "kind": "kafka",

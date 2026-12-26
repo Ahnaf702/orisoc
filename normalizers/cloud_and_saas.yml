@@ -1,0 +1,226 @@
+# Cloud platforms, containers and software as a service.
+profiles:
+  - id: aws_guardduty
+    title: Amazon GuardDuty findings
+    vendor: Amazon
+    product: GuardDuty
+    covers: Findings, directly or inside an EventBridge event
+    detect: '"(schemaVersion|SchemaVersion)":.*"(service|Service)":\{|"source":"aws\.guardduty"|"(service|Service)":\{.*"(schemaVersion|SchemaVersion)":'
+    normalize:
+      format: json
+      extract:
+        detail: ['"type":"(?P<kind>[^"]+)"', '"severity":(?P<level>[0-9.]+)', '"ipAddressV4":"(?P<remote>[0-9.]+)"', '"userName":"(?P<who>[^"]+)"', '"instanceId":"(?P<instance>[^"]+)"', '"title":"(?P<title>[^"]+)"']
+        type: ['^(?P<kind>[A-Za-z]+:.+)$']
+        severity: ['^(?P<level>[0-9.]+)$']
+        service: ['"ipAddressV4":"(?P<remote>[0-9.]+)"']
+        resource: ['"instanceId":"(?P<instance>[^"]+)"', '"userName":"(?P<who>[^"]+)"']
+      fields: {severity: level, rule_name: kind, event_code: id, message: title, src_ip: remote, user: who, host: instance}
+      severity_scale: [1, 4, 7, 9]
+      timestamp_field: updatedAt
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+    samples:
+      - line: {schemaVersion: '2.0', accountId: '111122223333', region: eu-west-1, id: f1, type: 'UnauthorizedAccess:EC2/SSHBruteForce', title: SSH brute force against i-1, severity: 5, updatedAt: '2026-12-25T10:15:00.000Z', resource: {resourceType: Instance, instanceDetails: {instanceId: i-0abc}}, service: {serviceName: guardduty, action: {actionType: NETWORK_CONNECTION, networkConnectionAction: {remoteIpDetails: {ipAddressV4: 203.0.113.45}, localPortDetails: {port: 22}}}}}
+        expect: {action: threat_detected, category: threat, src_ip: 203.0.113.45, host: i-0abc, severity: medium, rule_name: 'UnauthorizedAccess:EC2/SSHBruteForce'}
+
+  - id: aws_waf
+    title: AWS WAF
+    vendor: Amazon
+    product: AWS WAF
+    covers: Web requests that a web ACL allowed, counted or blocked
+    detect: '"webaclId":"'
+    normalize:
+      format: json
+      fields: {src_ip: httpRequest.clientIp, src_country: httpRequest.country, url: httpRequest.uri, http_method: httpRequest.httpMethod, rule_name: terminatingRuleId, event_code: httpRequest.requestId, http_status: responseCodeSent}
+      extract:
+        httpRequest.headers: ['"name":"[Hh]ost","value":"(?P<domain>[^"]+)"', '"name":"[Uu]ser-[Aa]gent","value":"(?P<user_agent>[^"]+)"']
+      timestamp_field: timestamp
+      constants: {category: web, action: web_request, severity: informational}
+      when:
+        - {path: action, is: 'ALLOW', set: {outcome: success}}
+        - {path: action, is: 'BLOCK|CAPTCHA|CHALLENGE', set: {outcome: failure, category: threat, action: threat_detected, severity: low}}
+    samples:
+      - line: {timestamp: 1798193700123, formatVersion: 1, webaclId: 'arn:aws:wafv2:eu-west-1:111122223333:regional/webacl/shop/1', terminatingRuleId: AWS-AWSManagedRulesSQLiRuleSet, action: BLOCK, httpSourceName: ALB, httpRequest: {clientIp: 203.0.113.45, country: NL, headers: [{name: Host, value: shop.example}, {name: User-Agent, value: sqlmap/1.8}], uri: /item, httpMethod: GET, requestId: r1}}
+        expect: {action: threat_detected, outcome: failure, src_ip: 203.0.113.45, domain: shop.example, user_agent: sqlmap/1.8, rule_name: AWS-AWSManagedRulesSQLiRuleSet}
+
+  - id: aws_vpc_flow
+    title: Amazon VPC flow logs
+    vendor: Amazon
+    product: VPC Flow Logs
+    covers: Accepted and rejected traffic of network interfaces (default format)
+    detect: '^\d+ \d{12} eni-[0-9a-f]+ '
+    normalize:
+      format: regex
+      pattern: '^\d+ (?P<account>\d{12}) (?P<interface>eni-[0-9a-f]+) (?P<src_ip>\S+) (?P<dst_ip>\S+) (?P<src_port>\S+) (?P<dst_port>\S+) (?P<protocol>\S+) (?P<packets>\S+) (?P<bytes_out>\S+) (?P<start>\d+) (?P<end>\d+) (?P<verdict>ACCEPT|REJECT|-) (?P<log_status>\S+)'
+      fields: {host: interface}
+      timestamp_field: end
+      value_map: {protocol: {'6': tcp, '17': udp, '1': icmp}}
+      constants: {category: network}
+      when:
+        - {path: verdict, is: 'ACCEPT', set: {action: connection_allowed, outcome: success}}
+        - {path: verdict, is: 'REJECT', set: {action: connection_denied, outcome: failure}}
+    samples:
+      - line: '2 111122223333 eni-0a1b2c3d4e 203.0.113.45 10.0.1.10 51515 22 6 20 4249 1798193640 1798193700 REJECT OK'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, bytes_out: 4249, host: eni-0a1b2c3d4e}
+
+  - id: gcp_network
+    title: Google Cloud VPC flow and firewall logs
+    vendor: Google
+    product: Google Cloud VPC
+    covers: Connections between machines and the decisions of firewall rules
+    detect: '"jsonPayload":\{.*"connection":\{'
+    normalize:
+      format: json
+      fields: {src_ip: jsonPayload.connection.src_ip, dst_ip: jsonPayload.connection.dest_ip, src_port: jsonPayload.connection.src_port, dst_port: jsonPayload.connection.dest_port, protocol: jsonPayload.connection.protocol, bytes_out: jsonPayload.bytes_sent, host: jsonPayload.instance.vm_name, rule_name: jsonPayload.rule_details.reference, src_country: jsonPayload.remote_location.country}
+      timestamp_field: timestamp
+      value_map: {protocol: {'6': tcp, '17': udp, '1': icmp}}
+      constants: {category: network, action: connection_allowed, outcome: success, severity: informational}
+      when:
+        - {path: jsonPayload.disposition, is: 'DENIED', set: {action: connection_denied, outcome: failure}}
+    samples:
+      - line: {insertId: x1, logName: projects/p/logs/compute.googleapis.com%2Ffirewall, timestamp: '2026-12-25T10:15:00.123Z', resource: {type: gce_subnetwork}, jsonPayload: {connection: {src_ip: 203.0.113.45, src_port: 51515, dest_ip: 10.0.1.10, dest_port: 22, protocol: 6}, disposition: DENIED, instance: {vm_name: web-1}, rule_details: {reference: 'network:default/firewall:deny-ssh'}}}
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, host: web-1}
+
+  - id: kubernetes_audit
+    title: Kubernetes audit log
+    vendor: Kubernetes
+    product: Kubernetes API server
+    covers: Requests to the API server, with the user, the verb and the object
+    detect: '"apiVersion":"audit\.k8s\.io/'
+    normalize:
+      format: json
+      fields: {user: user.username, src_ip: sourceIPs.0, event_code: verb, url: requestURI, http_status: responseStatus.code, user_agent: userAgent, host: objectRef.namespace, message: requestURI, rule_name: objectRef.resource, target_user: impersonatedUser.username}
+      timestamp_field: requestReceivedTimestamp
+      constants: {category: cloud, action: api_call, outcome: success, severity: informational}
+      when:
+        - {path: responseStatus.code, is: '^[45]', set: {outcome: failure}}
+        - {path: objectRef.subresource, is: '^(exec|attach|portforward)$', set: {category: process, action: process_start}}
+        - {path: objectRef.resource, is: '^(roles|clusterroles|rolebindings|clusterrolebindings)$', set: {category: identity}}
+    samples:
+      - line: {kind: Event, apiVersion: audit.k8s.io/v1, level: Metadata, auditID: a1, stage: ResponseComplete, requestURI: '/api/v1/namespaces/shop/pods/web-1/exec?command=sh', verb: create, user: {username: alice, groups: [dev]}, sourceIPs: [203.0.113.45], userAgent: kubectl/v1.34, objectRef: {resource: pods, namespace: shop, name: web-1, subresource: exec}, responseStatus: {code: 101}, requestReceivedTimestamp: '2026-12-25T10:15:00.123456Z'}
+        expect: {action: process_start, category: process, outcome: success, user: alice, src_ip: 203.0.113.45, host: shop, event_code: create, rule_name: pods}
+
+  - id: github_audit
+    title: GitHub audit log
+    vendor: GitHub
+    product: GitHub Enterprise Cloud
+    covers: Logons, repositories, members, keys, branch protection and workflows
+    detect: '"actor":"[^"]*".*"action":"[a-z_]+\.[a-z_.]+"|"action":"[a-z_]+\.[a-z_.]+".*"actor":"'
+    normalize:
+      format: json
+      fields: {user: actor, target_user: user, src_ip: actor_ip, src_country: actor_location.country_code, event_code: action, message: action, host: repo, user_agent: user_agent}
+      timestamp_field: '@timestamp'
+      extract:
+        created_at: ['^(?P<created>.+)$']
+      constants: {category: configuration, action: api_call, outcome: success, severity: informational}
+      when:
+        - {path: action, is: '\.(add_member|invite_member|add_collaborator)$', set: {category: identity, action: group_member_added}}
+        - {path: action, is: '\.(remove_member|remove_collaborator|remove_outside_collaborator)$', set: {category: identity, action: group_member_removed}}
+        - {path: action, is: '^(protected_branch|org|integration_installation|hook|repo)\.(destroy|disable\w*|policy_override|access|create|update\w*)', set: {action: config_changed}}
+        - {path: action, is: '^user\.login$|sso_response', set: {category: authentication, action: logon}}
+        - {path: action, is: 'failed_login', set: {category: authentication, action: logon, outcome: failure}}
+    samples:
+      - line: {'@timestamp': 1798193700123, _document_id: d1, action: protected_branch.destroy, actor: alice, actor_ip: 203.0.113.45, actor_location: {country_code: NL}, org: corp, repo: corp/shop, created_at: 1798193700123}
+        expect: {action: config_changed, category: configuration, user: alice, src_ip: 203.0.113.45, host: corp/shop, event_code: protected_branch.destroy}
+
+  - id: gitlab_audit
+    title: GitLab audit events
+    vendor: GitLab
+    product: GitLab
+    covers: Changes to projects, groups, members and tokens, and logons
+    detect: '"author_id":.*"entity_type":"|"entity_type":".*"author_id":'
+    normalize:
+      format: json
+      fields: {user: details.author_name, src_ip: details.ip_address, event_code: event_name, message: details.custom_message, host: details.entity_path, target_user: details.target_details, rule_name: entity_type}
+      timestamp_field: created_at
+      constants: {category: configuration, action: config_changed, outcome: success, severity: informational}
+      when:
+        - {path: details, is: '(?i)failed_login|"with":"[^"]*fail', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: details, is: '(?i)signed in|"with":"standard"', set: {category: authentication, action: logon}}
+        - {path: details, is: '"add":"user_access"', set: {category: identity, action: group_member_added}}
+        - {path: details, is: '"remove":"user_access"', set: {category: identity, action: group_member_removed}}
+    samples:
+      - line: {id: 1, author_id: 7, entity_id: 6, entity_type: Project, event_name: member_created, details: {add: user_access, as: Maintainer, author_name: alice, target_id: 9, target_type: User, target_details: bob, ip_address: 203.0.113.45, entity_path: corp/shop}, created_at: '2026-12-25T10:15:00.123Z'}
+        expect: {action: group_member_added, category: identity, user: alice, target_user: bob, src_ip: 203.0.113.45, host: corp/shop}
+
+  - id: slack_audit
+    title: Slack audit log
+    vendor: Slack
+    product: Slack Enterprise
+    covers: Logons, files, users, channels and applications
+    detect: '"date_create":'
+    normalize:
+      format: json
+      fields: {user: actor.user.email, src_ip: context.ip_address, event_code: action, message: action, user_agent: context.ua, target_user: entity.user.email, host: context.location.domain}
+      timestamp_field: date_create
+      constants: {category: configuration, action: api_call, outcome: success, severity: informational}
+      when:
+        - {path: action, is: '^user_login$', set: {category: authentication, action: logon}}
+        - {path: action, is: '^user_login_failed$', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: action, is: '^user_logout$', set: {category: authentication, action: logoff}}
+        - {path: action, is: '^user_created$', set: {category: identity, action: account_created}}
+        - {path: action, is: '^user_deactivated$', set: {category: identity, action: account_deleted}}
+        - {path: action, is: '^file_(downloaded|uploaded|shared)', set: {category: file, action: file_changed}}
+        - {path: action, is: '^anomaly', set: {category: threat, action: threat_detected, severity: medium}}
+    samples:
+      - line: {id: e1, date_create: 1798193700, action: user_login, actor: {type: user, user: {id: U1, name: Alice, email: alice@corp.example}}, entity: {type: user, user: {id: U1, email: alice@corp.example}}, context: {location: {type: workspace, name: Corp, domain: corp}, ua: Firefox, ip_address: 203.0.113.45}}
+        expect: {action: logon, outcome: success, user: alice, src_ip: 203.0.113.45, host: corp}
+
+  - id: atlassian_audit
+    title: Jira and Confluence audit records
+    vendor: Atlassian
+    product: Jira
+    covers: Changes to users, groups, permissions and settings
+    detect: '"(objectItem|associatedItems|changedValues)":.*"summary":|"summary":.*"(objectItem|associatedItems|changedValues)":'
+    normalize:
+      format: json
+      extract:
+        created: ['^(?P<at>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)(?P<offset>[+-]\d{4})?$']
+      fields: {user: authorKey, src_ip: remoteAddress, event_code: category, message: summary, target_user: objectItem.name}
+      timestamp_field: created
+      constants: {category: configuration, action: config_changed, outcome: success, severity: informational}
+      when:
+        - {path: summary, is: '(?i)user created', set: {category: identity, action: account_created}}
+        - {path: summary, is: '(?i)user (deleted|deactivated)', set: {category: identity, action: account_deleted}}
+        - {path: summary, is: '(?i)user added to group', set: {category: identity, action: group_member_added}}
+        - {path: summary, is: '(?i)user removed from group', set: {category: identity, action: group_member_removed}}
+    samples:
+      - line: {id: 1, summary: User added to group, remoteAddress: 203.0.113.45, authorKey: alice, created: '2026-12-25T10:15:00.123+0000', category: group management, eventSource: '', objectItem: {id: bob, name: bob, typeName: USER}, changedValues: [], associatedItems: [{name: jira-administrators, typeName: GROUP}]}
+        expect: {action: group_member_added, category: identity, user: alice, target_user: bob, src_ip: 203.0.113.45}
+
+  - id: pagerduty
+    title: PagerDuty webhooks and audit records
+    vendor: PagerDuty
+    product: PagerDuty
+    covers: Incidents that were triggered, acknowledged or resolved, and changes of the account
+    detect: '"event_type":"incident\.|"execution_context":\{'
+    normalize:
+      format: json
+      extract:
+        event.event_type: ['^(?P<kind>.+)$']
+        action: ['^(?P<kind>.+)$']
+        event.occurred_at: ['^(?P<at>.+)$']
+        execution_time: ['^(?P<at>.+)$']
+      fields: {event_code: kind, user: actors.0.summary, message: event.data.title, host: event.data.service.summary, src_ip: execution_context.remote_address, rule_name: event.data.urgency}
+      timestamp_field: at
+      constants: {category: configuration, action: config_changed, outcome: success, severity: informational}
+      when:
+        - {path: event.event_type, is: '^incident\.', set: {category: system, action: other}}
+        - {path: event.event_type, is: '^incident\.triggered', set: {outcome: failure, severity: low}}
+    samples:
+      - line: {event: {id: e1, event_type: incident.triggered, resource_type: incident, occurred_at: '2026-12-25T10:15:00.123Z', agent: {summary: Monitoring}, data: {id: i1, type: incident, title: Payment API is down, urgency: high, service: {id: s1, summary: Payments}}}}
+        expect: {category: system, severity: low, message: Payment API is down, host: payments, event_code: incident.triggered}
+
+  - id: recorded_future
+    title: Recorded Future alerts
+    vendor: Recorded Future
+    product: Intelligence Cloud
+    covers: Alerts of watch lists as the API returns them
+    detect: '"ai_insights":|"owner_organisation_details":|"triggered_by":'
+    normalize:
+      format: json
+      fields: {rule_name: rule.name, message: title, event_code: id}
+      timestamp_field: log.triggered
+      constants: {category: threat, action: threat_detected, outcome: unknown, severity: medium}
+    samples:
+      - line: {id: rf1, title: New reference of corp.example on a criminal forum, rule: {id: r1, name: Brand mentions}, log: {triggered: '2026-12-25T10:15:00.123Z'}, triggered_by: [{entity_paths: []}]}
+        expect: {action: threat_detected, severity: medium, rule_name: Brand mentions, event_code: rf1}

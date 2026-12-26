@@ -127,10 +127,30 @@ def parse_time(value: Any, zone: tzinfo = UTC) -> datetime | None:
         # Python reads up to microseconds; Windows and Cloud logs have up to nine digits.
         moment = datetime.fromisoformat(patterns.sub(r"(\.\d{6})\d+", r"\1", text))
     except ValueError:
-        return None
+        if (found := _written_out(text)) is None:
+            return None
+        moment = found
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=zone)
     return moment.astimezone(UTC)
+
+
+_WRITTEN = patterns.compile(
+    r"^([A-Z][a-z]{2}) +(\d{1,2}),? (\d{4}) (\d\d):(\d\d):(\d\d)(?:\.\d+)?(?: ?(Z|UTC|GMT|[+-]\d\d:?\d\d))?$"
+)
+
+
+def _written_out(text: str) -> datetime | None:
+    """CEF also allows times such as "Dec 25 2026 10:15:00 UTC"."""
+    if not (match := _WRITTEN.match(text)) or match[1] not in _MONTHS:
+        return None
+    zone = {"Z": "+00:00", "UTC": "+00:00", "GMT": "+00:00"}.get(match[7] or "", match[7] or "")
+    try:
+        return datetime.fromisoformat(
+            f"{match[3]}-{_MONTHS[match[1]]:02}-{int(match[2]):02}T{match[4]}:{match[5]}:{match[6]}{zone}"
+        )
+    except ValueError:
+        return None
 
 
 def _is_number(value: str) -> bool:
@@ -218,7 +238,11 @@ def pick(record: Any, *paths: str) -> Any:
             if value not in (None, "", [], {}):
                 return value
         value = record
-        for part in path.split("."):
+        parts = path.split(".")
+        for index, part in enumerate(parts):
+            if isinstance(value, Mapping) and (rest := ".".join(parts[index:])) in value:
+                value = value[rest]  # the name itself has dots
+                break
             if isinstance(value, list) and part.isdigit():
                 value = value[int(part)] if int(part) < len(value) else None
             elif isinstance(value, Mapping):

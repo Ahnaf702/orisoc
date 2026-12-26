@@ -1,0 +1,392 @@
+# Endpoint protection, sandboxes, intrusion detection and mail security.
+profiles:
+  - id: crowdstrike_falcon
+    title: CrowdStrike Falcon event stream and alerts
+    vendor: CrowdStrike
+    product: Falcon
+    covers: Detections, incidents and administrator activity (SIEM connector, event stream or alerts API)
+    detect: '"eventType":"[A-Za-z_]*(Event|event)"|"composite_id":"|"falcon_host_link":"'
+    normalize:
+      format: json
+      fields:
+        host: event.ComputerName
+        user: event.UserName
+        src_ip: event.LocalIP
+        rule_name: event.DetectName
+        process: event.FileName
+        process_path: event.FilePath
+        command_line: event.CommandLine
+        file_hash: event.SHA256String
+        severity: event.SeverityName
+        event_code: metadata.eventType
+        message: event.DetectDescription
+      timestamp_field: metadata.eventCreationTime
+      extract:
+        created_timestamp: ['^(?P<created>.+)$']
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: metadata.eventType, is: 'AuthActivityAuditEvent', set: {category: authentication, action: logon, outcome: success, severity: informational}}
+        - {path: metadata.eventType, is: 'UserActivityAuditEvent', set: {category: configuration, action: config_changed, outcome: success, severity: informational}}
+        - {path: event.PatternDispositionDescription, is: '(?i)prevented|blocked|quarantined|killed', set: {outcome: failure}}
+    samples:
+      - line: {metadata: {customerIDString: abc, offset: 1, eventType: DetectionSummaryEvent, eventCreationTime: 1798193700000, version: '1.0'}, event: {ComputerName: WS-017, UserName: alice, DetectName: Malicious Document, DetectDescription: A process looks like malware, SeverityName: High, Severity: 4, FileName: invoice.exe, FilePath: '\Device\HarddiskVolume2\Users\alice\invoice.exe', CommandLine: invoice.exe /s, SHA256String: 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f, LocalIP: 10.0.5.20, PatternDispositionDescription: 'Prevention, process was blocked from execution.', Tactic: Execution, Technique: User Execution}}
+        expect: {action: threat_detected, outcome: failure, host: ws-017, user: alice, severity: high, process: invoice.exe, src_ip: 10.0.5.20, rule_name: Malicious Document}
+
+  - id: crowdstrike_alert
+    title: CrowdStrike Falcon alerts API
+    vendor: CrowdStrike
+    product: Falcon
+    covers: Alerts as the API returns them
+    detect: '"display_name":".*"(cid|agent_id)":|"(cid|agent_id)":.*"display_name":'
+    normalize:
+      format: json
+      fields: {host: device.hostname, user: user_name, src_ip: device.local_ip, rule_name: display_name, process: filename, process_path: filepath, command_line: cmdline, file_hash: sha256, severity: severity_name, event_code: type, message: description, parent_process: parent_details.filename}
+      timestamp_field: created_timestamp
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: pattern_disposition_description, is: '(?i)prevented|blocked|quarantined|killed', set: {outcome: failure}}
+    samples:
+      - line: {agent_id: aa11, cid: bb22, created_timestamp: '2026-12-25T10:15:00.123456789Z', description: A process tried to read passwords from memory, display_name: CredentialDumping, device: {hostname: WS-017, local_ip: 10.0.5.20}, filename: procdump.exe, filepath: 'C:\Temp\procdump.exe', cmdline: procdump -ma lsass.exe, sha256: 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f, severity: 90, severity_name: Critical, type: ldt, user_name: alice, pattern_disposition_description: 'Prevention, process killed.'}
+        expect: {action: threat_detected, outcome: failure, host: ws-017, user: alice, severity: critical, process: procdump.exe, rule_name: CredentialDumping}
+
+  - id: sentinelone
+    title: SentinelOne threats
+    vendor: SentinelOne
+    product: Singularity
+    covers: Threats as the API returns them
+    detect: '"threatInfo":\{'
+    normalize:
+      format: json
+      fields: {host: agentRealtimeInfo.agentComputerName, src_ip: agentDetectionInfo.agentIpV4, user: threatInfo.processUser, rule_name: threatInfo.threatName, process_path: threatInfo.filePath, command_line: threatInfo.maliciousProcessArguments, file_hash: threatInfo.sha256, severity: threatInfo.confidenceLevel, event_code: threatInfo.classification, parent_process: threatInfo.originatorProcess}
+      timestamp_field: threatInfo.createdAt
+      value_map: {severity: {malicious: high, suspicious: medium}}
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: threatInfo.mitigationStatus, is: '^mitigated', set: {outcome: failure}}
+        - {path: threatInfo.mitigationStatus, is: '^not_mitigated', set: {outcome: success}}
+    samples:
+      - line: {id: '1', agentDetectionInfo: {agentIpV4: 10.0.5.20, agentOsName: Windows 11}, agentRealtimeInfo: {agentComputerName: WS-017, agentInfected: false}, threatInfo: {classification: Trojan, confidenceLevel: malicious, createdAt: '2026-12-25T10:15:00.000000Z', filePath: '\Device\HarddiskVolume3\Users\alice\a.exe', mitigationStatus: mitigated, processUser: 'CORP\alice', sha256: 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f, threatName: a.exe}}
+        expect: {action: threat_detected, outcome: failure, host: ws-017, user: alice, severity: high, src_ip: 10.0.5.20, event_code: Trojan}
+
+  - id: eset_protect
+    title: ESET PROTECT
+    vendor: ESET
+    product: PROTECT
+    covers: Threats, firewall events, HIPS, blocked files and audit records (JSON syslog)
+    detect: '"event_type":"(Threat|FirewallAggregated|HipsAggregated|Audit|EnterpriseInspectorAlert|BlockedFiles|FilteredWebsites)_Event"'
+    normalize:
+      format: json
+      fields: {host: hostname, host_ip: ipv4, user: username, rule_name: threat_name, process_path: processname, severity: severity, event_code: event_type, file_path: object_uri, src_ip: source_address, src_port: source_port, dst_ip: target_address, dst_port: target_port, protocol: protocol, message: detail}
+      timestamp_field: occured
+      timestamp_format: '%d-%b-%Y %H:%M:%S'
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: action_taken, is: '(?i)clean|delet|block|terminat|quarantin', set: {outcome: failure}}
+        - {path: threat_handled, is: '(?i)true', set: {outcome: failure}}
+        - {path: event_type, is: '^Audit', set: {category: configuration, action: config_changed, severity: informational}}
+        - {path: action, is: '(?i)log ?in', set: {category: authentication, action: logon}}
+        - {path: result, is: '(?i)^success', set: {outcome: success}}
+        - {path: result, is: '(?i)^fail', set: {outcome: failure}}
+    samples:
+      - line: '<134>1 2026-12-25T10:15:00.000Z eset-srv ERAServer 1200 - - {"event_type":"Threat_Event","ipv4":"10.0.5.20","hostname":"ws-017.corp.example","source_uuid":"1a","occured":"25-Dec-2026 10:15:00","severity":"Warning","threat_type":"Trojan","threat_name":"MSIL/Agent.ABC","scanner_id":"Real-time file system protection","object_type":"File","object_uri":"file:///C:/Users/alice/a.exe","action_taken":"Cleaned by deleting","threat_handled":true,"need_restart":false,"username":"CORP\\alice","processname":"C:\\Windows\\explorer.exe"}'
+        expect: {action: threat_detected, outcome: failure, host: ws-017.corp.example, user: alice, severity: low, rule_name: MSIL/Agent.ABC, event_code: Threat_Event}
+
+  - id: symantec_endpoint
+    title: Symantec Endpoint Protection
+    vendor: Broadcom
+    product: Symantec Endpoint Protection
+    covers: Found viruses and security risks, blocked attacks (syslog of the manager)
+    detect: 'SymantecServer: |,Risk name: |,Intrusion ID: '
+    normalize:
+      format: key_value
+      pair_separator: ','
+      pair_assign: ':'
+      extract:
+        message:
+          - '(?:^|SymantecServer: )(?P<kind>(?:Virus|Security risk|SONAR|Compressed File|Potential risk)[^,]*)'
+          - 'File path: (?P<file_path>[A-Za-z]:[^,]*)'
+          - 'Event time: (?P<at>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)'
+          - 'Application hash: (?P<file_hash>[0-9A-Fa-f]{64})'
+      fields: {host: Computer name, host_ip: IP Address, user: User Name, rule_name: Risk name, user_domain: Domain Name}
+      timestamp_field: at
+      constants: {category: threat, action: threat_detected, outcome: unknown, severity: medium}
+      when:
+        - {path: Actual action, is: '(?i)clean|quarantin|delet|block', set: {outcome: failure}}
+        - {path: Actual action, is: '(?i)left alone|action invalid', set: {outcome: success, severity: high}}
+    samples:
+      - line: '<54>Dec 25 10:15:00 sepm1 SymantecServer: Virus found,IP Address: 10.0.5.20,Computer name: WS-017,Source: Auto-Protect scan,Risk name: Trojan.Gen.2,Occurrences: 1,File path: C:\Users\alice\a.exe,Description: ,Actual action: Quarantined,Requested action: Cleaned,Secondary action: Quarantined,Event time: 2026-12-25 10:15:00,Inserted: 2026-12-25 10:15:20,Domain Name: Default,Group Name: My Company\Sales,Server Name: sepm1,User Name: alice,Source Computer Name: ,Source Computer IP: '
+        expect: {action: threat_detected, outcome: failure, host: ws-017, user: alice, host_ip: 10.0.5.20, rule_name: Trojan.Gen.2, file_path: 'C:\Users\alice\a.exe'}
+
+  - id: trendmicro_deep_security
+    title: Trend Micro Deep Security and Workload Security
+    vendor: Trend Micro
+    product: Deep Security
+    covers: Anti-malware, intrusion prevention, firewall, integrity and log inspection events (CEF)
+    detect: 'CEF:0\|Trend Micro\|Deep Security'
+    normalize:
+      format: cef
+      fields: {file_hash: TrendMicroDsFileSHA256, host: dvchost}
+      constants: {category: threat, action: threat_detected}
+      when:
+        - {path: act, is: '(?i)deny|block|drop|reset|quarantine|clean|delete|terminate|ids:reset', set: {outcome: failure}}
+        - {path: act, is: '(?i)^log|allow|pass', set: {outcome: success}}
+        - {path: event_code, is: '^(20|21|30|31|32|33|34|35)$', set: {category: network, action: connection_denied, outcome: failure}}
+        - {path: event_code, is: '^20\d\d\d\d\d$', set: {category: file, action: file_changed}}
+    samples:
+      - line: 'CEF:0|Trend Micro|Deep Security Agent|20.0.1|4000000|Eicar_test_file|6|cn1=1 cn1Label=Host ID dvchost=srv-db1 cn2=205 cn2Label=Quarantine File Size filePath=/tmp/eicar.com act=Delete msg=Realtime TrendMicroDsMalwareTarget=N/A rt=1798193700000'
+        expect: {action: threat_detected, category: threat, outcome: failure, host: srv-db1, file_path: /tmp/eicar.com, vendor: Trend Micro, severity: medium}
+
+  - id: trendmicro_vision_one
+    title: Trend Vision One workbench alerts
+    vendor: Trend Micro
+    product: Vision One
+    covers: Workbench alerts as the API returns them
+    detect: '"workbenchLink":"'
+    normalize:
+      format: json
+      fields: {rule_name: model, severity: severity, event_code: id, message: description, user: impactScope.entities.0.entityValue}
+      timestamp_field: createdDateTime
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      extract:
+        impactScope.entities: ['"name":"(?P<host>[^"]+)"']
+      when:
+        - {path: impactScope.entities.0.entityType, is: '^host', set: {user: ''}}
+    samples:
+      - line: {schemaVersion: '1.15', id: WB-1-20261225-00001, investigationStatus: New, workbenchLink: 'https://portal.example/wb', alertProvider: SAE, model: Credential Dumping via Registry, score: 64, severity: high, createdDateTime: '2026-12-25T10:15:00Z', description: Passwords were read from the registry, impactScope: {desktopCount: 1, entities: [{entityType: account, entityValue: 'corp\alice', entityId: 'corp\alice'}]}}
+        expect: {action: threat_detected, severity: high, user: alice, rule_name: Credential Dumping via Registry, event_code: WB-1-20261225-00001}
+
+  - id: trellix_epo
+    title: Trellix ePolicy Orchestrator (McAfee ePO)
+    vendor: Trellix
+    product: ePolicy Orchestrator
+    covers: Threat events of endpoint security (XML syslog)
+    detect: '"EPO[Ee]vent":|"MachineInfo":\{'
+    normalize:
+      format: json
+      extract:
+        message: []
+      fields:
+        host: EPOevent.MachineInfo.MachineName
+        host_ip: EPOevent.MachineInfo.IPAddress
+        user: EPOevent.MachineInfo.UserName
+        event_code: EPOevent.SoftwareInfo.Event.EventID
+        rule_name: EPOevent.SoftwareInfo.Event.CommonFields.ThreatName
+        severity: EPOevent.SoftwareInfo.Event.CommonFields.ThreatSeverity
+        file_path: EPOevent.SoftwareInfo.Event.CommonFields.TargetFileName
+      timestamp_field: EPOevent.SoftwareInfo.Event.GMTTime
+      value_map: {severity: {'1': critical, '2': high, '3': medium, '4': low, '5': informational, '6': informational}}
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: EPOevent.SoftwareInfo.Event.CommonFields.ThreatActionTaken, is: '(?i)delet|clean|block|quarantin|deny', set: {outcome: failure}}
+    samples:
+      - line: {EPOevent: {MachineInfo: {MachineName: WS-017, AgentGUID: '{1}', IPAddress: 10.0.5.20, OSName: Windows 11, UserName: 'CORP\alice'}, SoftwareInfo: {ProductName: Endpoint Security, Event: {EventID: '1278', Severity: '3', GMTTime: '2026-12-25T10:15:00', CommonFields: {ThreatName: Trojan-ABC, ThreatSeverity: '2', ThreatActionTaken: IDS_ALERT_ACT_TAK_DEL deleted, TargetFileName: 'C:\Users\alice\a.exe'}}}}}
+        expect: {action: threat_detected, outcome: failure, host: ws-017, user: alice, severity: high, rule_name: Trojan-ABC, event_code: '1278'}
+
+  - id: fireeye
+    title: Trellix Network Security and Endpoint (FireEye NX, EX, HX)
+    vendor: Trellix
+    product: FireEye MPS
+    covers: Malware objects, callbacks, infections and endpoint detections (CEF)
+    detect: 'CEF:0\|(FireEye|fireeye|Trellix)\|'
+    normalize:
+      format: cef
+      fields: {rule_name: sname}
+      constants: {category: threat, action: threat_detected}
+      when:
+        - {path: event_code, is: '^(MC|IM|MO|WI|RC)$', set: {severity: high}}
+        - {path: action, is: '(?i)blocked', set: {outcome: failure}}
+        - {path: act, is: '(?i)blocked', set: {outcome: failure}}
+        - {path: act, is: '(?i)notified|alert', set: {outcome: success}}
+    samples:
+      - line: 'CEF:0|FireEye|MPS|10.0.1|MC|malware-callback|9|rt=Dec 25 2026 10:15:00 Z src=10.0.5.20 cn3Label=cncPort cn3=443 dst=198.51.100.23 smac=00:11:22:33:44:55 sname=Trojan.Agent act=notified dvchost=nx-1 dvc=10.0.0.9'
+        expect: {action: threat_detected, category: threat, src_ip: 10.0.5.20, dst_ip: 198.51.100.23, severity: high, outcome: success, host: nx-1}
+
+  - id: carbon_black
+    title: Carbon Black Cloud alerts
+    vendor: Broadcom
+    product: Carbon Black Cloud
+    covers: Alerts as the API and the data forwarder deliver them
+    detect: '"backend_timestamp":".*"(device_name|reason_code|threat_id)":|"(device_name|reason_code|threat_id)":.*"backend_timestamp":'
+    normalize:
+      format: json
+      fields: {host: device_name, host_ip: device_internal_ip, user: device_username, rule_name: reason_code, process_path: process_name, command_line: process_cmdline, file_hash: process_sha256.0, event_code: type, message: reason, severity: severity, parent_process: parent_name}
+      severity_scale: [2, 4, 6, 9]
+      timestamp_field: detection_timestamp backend_time_none
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: sensor_action, is: '(?i)deny|terminate', set: {outcome: failure}}
+        - {path: sensor_action, is: '(?i)allow', set: {outcome: success}}
+    samples:
+      - line: {id: x1, type: CB_ANALYTICS, backend_timestamp: '2026-12-25T10:15:20Z', detection_timestamp: '2026-12-25T10:15:00Z', severity: 8, reason: The application powershell.exe invoked another application, reason_code: T_RUN_CMD_SHELL, device_name: 'CORP\WS-017', device_internal_ip: 10.0.5.20, device_username: 'CORP\alice', process_name: 'c:\windows\system32\powershell.exe', process_cmdline: powershell -enc AAA, sensor_action: DENY, threat_id: t1}
+        expect: {action: threat_detected, outcome: failure, user: alice, severity: high, host_ip: 10.0.5.20, rule_name: T_RUN_CMD_SHELL}
+
+  - id: cisco_secure_endpoint
+    title: Cisco Secure Endpoint events
+    vendor: Cisco
+    product: Secure Endpoint
+    covers: Threats, quarantines, exploits and scans as the API returns them
+    detect: '"event_type":"[^"]+".*"connector_guid":|"connector_guid":.*"event_type":"'
+    normalize:
+      format: json
+      fields: {host: computer.hostname, src_ip: computer.network_addresses.0.ip, user: computer.user, rule_name: detection, severity: severity, event_code: event_type_id, message: event_type, file_path: file.file_path, file_hash: file.identity.sha256, process: file.file_name, parent_process: file.parent.file_name}
+      timestamp_field: date
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: event_type, is: '(?i)quarantined|prevented|blocked', set: {outcome: failure}}
+        - {path: event_type, is: '(?i)scan (started|completed)|policy update|install', set: {category: system, action: other, outcome: success, severity: informational}}
+    samples:
+      - line: {id: 1, timestamp: 1798193700, date: '2026-12-25T10:15:00+00:00', event_type: Threat Quarantined, event_type_id: 553648143, detection: W32.Trojan.Gen, connector_guid: g1, severity: Medium, computer: {connector_guid: g1, hostname: WS-017, user: alice@CORP, network_addresses: [{ip: 10.0.5.20, mac: '00:11'}]}, file: {disposition: Malicious, file_name: a.exe, file_path: 'C:\a.exe', identity: {sha256: 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f}}}
+        expect: {action: threat_detected, outcome: failure, host: ws-017, user: alice, severity: medium, src_ip: 10.0.5.20, rule_name: W32.Trojan.Gen}
+
+  - id: wazuh
+    title: Wazuh and OSSEC alerts
+    vendor: Wazuh
+    product: Wazuh
+    covers: Alerts of the manager in JSON, with the ATT&CK technique when the rule has one
+    detect: '"rule":\{.*"agent":\{"id":"|"agent":\{.*"rule":\{.*"level":'
+    normalize:
+      format: json
+      fields: {host: agent.name, host_ip: agent.ip, src_ip: data.srcip, src_port: data.srcport, dst_ip: data.dstip, user: data.dstuser, rule_name: rule.description, event_code: rule.id, severity: rule.level, message: full_log, command_line: data.command, file_path: syscheck.path, file_hash: syscheck.sha256_after}
+      severity_scale: [4, 7, 10, 13]
+      timestamp_field: timestamp
+      constants: {category: threat, action: threat_detected, outcome: unknown}
+      when:
+        - {path: rule.groups, is: 'authentication_failed|authentication_failures|invalid_login', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: rule.groups, is: 'authentication_success', set: {category: authentication, action: logon, outcome: success}}
+        - {path: rule.groups, is: 'syscheck', set: {category: file, action: file_changed, outcome: success}}
+        - {path: rule.groups, is: '"sudo"', set: {category: authentication, action: privilege_use, outcome: success}}
+        - {path: rule.groups, is: '"(web|accesslog)"', set: {category: web, action: web_request}}
+    samples:
+      - line: {timestamp: '2026-12-25T10:15:00.123+0000', rule: {level: 10, description: 'sshd: brute force trying to get access to the system.', id: '5712', mitre: {id: [T1110]}, groups: [syslog, sshd, authentication_failures]}, agent: {id: '001', name: web01, ip: 10.0.1.10}, manager: {name: wazuh}, full_log: 'Failed password for root from 203.0.113.45 port 51515 ssh2', data: {srcip: 203.0.113.45, dstuser: root}, location: /var/log/auth.log}
+        expect: {action: logon, outcome: failure, host: web01, user: root, src_ip: 203.0.113.45, severity: high, event_code: '5712'}
+
+  - id: zeek
+    title: Zeek logs (JSON)
+    vendor: Zeek
+    product: Zeek
+    covers: Connections, DNS, HTTP, TLS, files, SSH and notices
+    detect: '"id\.orig_h":"'
+    normalize:
+      format: json
+      fields: {src_ip: id.orig_h, src_port: id.orig_p, dst_ip: id.resp_h, dst_port: id.resp_p, protocol: proto, bytes_out: orig_bytes, bytes_in: resp_bytes, domain: server_name, url: uri, http_method: method, http_status: status_code, user_agent: user_agent, message: msg, rule_name: note, event_code: conn_state, file_hash: sha256}
+      timestamp_field: ts
+      constants: {category: network, action: connection_allowed, outcome: success, severity: informational}
+      extract:
+        query: ['^(?P<server_name>.+)$']
+        host: ['^(?P<server_name>[A-Za-z0-9.-]+)']
+      when:
+        - {path: conn_state, is: '^(S0|REJ|RSTOS0|SH)', set: {action: connection_denied, outcome: failure}}
+        - {path: query, is: '.', set: {category: dns, action: dns_query}}
+        - {path: uri, is: '.', set: {category: web, action: web_request}}
+        - {path: status_code, is: '^[45]', set: {outcome: failure}}
+        - {path: note, is: '.', set: {category: threat, action: threat_detected, severity: medium, outcome: unknown}}
+        - {path: auth_attempts, is: '.', set: {category: authentication, action: logon, outcome: unknown}}
+        - {path: auth_success, is: '(?i)true', set: {outcome: success}}
+        - {path: auth_success, is: '(?i)false', set: {outcome: failure}}
+    samples:
+      - line: {ts: 1798193700.123, uid: C1, id.orig_h: 10.0.5.20, id.orig_p: 51515, id.resp_h: 198.51.100.23, id.resp_p: 443, proto: tcp, service: ssl, duration: 1.2, orig_bytes: 520, resp_bytes: 91022, conn_state: SF}
+        expect: {action: connection_allowed, src_ip: 10.0.5.20, dst_port: 443, protocol: tcp, bytes_in: 91022}
+      - line: {ts: 1798193700.123, uid: C2, id.orig_h: 10.0.5.20, id.orig_p: 51516, id.resp_h: 10.0.0.2, id.resp_p: 53, proto: udp, query: c2.bad.example, qtype_name: A, rcode_name: NXDOMAIN}
+        expect: {action: dns_query, category: dns, src_ip: 10.0.5.20, domain: c2.bad.example}
+
+  - id: snort
+    title: Snort alerts (fast and syslog)
+    vendor: Cisco
+    product: Snort
+    covers: Alerts of the rules, with classification and priority
+    detect: '\[\d+:\d+:\d+\] .+ \[Priority: \d\]'
+    normalize:
+      format: regex
+      pattern: '\[(?P<event_code>\d+:\d+:\d+)\] "?(?P<rule_name>.+?)"? (?:\[\*\*\] )?(?:\[Classification: (?P<classification>[^\]]*)\] )?\[Priority: (?P<priority>\d)\]:? \{(?P<protocol>\w+)\} (?P<src_ip>[0-9.]+|[0-9a-fA-F:]+)(?::(?P<src_port>\d+))? -> (?P<dst_ip>[0-9.]+|[0-9a-fA-F:]+)(?::(?P<dst_port>\d+))?'
+      extract:
+        message: ['^(?P<verdict>\[(?:Drop|drop|block)\])']
+      fields: {severity: priority}
+      value_map: {severity: {'1': high, '2': medium, '3': low, '4': informational}}
+      constants: {category: threat, action: threat_detected, outcome: success}
+      when:
+        - {path: verdict, is: '.', set: {outcome: failure}}
+    samples:
+      - line: '<33>Dec 25 10:15:00 ids1 snort[900]: [1:2010935:3] ET SCAN Suspicious inbound to MSSQL port 1433 [Classification: Potentially Bad Traffic] [Priority: 2] {TCP} 203.0.113.45:51515 -> 10.0.1.10:1433'
+        expect: {action: threat_detected, category: threat, src_ip: 203.0.113.45, dst_port: 1433, severity: medium, protocol: tcp, event_code: '1:2010935:3', host: ids1}
+
+  - id: proofpoint_tap
+    title: Proofpoint Targeted Attack Protection
+    vendor: Proofpoint
+    product: Targeted Attack Protection
+    covers: Clicks on bad links and messages with threats that were delivered or blocked
+    detect: '"(threatsInfoMap|threatURL|threatID)":'
+    normalize:
+      format: json
+      fields: {user: recipient, src_ip: clickIP, url: url, rule_name: classification, event_code: campaignId, user_agent: userAgent}
+      extract:
+        recipient: ['"?(?P<recipient>[^"\[\],]+@[^"\[\],]+)']
+        threatsInfoMap: ['"classification":"(?P<classification>[^"]*)"', '"threat":"(?P<threat>[^"]*)"']
+        messageTime: ['^(?P<at>.+)$']
+        clickTime: ['^(?P<at>.+)$']
+      timestamp_field: at
+      constants: {category: threat, action: threat_detected, severity: medium, outcome: success}
+      when:
+        - {path: quarantineFolder, is: '.', set: {outcome: failure}}
+        - {path: threatStatus, is: 'falsePositive|cleared', set: {severity: informational}}
+        - {path: clickTime, is: '.', set: {severity: high}}
+    samples:
+      - line: {campaignId: c1, classification: phish, clickIP: 203.0.113.45, clickTime: '2026-12-25T10:15:00.000Z', GUID: g1, id: i1, recipient: alice@corp.example, sender: bad@evil.example, senderIP: 198.51.100.23, threatID: t1, threatStatus: active, threatURL: 'https://threatinsight.example/t1', url: 'http://login.bad.example/', userAgent: Mozilla/5.0}
+        expect: {action: threat_detected, user: alice, src_ip: 203.0.113.45, severity: high, url: 'http://login.bad.example/', rule_name: phish}
+
+  - id: cisco_secure_email
+    title: Cisco Secure Email Gateway (ESA)
+    vendor: Cisco
+    product: Secure Email Gateway
+    covers: Consolidated event log with the verdicts for each message (CEF)
+    detect: 'CEF:0\|Cisco\|[^|]*(Email|ESA)[^|]*\|'
+    normalize:
+      format: cef
+      fields: {user: target_user, src_ip: sourceAddress}
+      constants: {category: other, action: other}
+      when:
+        - {path: act, is: '(?i)deliver', set: {outcome: success}}
+        - {path: act, is: '(?i)drop|bounce|abort|quarantin', set: {outcome: failure}}
+        - {path: message, is: '.', set: {action: other}}
+        - {path: ESAASVerdict, is: '(?i)positive|suspect', set: {category: threat, action: threat_detected, severity: low}}
+        - {path: ESAAVVerdict, is: '(?i)positive|virus', set: {category: threat, action: threat_detected, severity: medium}}
+        - {path: ESAAMPVerdict, is: '(?i)malicious', set: {category: threat, action: threat_detected, severity: high}}
+    samples:
+      - line: 'CEF:0|Cisco|C100V Email Security Virtual Appliance|14.0|ESA_CONSOLIDATED_LOG_EVENT|Consolidated Log Event|5|cs6Label=SDRRepScore cs6=Weak ESAASVerdict=SPAM_POSITIVE ESAAVVerdict=NEGATIVE ESAAMPVerdict=NOT_EVALUATED act=DROPPED sourceAddress=203.0.113.45 suser=bad@evil.example duser=alice@corp.example msg=Your invoice rt=1798193700000'
+        expect: {action: threat_detected, category: threat, outcome: failure, user: alice, src_ip: 203.0.113.45, severity: low}
+
+  - id: falco
+    title: Falco
+    vendor: Falco
+    product: Falco
+    covers: Suspicious behaviour in containers and hosts
+    detect: '"output_fields":\{'
+    normalize:
+      format: json
+      fields: {rule_name: rule, severity: priority, message: output, user: output_fields.user.name, process: output_fields.proc.name, command_line: output_fields.proc.cmdline, parent_process: output_fields.proc.pname, file_path: output_fields.fd.name, host: hostname}
+      value_map: {severity: {Emergency: critical, Alert: critical, Critical: critical, Error: high, Warning: medium, Notice: low, Informational: informational, Debug: informational}}
+      timestamp_field: time
+      constants: {category: process, action: process_start, outcome: success}
+      when:
+        - {path: tags, is: 'network', set: {category: threat, action: threat_detected}}
+        - {path: rule, is: '(?i)write|modify|file', set: {category: file, action: file_changed}}
+    samples:
+      - line: {hostname: node-1, output: 'A shell was spawned in a container (user=root container=web)', priority: Warning, rule: Terminal shell in container, source: syscall, tags: [container, shell, T1059], time: '2026-12-25T10:15:00.123456789Z', output_fields: {container.id: 3ad7b26ded6d, proc.cmdline: bash -i, proc.name: bash, proc.pname: runc, user.name: root}}
+        expect: {action: process_start, category: process, host: node-1, user: root, process: bash, command_line: bash -i, severity: medium, rule_name: Terminal shell in container}
+
+  - id: osquery
+    title: osquery results
+    vendor: osquery
+    product: osquery
+    covers: Rows that a scheduled query found or lost
+    detect: '"hostIdentifier":".*"(columns|snapshot|diffResults)":|"(columns|snapshot|diffResults)":.*"hostIdentifier":"'
+    normalize:
+      format: json
+      fields: {host: hostIdentifier, event_code: name, user: columns.username, process: columns.name, process_path: columns.path, command_line: columns.cmdline, file_hash: columns.sha256, src_ip: columns.local_address, dst_ip: columns.remote_address, dst_port: columns.remote_port}
+      timestamp_field: unixTime
+      constants: {category: system, action: other, outcome: success, severity: informational}
+      when:
+        - {path: columns.cmdline, is: '.', set: {category: process, action: process_start}}
+        - {path: columns.remote_address, is: '.', set: {category: network, action: connection_allowed}}
+    samples:
+      - line: {name: pack_ir_processes, hostIdentifier: ws-017, calendarTime: 'Fri Dec 25 10:15:00 2026 UTC', unixTime: 1798193700, epoch: 0, action: added, columns: {name: nc, path: /usr/bin/nc, cmdline: nc -lvp 4444, username: alice}}
+        expect: {action: process_start, host: ws-017, user: alice, process: nc, command_line: nc -lvp 4444, event_code: pack_ir_processes}

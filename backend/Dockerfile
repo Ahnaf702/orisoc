@@ -1,4 +1,4 @@
-# Build context: the repository root (the image also needs migrations and rules).
+# Build context: the repository root (the image also needs migrations, rules and integrations).
 # PYTHON_IMAGE can point to a mirror, or to a base image that trusts a company CA.
 ARG PYTHON_IMAGE=python:3.12-slim
 FROM ${PYTHON_IMAGE}
@@ -12,6 +12,8 @@ RUN pip install --require-hashes -r requirements.lock
 COPY clickhouse/migrations /srv/clickhouse/migrations
 COPY postgres/migrations /srv/postgres/migrations
 COPY rules /srv/rules
+COPY normalizers /srv/normalizers
+COPY integrations /srv/integrations
 COPY backend/app ./app
 
 RUN groupadd --gid 10001 app \

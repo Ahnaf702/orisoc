@@ -56,6 +56,11 @@ class SourceInput(BaseModel):
     # An alert is raised when nothing arrives for this long. 0 turns that off.
     silent_minutes: int = Field(default=0, ge=0, le=43_200)
     is_enabled: bool = True
+    # The entry of the integration catalog that this source belongs to.
+    integration: str = Field(default="", max_length=80, pattern=r"^[a-z0-9-]*$")
+    # For webhooks: the header with the HMAC-SHA256 of the body, and the credential with its secret.
+    signature_header: str = Field(default="", max_length=60, pattern=r"^[A-Za-z0-9-]*$")
+    signature_secret: str = Field(default="", max_length=100, pattern=r"^[A-Za-z0-9_.-]*$")
 
     @field_validator("senders")
     @classmethod
@@ -80,6 +85,8 @@ class SourceInput(BaseModel):
             raise ValueError("a syslog source needs the addresses that send to it")
         if self.name == UNASSIGNED:
             raise ValueError("this name is reserved")
+        if bool(self.signature_header) != bool(self.signature_secret):
+            raise ValueError("a signature needs both the header and the credential")
         return self
 
 
@@ -122,7 +129,7 @@ class CustomParserRecord(CustomParserInput):
 
 _COLUMNS = ["id", "name", "parser", "transport", "senders", "timezone", "retention_days",
             "silent_minutes", "key_hash", "key_hint", "is_enabled", "is_deleted", "updated_by",
-            "updated_at", "version"]  # fmt: skip
+            "updated_at", "version", "integration", "signature"]  # fmt: skip
 _PARSER_COLUMNS = ["name", "description", "definition", "is_deleted", "updated_by", "updated_at",
                    "version"]  # fmt: skip
 
@@ -157,10 +164,14 @@ class SourceService:
 
     def _rows(self) -> list[dict[str, Any]]:
         fields = ", ".join(c for c in _COLUMNS if c not in ("is_deleted", "version"))
-        return self.db.query(
+        rows = self.db.query(
             f"SELECT {fields} FROM {self.table} FINAL WHERE is_deleted = false ORDER BY name",
             account="rw",
         ).dicts()
+        for row in rows:
+            header, _, secret = row.pop("signature").partition(" ")
+            row.update(signature_header=header, signature_secret=secret)
+        return rows
 
     def all(self) -> list[LogSource]:
         activity = {
@@ -254,7 +265,8 @@ class SourceService:
     ) -> None:  # fmt: skip
         row = [source_id, d.name, d.parser, d.transport, d.senders, d.timezone, d.retention_days,
                d.silent_minutes, key_hash, hint, d.is_enabled, deleted, actor, datetime.now(UTC),
-               time.time_ns()]  # fmt: skip
+               time.time_ns(), d.integration,
+               f"{d.signature_header} {d.signature_secret}".strip()]  # fmt: skip
         self.db.insert(self.table, [row], _COLUMNS)
 
     def apply_retention(self, source: LogSource) -> None:
@@ -362,15 +374,16 @@ class PipelineRuntime:
 
     def _load_config(self) -> None:
         rows = self.db.query(
-            "SELECT name, parser, transport, senders, timezone, retention_days, key_hash "
-            f"FROM {self.db.app}.log_sources FINAL WHERE is_deleted = false AND is_enabled = true",
+            "SELECT name, parser, transport, senders, timezone, retention_days, key_hash, "
+            f"signature FROM {self.db.app}.log_sources FINAL "
+            "WHERE is_deleted = false AND is_enabled = true",
             account=self.account,
         ).dicts()
         syslog, keys = [], {}
         for row in rows:
             source = Source(
                 row["name"], row["parser"], row["timezone"], row["retention_days"],
-                tuple(ipaddress.ip_network(n) for n in row["senders"]),
+                tuple(ipaddress.ip_network(n) for n in row["senders"]), row["signature"],
             )  # fmt: skip
             if row["transport"] == "http":
                 keys[row["key_hash"]] = source

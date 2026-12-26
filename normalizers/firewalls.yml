@@ -1,0 +1,373 @@
+# Firewalls and VPN gateways.
+profiles:
+  - id: checkpoint
+    title: Check Point Log Exporter
+    vendor: Check Point
+    product: Quantum Security Gateway
+    covers: Firewall decisions, IPS, URL filtering, administrator logons (syslog format of Log Exporter)
+    detect: '\bCheckPoint \d+ - \[|product:"(VPN-1|SmartConsole|SmartDefense|URL Filtering|Application Control|Anti-Bot|Anti-Virus|Threat Emulation)'
+    normalize:
+      format: key_value
+      extract:
+        message:
+          - '\baction:"(?P<verdict>[^"]*)"'
+          - '\bsrc:"(?P<src_ip>[^"]*)"'
+          - '\bdst:"(?P<dst_ip>[^"]*)"'
+          - '\bs_port:"(?P<src_port>\d+)"'
+          - '\bservice:"(?P<dst_port>\d+)"'
+          - '\bproto:"(?P<protocol>[^"]*)"'
+          - '\borigin:"(?P<gateway>[^"]*)"'
+          - '\bproduct:"(?P<blade>[^"]*)"'
+          - '\brule_name:"(?P<rule_name>[^"]*)"'
+          - '\b(?:src_user_name|user|administrator):"(?P<user>[^"]*)"'
+          - '\bprotection_name:"(?P<protection>[^"]*)"'
+          - '\bresource:"(?P<url>[^"]*)"'
+          - '\btime:"(?P<at>\d+)"'
+          - '\bseverity:"(?P<severity>[^"]*)"'
+          - '\boperation:"(?P<operation>[^"]*)"'
+      fields: {product: blade, host: gateway}
+      timestamp_field: at
+      constants: {category: network}
+      value_map: {protocol: {'6': tcp, '17': udp, '1': icmp}, severity: {'0': informational, '1': low, '2': medium, '3': high, '4': critical}}
+      when:
+        - {path: verdict, is: '(?i)^(accept|allow|decrypt|encrypt)', set: {action: connection_allowed, outcome: success}}
+        - {path: verdict, is: '(?i)^(drop|reject|block)', set: {action: connection_denied, outcome: failure}}
+        - {path: protection, is: '.', set: {category: threat, action: threat_detected}}
+        - {path: verdict, is: '(?i)^prevent', set: {outcome: failure}}
+        - {path: operation, is: '(?i)log in', set: {category: authentication, action: logon, outcome: success}}
+        - {path: operation, is: '(?i)(modify|create|delete|install policy)', set: {category: configuration, action: config_changed, outcome: success}}
+    samples:
+      - line: '<134>1 2026-12-25T10:15:00Z cp-mgmt CheckPoint 18160 - [action:"Drop"; flags:"400644"; ifdir:"inbound"; ifname:"eth1"; loguid:"{0x1,0x2}"; origin:"10.0.0.1"; time:"1798193700"; product:"VPN-1 & FireWall-1"; dst:"10.0.1.10"; proto:"6"; rule_name:"Cleanup rule"; s_port:"51515"; service:"22"; src:"203.0.113.45"]'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, rule_name: Cleanup rule, host: 10.0.0.1}
+      - line: '<134>1 2026-12-25T10:15:00Z cp-mgmt CheckPoint 18160 - [action:"Accept"; origin:"10.0.0.1"; time:"1798193700"; administrator:"alice"; operation:"Log In"; product:"SmartConsole"]'
+        expect: {action: logon, outcome: success, user: alice, product: SmartConsole}
+
+  - id: juniper_srx
+    title: Juniper SRX structured log
+    vendor: Juniper Networks
+    product: SRX Series
+    covers: Sessions that were created, closed or denied, IDP attacks, web filter, logons
+    detect: '\bRT_(FLOW|IDP|UTM|SCREEN|AAMW)\b'
+    normalize:
+      format: key_value
+      extract:
+        message: ['(?P<event_code>(?:RT_FLOW|IDP|WEBFILTER|RT_SCREEN|AAMW|ANTI)[A-Z_]*_[A-Z_]+)']
+      fields:
+        src_ip: source-address
+        dst_ip: destination-address
+        src_port: source-port
+        dst_port: destination-port
+        protocol: protocol-id
+        rule_name: policy-name
+        user: username
+        bytes_out: bytes-from-client
+        bytes_in: bytes-from-server
+        url: url
+      constants: {category: network}
+      value_map: {protocol: {'6': tcp, '17': udp, '1': icmp}}
+      when:
+        - {path: message, is: 'SESSION_CREATE', set: {action: connection_allowed, outcome: success}}
+        - {path: message, is: 'SESSION_CLOSE', set: {action: connection_closed, outcome: success}}
+        - {path: message, is: 'SESSION_DENY', set: {action: connection_denied, outcome: failure}}
+        - {path: message, is: '(IDP|SCREEN|AAMW|ANTI_VIRUS|VIRUS)', set: {category: threat, action: threat_detected, severity: medium}}
+        - {path: message, is: 'WEBFILTER_URL_BLOCKED', set: {category: web, action: web_request, outcome: failure}}
+    samples:
+      - line: '<14>1 2026-12-25T10:15:00.000Z srx-edge RT_FLOW - RT_FLOW_SESSION_DENY [junos@2636.1.1.1.2.129 source-address="203.0.113.45" source-port="51515" destination-address="10.0.1.10" destination-port="22" service-name="junos-ssh" protocol-id="6" policy-name="deny-all" source-zone-name="untrust"] RT_FLOW_SESSION_DENY session denied 203.0.113.45/51515->10.0.1.10/22'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, rule_name: deny-all, host: srx-edge}
+
+  - id: sonicwall
+    title: SonicWall SonicOS
+    vendor: SonicWall
+    product: SonicOS
+    covers: Connections, denied packets, attacks, administrator and VPN logons
+    detect: '\bid=\S+ sn=[0-9A-Fa-f]{12} time="'
+    normalize:
+      format: key_value
+      extract:
+        src: ['^(?P<src_ip>\[?[0-9a-fA-F.:]+?\]?)(?::(?P<src_port>\d+))?(?::X\d+.*)?$']
+        dst: ['^(?P<dst_ip>\[?[0-9a-fA-F.:]+?\]?)(?::(?P<dst_port>\d+))?(?::X\d+.*)?$']
+        proto: ['^(?P<protocol>[a-z0-9]+)']
+        time: ['^(?P<at>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)']
+      fields: {message: msg, event_code: m, user: usr, host: fw, bytes_out: sent, bytes_in: rcvd, rule_name: rule, url: arg}
+      timestamp_field: at
+      constants: {category: network}
+      value_map: {}
+      when:
+        - {path: msg, is: '(?i)connection opened|allow', set: {action: connection_allowed, outcome: success}}
+        - {path: msg, is: '(?i)connection closed', set: {action: connection_closed, outcome: success}}
+        - {path: msg, is: '(?i)drop|den(y|ied)|block', set: {action: connection_denied, outcome: failure}}
+        - {path: msg, is: '(?i)attack|flood|spoof|intrusion|virus|malware|port scan', set: {category: threat, action: threat_detected, severity: medium}}
+        - {path: msg, is: '(?i)login (allowed|successful)', set: {category: authentication, action: logon, outcome: success}}
+        - {path: msg, is: '(?i)login (denied|failed)|incorrect password', set: {category: authentication, action: logon, outcome: failure}}
+    samples:
+      - line: '<134>id=firewall sn=18B1690729A8 time="2026-12-25 10:15:00 UTC" fw=203.0.113.1 pri=6 c=262144 m=98 msg="Connection Opened" n=1 src=10.0.5.20:51515:X0:ws-017 dst=198.51.100.23:443:X1 proto=tcp/https sent=52'
+        expect: {action: connection_allowed, outcome: success, src_ip: 10.0.5.20, src_port: 51515, dst_ip: 198.51.100.23, dst_port: 443, protocol: tcp}
+      - line: '<129>id=firewall sn=18B1690729A8 time="2026-12-25 10:15:00 UTC" fw=203.0.113.1 pri=1 c=32 m=30 msg="Administrator login denied due to bad credentials" n=2 usr="admin" src=203.0.113.45:0:X1 dst=203.0.113.1:443:X1 proto=tcp/https'
+        expect: {action: logon, outcome: failure, user: admin, src_ip: 203.0.113.45}
+
+  - id: watchguard
+    title: WatchGuard Firebox
+    vendor: WatchGuard
+    product: Firebox
+    covers: Allowed and denied traffic, proxies, logons
+    detect: 'msg_id="[0-9A-F]{4}-[0-9A-F]{4}"'
+    normalize:
+      format: key_value
+      extract:
+        message:
+          - '(?P<verdict>Allow|Deny) (?P<in_if>\S+) (?P<out_if>\S+) (?:\d+ )?(?P<protocol>tcp|udp|icmp|igmp)(?: \d+){0,2} (?P<src_ip>[0-9a-fA-F.:]+) (?P<dst_ip>[0-9a-fA-F.:]+)(?: (?P<src_port>\d+) (?P<dst_port>\d+))?'
+          - '\((?P<rule_name>[^()]+-\d\d)\)'
+          - '(?P<who>[Uu]ser (?P<user>[^\s@]+)(?:@\S+)? from (?P<from>[0-9.]+))'
+          - ' from (?P<src_ip>[0-9.]+) (?:log in attempt was rejected|logged in)'
+      fields: {event_code: msg_id, user: src_user}
+      constants: {category: network}
+      when:
+        - {path: verdict, is: '^Allow', set: {action: connection_allowed, outcome: success}}
+        - {path: verdict, is: '^Deny', set: {action: connection_denied, outcome: failure}}
+        - {path: message, is: '(?i)log in attempt was rejected|login failed', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: message, is: '(?i) logged in', set: {category: authentication, action: logon, outcome: success}}
+        - {path: msg, is: '(?i)IPS|virus|attack|botnet', set: {category: threat, action: threat_detected, severity: medium}}
+    samples:
+      - line: '<140>Dec 25 10:15:00 fbx-hq D0FE00A1B2C3 (2026-12-25T10:15:00) firewall: msg_id="3000-0148" Deny 0-External Firebox 40 tcp 20 128 203.0.113.45 10.0.1.10 51515 22 offset 5 S 4139 win 3225 (Unhandled External Packet-00)'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_ip: 10.0.1.10, dst_port: 22, protocol: tcp, rule_name: Unhandled External Packet-00, event_code: 3000-0148}
+
+  - id: sophos_firewall
+    title: Sophos Firewall
+    vendor: Sophos
+    product: Firewall
+    covers: Firewall rules, IPS, antivirus, web filter, logons, system events
+    detect: '\bdevice(_name)?="[^"]*" .*\blog_type="'
+    normalize:
+      format: key_value
+      fields: {host: device_name, src_ip: src_ip, user: user_name, rule_name: fw_rule_name, event_code: log_id, bytes_out: sent_bytes, bytes_in: recv_bytes, severity: priority, url: url, src_country: src_country_code, dst_country: dst_country_code, http_status: httpresponsecode}
+      timestamp_field: date time
+      constants: {category: network}
+      extract:
+        message: ['\bsrc_country="(?P<src_country>[^"]*)"', '\btimestamp="(?P<date>\d{4}-\d\d-\d\d)T(?P<time>\d\d:\d\d:\d\d)']
+      value_map: {severity: {Information: informational, Notice: informational, Warning: low, Error: medium, Critical: high, Alert: high, Emergency: critical}}
+      when:
+        - {path: log_subtype, is: '^Allowed', set: {action: connection_allowed, outcome: success}}
+        - {path: log_subtype, is: '^(Denied|Drop|Blocked)', set: {action: connection_denied, outcome: failure}}
+        - {path: log_type, is: '^(IDP|IPS|Anti-?Virus|ATP|Sandbox|Anti-?Spam)', set: {category: threat, action: threat_detected}}
+        - {path: log_type, is: '^Content Filtering', set: {category: web, action: web_request}}
+        - {path: log_subtype, is: '^Authentication', set: {category: authentication, action: logon}}
+        - {path: status, is: '^Successful', set: {outcome: success}}
+        - {path: status, is: '^Failed', set: {outcome: failure}}
+        - {path: log_subtype, is: '^Admin', set: {category: configuration, action: config_changed}}
+        - {path: message, is: '(?i)log_subtype="Admin".*log(ged)? ?in', set: {category: authentication, action: logon}}
+    samples:
+      - line: '<30>device="SFW" date=2026-12-25 time=10:15:00 timezone="UTC" device_name="XGS2100" device_id=X21001 log_id=010102600002 log_type="Firewall" log_component="Firewall Rule" log_subtype="Denied" status="Deny" priority=Information duration=0 fw_rule_id=0 fw_rule_name="Block all" user_name="" src_ip=203.0.113.45 src_country_code=NLD dst_ip=10.0.1.10 protocol="TCP" src_port=51515 dst_port=3389 sent_bytes=0 recv_bytes=0'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 3389, protocol: tcp, rule_name: Block all, host: xgs2100}
+      - line: '<30>device="SFW" date=2026-12-25 time=10:15:00 timezone="UTC" device_name="XGS2100" log_id=062910617702 log_type="Event" log_component="SSL VPN Authentication" log_subtype="Authentication" status="Failed" priority=Notice user_name="alice" src_ip=203.0.113.45 message="User alice failed to login to SSLVPN"'
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, category: authentication}
+
+  - id: mikrotik
+    title: MikroTik RouterOS
+    vendor: MikroTik
+    product: RouterOS
+    covers: Firewall log rules, logons, configuration changes
+    detect: '(firewall,info |system,(error,critical|info,account|info) |(forward|input|output): in:\S+ out:)|user \S+ logged (in|out) from \S+ via (winbox|ssh|web|api|telnet|local)'
+    normalize:
+      format: regex
+      pattern: '(?P<text>.+)'
+      extract:
+        text:
+          - '(?P<chain>forward|input|output): in:(?P<in_interface>\S+) out:(?P<out_interface>[^,]+),'
+          - 'proto (?P<protocol>[A-Za-z0-9]+)[^,]*, (?P<src_ip>[0-9.]+)(?::(?P<src_port>\d+))?->(?P<dst_ip>[0-9.]+)(?::(?P<dst_port>\d+))?'
+          - 'user (?P<user>\S+) (?:logged (?:in|out) )?from (?P<src_ip>[0-9A-Fa-f.:]+) via (?P<service>\S+)'
+          - '^(?:firewall,info )?(?P<rule_name>[A-Za-z][\w -]*?) (?:forward|input|output): in:'
+          - 'changed by (?P<user>\S+)$'
+      constants: {category: system, action: other}
+      when:
+        - {path: chain, is: '.', set: {category: network, action: connection_allowed, outcome: success}}
+        - {path: rule_name, is: '(?i)drop|deny|block|reject', set: {action: connection_denied, outcome: failure}}
+        - {path: text, is: 'login failure for user', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: text, is: ' logged in from ', set: {category: authentication, action: logon, outcome: success}}
+        - {path: text, is: ' logged out from ', set: {category: authentication, action: logoff, outcome: success}}
+        - {path: text, is: '(?i)(changed|added|removed) by \S+$', set: {category: configuration, action: config_changed, outcome: success}}
+    samples:
+      - line: '<134>Dec 25 10:15:00 mt-core firewall,info DROP-WAN input: in:ether1 out:(unknown 0), src-mac 00:11:22:33:44:55, proto TCP (SYN), 203.0.113.45:51515->203.0.113.1:22, len 60'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, rule_name: DROP-WAN, host: mt-core}
+      - line: '<131>Dec 25 10:15:00 mt-core system,error,critical login failure for user admin from 203.0.113.45 via ssh'
+        expect: {action: logon, outcome: failure, user: admin, src_ip: 203.0.113.45, category: authentication}
+
+  - id: pfsense
+    title: pfSense and OPNsense packet filter
+    vendor: Netgate
+    product: pfSense
+    covers: Passed and blocked packets (filterlog), for IPv4 and IPv6 with TCP, UDP and ICMP
+    detect: '\bfilterlog(\[\d+\])?: ?\d*,|\bfilterlog \d+ - (\[.*\] )?\d*,'
+    normalize:
+      format: regex
+      pattern: '^(?P<rule>\d*),[^,]*,[^,]*,(?P<tracker>[^,]*),(?P<interface>[^,]*),(?P<reason>[^,]*),(?P<verdict>pass|block|reject|match),(?P<way>in|out),(?P<ip>[46]),(?P<rest>.*)$'
+      extract:
+        rest:
+          - '^[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(?P<number>\d+),(?P<protocol>[a-z0-9]+),(?P<length>\d+),(?P<src_ip>[0-9.]+),(?P<dst_ip>[0-9.]+)(?:,(?P<src_port>\d+),(?P<dst_port>\d+))?'
+          - '^[^,]*,[^,]*,[^,]*,(?P<protocol>[A-Za-z0-9-]+),\d+,(?P<length>\d+),(?P<src_ip>[0-9a-fA-F:]+),(?P<dst_ip>[0-9a-fA-F:]+)(?:,(?P<src_port>\d+),(?P<dst_port>\d+))?'
+      fields: {rule_name: tracker}
+      constants: {category: network}
+      when:
+        - {path: verdict, is: '^pass', set: {action: connection_allowed, outcome: success}}
+        - {path: verdict, is: '^(block|reject)', set: {action: connection_denied, outcome: failure}}
+    samples:
+      - line: '<134>Dec 25 10:15:00 gw1 filterlog[43210]: 5,,,1000000103,igb0,match,block,in,4,0x0,,64,12345,0,DF,6,tcp,60,203.0.113.45,10.0.1.10,51515,22,0,S,1234567,,64240,,mss'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_ip: 10.0.1.10, dst_port: 22, protocol: tcp, host: gw1}
+      - line: '<134>Dec 25 10:15:00 gw1 filterlog[43210]: 7,,,1000000105,igb1,match,pass,out,6,0x00,0x00000,64,udp,17,72,2001:db8::5,2001:db8::1,51515,53,72'
+        expect: {action: connection_allowed, src_ip: '2001:db8::5', dst_port: 53, protocol: udp}
+
+  - id: cisco_meraki
+    title: Cisco Meraki MX, MR and MS
+    vendor: Cisco
+    product: Meraki
+    covers: Flows, visited addresses, VPN and wireless events, security events
+    detect: '\b1 \d{10}\.\d+ \S+ (flows|urls|events|security_event|ids-alerts|firewall|airmarshal_events|ip_flow_start|ip_flow_end|vpn_firewall|cellular_firewall|bridge_anyconnect_client_vpn_firewall)\b'
+    normalize:
+      format: regex
+      pattern: '\b1 (?P<at>\d{10}\.\d+) (?P<device>\S+) (?P<kind>\S+) (?P<rest>.*)$'
+      extract:
+        rest:
+          - '\bsrc=(?P<src_ip>[0-9A-Fa-f.]+)(?::(?P<src_port>\d+))?'
+          - '\bdst=(?P<dst_ip>[0-9A-Fa-f.]+)(?::(?P<dst_port>\d+))?'
+          - '\bsport=(?P<src_port>\d+)'
+          - '\bdport=(?P<dst_port>\d+)'
+          - '\bprotocol=(?P<protocol>[a-z0-9]+)'
+          - 'pattern: (?P<verdict>allow|deny|0|1)\b'
+          - '^(?P<verdict>allow|deny) src='
+          - 'request: (?P<http_method>[A-Z]+|UNKNOWN) (?P<url>\S+)'
+          - '\bmessage: (?P<rule_name>.+)$'
+          - '\bsignature=(?P<event_code>\S+)'
+          - "\\buser[ =:]+'?(?P<user>[^'\\s]+)'?"
+          - '\bidentity=''?(?P<user>[^''\s]+)'
+      fields: {host: device}
+      timestamp_field: at
+      constants: {category: system, action: other}
+      when:
+        - {path: kind, is: '(flow|firewall)', set: {category: network, action: connection_allowed, outcome: success}}
+        - {path: verdict, is: '^(deny|1)$', set: {action: connection_denied, outcome: failure}}
+        - {path: kind, is: '^urls', set: {category: web, action: web_request, outcome: success}}
+        - {path: kind, is: '^(security_event|ids-alerts)', set: {category: threat, action: threat_detected, severity: medium}}
+        - {path: rest, is: 'type=vpn_registry|client_vpn_connect|anyconnect_vpn_connect|8021x_eap_success', set: {category: authentication, action: logon, outcome: success}}
+        - {path: rest, is: '8021x_eap_failure|anyconnect_vpn_auth_failure', set: {category: authentication, action: logon, outcome: failure}}
+    samples:
+      - line: '<134>1 1798193700.123456789 MX84-HQ flows src=203.0.113.45 dst=10.0.1.10 mac=00:18:0A:00:00:01 protocol=tcp sport=51515 dport=3389 pattern: deny all'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 3389, protocol: tcp, host: mx84-hq}
+      - line: '<134>1 1798193700.123456789 MX84-HQ security_event ids_alerted signature=1:28423:1 priority=1 timestamp=1798193700.12 dhost=00:18:0A:00:00:01 direction=ingress protocol=tcp/ip src=203.0.113.45:80 dst=10.0.1.10:51515 message: EXPLOIT-KIT Multiple exploit kit single digit exe detection'
+        expect: {action: threat_detected, category: threat, src_ip: 203.0.113.45, event_code: '1:28423:1'}
+
+  - id: huawei
+    title: Huawei USG firewalls and network devices
+    vendor: Huawei
+    product: USG and VRP
+    covers: Policy decisions, logons and configuration commands (VRP log format)
+    detect: '%%\d\d[A-Z][A-Z0-9_]*/\d/[A-Z][A-Za-z0-9_]*\('
+    normalize:
+      format: regex
+      pattern: '%%\d\d(?P<module>[A-Z][A-Z0-9_]*)/(?P<level>\d)/(?P<event_code>[A-Za-z0-9_]+)\([A-Za-z]\)(?:\[\d+\])?: ?(?P<rest>.*)$'
+      extract:
+        rest:
+          - '(?i)\bsource-?ip(?:address)?=(?P<src_ip>[0-9A-Fa-f.:]+)'
+          - '(?i)\b(?:destination|dest)-?ip(?:address)?=(?P<dst_ip>[0-9A-Fa-f.:]+)'
+          - '(?i)\bsource-port=(?P<src_port>\d+)'
+          - '(?i)\bdestination-port=(?P<dst_port>\d+)'
+          - '(?i)\bprotocol=(?P<protocol>\w+)'
+          - '(?i)\bpolicy(?:-name)?=(?P<rule_name>[^,;]+)'
+          - '(?i)\buser(?:-?name)?=(?P<user>[^,;)\s]+)'
+          - '(?i)\b(?:ip(?:address)?|srcip)=(?P<src_ip>[0-9A-Fa-f.:]+)'
+          - '(?i)\bcommand="(?P<command_line>[^"]*)"'
+      constants: {category: network, action: other}
+      value_map: {protocol: {'6': tcp, '17': udp, '1': icmp}}
+      when:
+        - {path: event_code, is: 'POLICYPERMIT|SESSION_CREATE', set: {action: connection_allowed, outcome: success}}
+        - {path: event_code, is: 'POLICYDENY|PACKET_?DENY', set: {action: connection_denied, outcome: failure}}
+        - {path: module, is: '^(IPS|AV|ATK|ADDR|THREAT|CNC)$', set: {category: threat, action: threat_detected, severity: medium}}
+        - {path: event_code, is: '(?i)LOGIN(_?SUCC\w*)?$|LOGINSUCCESS', set: {category: authentication, action: logon, outcome: success}}
+        - {path: event_code, is: '(?i)LOGIN_?FAIL|AUTH_?FAIL|LOGINFAILED', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: event_code, is: '^CMDRECORD', set: {category: configuration, action: config_changed, outcome: success}}
+    samples:
+      - line: '<190>Dec 25 2026 10:15:00 USG-HQ %%01POLICY/6/POLICYDENY(l):vsys=public, protocol=6, source-ip=203.0.113.45, source-port=51515, destination-ip=10.0.1.10, destination-port=22, time=2026/12/25 10:15:00, source-zone=untrust, destination-zone=trust, rule-name=default.'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, event_code: POLICYDENY, host: usg-hq}
+      - line: '<188>Dec 25 2026 10:15:00 core-sw %%01SSH/4/SSH_LOGINFAIL(s)[12]:The SSH login failed. (UserName=admin, IPAddress=203.0.113.45, Reason=wrong password)'
+        expect: {action: logon, outcome: failure, user: admin, src_ip: 203.0.113.45}
+
+  - id: vmware_nsx
+    title: VMware NSX distributed firewall
+    vendor: VMware
+    product: NSX
+    covers: Allowed and dropped traffic between virtual machines
+    detect: '\bINET6? (match|TERM|memory) (PASS|DROP|REJECT|PUNT) '
+    normalize:
+      format: regex
+      pattern: 'INET6? (?P<reason>\S+) (?P<verdict>PASS|DROP|REJECT|PUNT) (?P<rule_name>\S+) (?P<way>IN|OUT) (?P<length>\d+) (?P<protocol>\w+) (?P<src_ip>[0-9a-fA-F.:]+?)(?:/(?P<src_port>\d+))?->(?P<dst_ip>[0-9a-fA-F.:]+?)(?:/(?P<dst_port>\d+))?(?: |$)'
+      constants: {category: network}
+      when:
+        - {path: verdict, is: 'PASS', set: {action: connection_allowed, outcome: success}}
+        - {path: verdict, is: 'DROP|REJECT', set: {action: connection_denied, outcome: failure}}
+    samples:
+      - line: '<14>2026-12-25T10:15:00.123Z esx-07 dfwpktlogs: 12345 INET match DROP domain-c8/1005 IN 60 TCP 10.0.5.20/51515->10.0.1.10/3389 S'
+        expect: {action: connection_denied, outcome: failure, src_ip: 10.0.5.20, dst_port: 3389, protocol: tcp, rule_name: domain-c8/1005}
+
+  - id: kerio_control
+    title: Kerio Control filter log
+    vendor: Kerio
+    product: Kerio Control
+    covers: Permitted and dropped packets
+    detect: '\] (PERMIT|DROP|DENY) "[^"]*" (packet|connection) (from|to) '
+    normalize:
+      format: regex
+      pattern: '\[(?P<at>\d\d/[A-Z][a-z]{2}/\d{4} \d\d:\d\d:\d\d)\] (?P<verdict>PERMIT|DROP|DENY) "(?P<rule_name>[^"]*)" (?:packet|connection) (?:from|to) (?P<interface>[^,]+), proto:(?P<protocol>\w+), .*?(?P<src_ip>[0-9.]+):?(?P<src_port>\d+)? -> (?P<dst_ip>[0-9.]+):?(?P<dst_port>\d+)?'
+      timestamp_field: at
+      timestamp_format: '%d/%b/%Y %H:%M:%S'
+      constants: {category: network}
+      when:
+        - {path: verdict, is: 'PERMIT', set: {action: connection_allowed, outcome: success}}
+        - {path: verdict, is: 'DROP|DENY', set: {action: connection_denied, outcome: failure}}
+    samples:
+      - line: '<134>Dec 25 10:15:00 kerio1 kcontrol: [25/Dec/2026 10:15:00] DROP "Block other traffic" packet from WAN, proto:TCP, len:60, 203.0.113.45:51515 -> 10.0.1.10:22, flags:[ SYN ], seq:1 ack:0, win:64240, tcplen:0'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, rule_name: Block other traffic}
+
+  - id: radware_defensepro
+    title: Radware DefensePro
+    vendor: Radware
+    product: DefensePro
+    covers: Attacks that were seen or dropped (native syslog format)
+    detect: '\bDefensePro: \d\d-\d\d-\d{4} \d\d:\d\d:\d\d '
+    normalize:
+      format: regex
+      pattern: 'DefensePro: (?P<day>\d\d-\d\d-\d{4} \d\d:\d\d:\d\d) (?P<level>\w+) (?P<event_code>\d+) (?P<kind>\S+) "(?P<rule_name>[^"]*)" (?P<protocol>\w+) (?P<src_ip>[0-9a-fA-F.:]+) (?P<src_port>\d+) (?P<dst_ip>[0-9a-fA-F.:]+) (?P<dst_port>\d+) (?P<rest>.*)$'
+      fields: {severity: level}
+      timestamp_field: day
+      timestamp_format: '%d-%m-%Y %H:%M:%S'
+      constants: {category: threat, action: threat_detected}
+      when:
+        - {path: rest, is: '\b(drop|reset|reject|quarantine)\b', set: {outcome: failure}}
+        - {path: rest, is: '\b(forward)\b', set: {outcome: success}}
+        - {path: rest, is: '\bhigh\b', set: {severity: high}}
+    samples:
+      - line: '<132>Dec 25 10:15:00 dp-1 DefensePro: 25-12-2026 10:15:00 WARNING 720 SynFlood "SYN Flood HTTP" TCP 203.0.113.45 0 10.0.1.10 80 1 Regular "web-policy" ongoing 1200 800 N/A 0 N/A high drop FFFFFFFF-0000-0000-0001-000000000001'
+        expect: {action: threat_detected, category: threat, src_ip: 203.0.113.45, dst_port: 80, severity: high, outcome: failure, rule_name: SYN Flood HTTP}
+
+  - id: openvpn
+    title: OpenVPN server
+    vendor: OpenVPN
+    product: OpenVPN
+    covers: Logons, failed logons and the end of connections
+    detect: '(?i)\bopenvpn\b.*(AUTH|Peer Connection Initiated|verification (failed|succeeded)|client-instance exiting|VERIFY ERROR)'
+    normalize:
+      format: regex
+      pattern: '(?P<text>.+)'
+      extract:
+        text:
+          - '(?:^|[ /])(?P<src_ip>\d{1,3}(?:\.\d{1,3}){3}):(?P<src_port>\d+) '
+          - '^(?P<user>[A-Za-z0-9_.@-]+)/\d'
+          - "username '(?P<user>[^']+)'"
+          - '\[(?P<user>[^\]]+)\] Peer Connection Initiated'
+      constants: {category: authentication, action: other, process: openvpn}
+      when:
+        - {path: text, is: 'Peer Connection Initiated|verification succeeded', set: {action: logon, outcome: success}}
+        - {path: text, is: '(?i)verification failed|AUTH_FAILED|VERIFY ERROR|TLS Auth Error', set: {action: logon, outcome: failure}}
+        - {path: text, is: 'client-instance exiting', set: {action: logoff, outcome: success}}
+    samples:
+      - line: "<37>Dec 25 10:15:00 vpn1 openvpn[812]: 203.0.113.45:51515 TLS Auth Error: Auth Username/Password verification failed for peer"
+        expect: {action: logon, outcome: failure, src_ip: 203.0.113.45, host: vpn1}
+      - line: "<37>Dec 25 10:15:00 vpn1 openvpn[812]: 203.0.113.45:51515 [alice] Peer Connection Initiated with [AF_INET]203.0.113.45:51515"
+        expect: {action: logon, outcome: success, user: alice, src_ip: 203.0.113.45}

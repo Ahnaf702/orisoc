@@ -96,6 +96,7 @@ class CollectorSettings(ServiceSettings):
     syslog_tls_key: str = ""
     syslog_tls_client_ca: str = ""
     collector_accept_unknown: bool = True
+    plugins_dir: Path = Path("/plugins")
     collector_batch_rows: int = Field(default=5000, ge=1, le=50_000)
     collector_flush_seconds: float = Field(default=1.0, gt=0, le=60)
     collector_max_buffer: int = Field(default=100_000, ge=1000)
@@ -106,6 +107,10 @@ class CollectorSettings(ServiceSettings):
 
 class IntelSettings(ServiceSettings, PostgresSettings):
     """Threat intelligence and notifications. Everything here is off until it is configured."""
+
+    # Encrypts passwords that were typed in the console. See app/services/credentials.py.
+    credentials_key: SecretStr = SecretStr("")
+    plugins_dir: Path = Path("/plugins")
 
     virustotal_api_key: SecretStr = SecretStr("")
     virustotal_base_url: str = "https://www.virustotal.com/api/v3"

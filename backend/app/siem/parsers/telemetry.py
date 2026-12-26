@@ -53,6 +53,45 @@ class FlowParser(Parser):
 
 
 @register
+class SnmpPollParser(Parser):
+    name, title = "snmp_poll", "SNMP values of a device"
+    product = "SNMP"
+    sample = (
+        '{"snmp_poll":"changed","agent":"10.0.9.9","timestamp":"2026-12-25T10:15:00Z",'
+        '"values":{"name":"sw-core-1","uptime":"8640000"},'
+        '"changed":{"interface_status.7":["1","2"]}}'
+    )
+
+    def matches(self, message: str, record: Record | None, env: Envelope) -> bool:
+        return record is not None and "snmp_poll" in record
+
+    def parse(self, message: str, record: Record | None, env: Envelope) -> Parsed | None:
+        if record is None or "snmp_poll" not in record:
+            return None
+        state, agent = str(record["snmp_poll"]), str(record.get("agent") or env.sender)
+        values, changed = dict(record.get("values") or {}), dict(record.get("changed") or {})
+        name = str(values.get("name") or agent)
+        text = {
+            "failed": f"{agent} does not answer over SNMP: {record.get('error', '')}",
+            "changed": f"{len(changed)} watched values of {name} changed: "
+            + ", ".join(f"{k} from {v[0]} to {v[1]}" for k, v in list(changed.items())[:5]),
+        }.get(state, f"SNMP values of {name}")
+        event = base(env, self, text)
+        # 2 is "down" in ifOperStatus, the column that is watched by default.
+        down = any(k.startswith("interface_status.") and v[1] == "2" for k, v in changed.items())
+        event.update(
+            category="configuration" if state == "changed" else "system",
+            action="config_changed" if state == "changed" else "other",
+            outcome="failure" if state == "failed" else "success",
+            severity="low" if state == "failed" or down else "informational",
+            event_code=f"snmp_{state}", host=name,
+            timestamp=parse_time(record.get("timestamp")) or env.timestamp,
+            fields={**values, **{k: f"{v[0]} > {v[1]}" for k, v in changed.items()}},
+        )  # fmt: skip
+        return event
+
+
+@register
 class SnmpTrapParser(Parser):
     name, title = "snmp_trap", "SNMP traps"
     product = "SNMP"

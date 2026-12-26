@@ -1,0 +1,302 @@
+# Proxies, load balancers, web servers and web application firewalls.
+profiles:
+  - id: f5_asm
+    title: F5 BIG-IP Advanced WAF (ASM)
+    vendor: F5
+    product: BIG-IP ASM
+    covers: Web requests that were passed, alerted or blocked, in the key-value logging format
+    detect: 'ASM:.*(support_id|violations)="'
+    normalize:
+      format: key_value
+      fields: {src_ip: ip_client, http_method: method, url: uri, http_status: response_code, severity: severity, rule_name: attack_type, host: unit_hostname, dst_port: dest_port, dst_ip: dest_ip, event_code: support_id, src_country: geo_location, user: username, src_port: src_port}
+      timestamp_field: date_time
+      constants: {category: web, action: web_request}
+      when:
+        - {path: request_status, is: '^blocked', set: {outcome: failure}}
+        - {path: request_status, is: '^passed', set: {outcome: success}}
+        - {path: request_status, is: '^alerted', set: {outcome: success, category: threat, action: threat_detected}}
+        - {path: violations, is: '\w', set: {category: threat, action: threat_detected}}
+    samples:
+      - line: '<131>Dec 25 10:15:00 bigip-1 ASM:unit_hostname="bigip-1.corp.example",management_ip_address="10.0.0.5",http_class_name="/Common/portal",policy_name="/Common/portal",violations="Attack signature detected",support_id="18205860747014045721",request_status="blocked",response_code="0",ip_client="203.0.113.45",method="GET",protocol="HTTPS",uri="/login.php",date_time="2026-12-25 10:15:00",attack_type="SQL-Injection",geo_location="NL",username="N/A",severity="Critical",src_port="51515",dest_port="443",dest_ip="10.0.1.10"'
+        expect: {action: threat_detected, category: threat, outcome: failure, src_ip: 203.0.113.45, severity: critical, url: /login.php, rule_name: SQL-Injection}
+
+  - id: f5_apm
+    title: F5 BIG-IP Access Policy Manager (APM)
+    vendor: F5
+    product: BIG-IP APM
+    covers: New VPN and portal sessions, logons and failed logons
+    detect: '\b0149\d{4}:\d:'
+    normalize:
+      format: regex
+      pattern: '(?P<event_code>0149\d{4}):\d: (?:/[^:]+:[^:]*:)?(?P<session>[0-9a-f]{8})?:? ?(?P<text>.*)$'
+      extract:
+        text:
+          - '(?i)client IP (?P<src_ip>[0-9A-Fa-f.:]+)'
+          - "(?i)username '(?P<user>[^']+)'"
+          - "(?i)Username '(?P<user>[^']+)'"
+      constants: {category: authentication, action: other}
+      when:
+        - {path: text, is: '(?i)new session|Username ', set: {action: logon, outcome: success}}
+        - {path: text, is: '(?i)failed|denied|deny|locked', set: {action: logon, outcome: failure}}
+        - {path: text, is: '(?i)session (deleted|terminated)|logged out', set: {action: logoff, outcome: success}}
+    samples:
+      - line: "<141>Dec 25 10:15:00 bigip-1 notice apmd[8000]: 01490500:5: /Common/portal:Common:6a1b2c3d: New session from client IP 203.0.113.45 (ST=Noord-Holland/CC=NL/C=EU) at VIP 10.0.1.20 Listener /Common/portal_vs"
+        expect: {action: logon, outcome: success, src_ip: 203.0.113.45, event_code: '01490500'}
+
+  - id: citrix_netscaler
+    title: Citrix NetScaler ADC and Gateway
+    vendor: Citrix
+    product: NetScaler
+    covers: Connections, gateway logons, failed logons, administrator commands
+    detect: '\d-PPE-\d+ : \S+ (TCP|AAA|SSLVPN|SSLLOG|UI|GUI|CLI|APPFW|EVENT|ACL|API) '
+    normalize:
+      format: regex
+      pattern: '^ ?(?:(?P<at>\d\d/\d\d/\d{4}:\d\d:\d\d:\d\d) \S* ?)?(?P<node>\S*) ?\d-PPE-\d+ : (?P<partition>\S+) (?P<module>\S+) (?P<event_code>\S+) \d+ \d+ :\s+(?P<text>.*)$'
+      extract:
+        text:
+          - '(?i)\buser (?P<user>[^\s-][^\s]*)'
+          - '(?i)Client_ip "?(?P<src_ip>[0-9A-Fa-f.:]+)'
+          - '(?i)Source (?P<src_ip>[0-9.]+):(?P<src_port>\d+)'
+          - '(?i)Destination (?P<dst_ip>[0-9.]+):(?P<dst_port>\d+)'
+          - '(?i)Remote_ip (?P<src_ip>[0-9A-Fa-f.:]+)'
+          - '(?i)Command "(?P<command_line>[^"]*)"'
+          - '^(?P<src_ip>[0-9.]+) \d+-\S+ '
+          - '(?i)Total_bytes_send (?P<bytes_out>\d+)'
+          - '(?i)Total_bytes_recv (?P<bytes_in>\d+)'
+      fields: {host: node}
+      timestamp_field: at
+      timestamp_format: '%m/%d/%Y:%H:%M:%S'
+      constants: {category: network, action: other}
+      when:
+        - {path: event_code, is: 'CONN_(DELINK|TERMINATE)', set: {action: connection_closed, outcome: success}}
+        - {path: event_code, is: '^LOGIN$', set: {category: authentication, action: logon, outcome: success}}
+        - {path: event_code, is: 'LOGIN_FAILED', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: event_code, is: '^LOGOUT', set: {category: authentication, action: logoff, outcome: success}}
+        - {path: event_code, is: 'CMD_EXECUTED', set: {category: configuration, action: config_changed, outcome: success}}
+        - {path: module, is: '^APPFW', set: {category: threat, action: threat_detected, severity: medium}}
+        - {path: text, is: '(?i)<?blocked>?', set: {outcome: failure}}
+    samples:
+      - line: '<134> 12/25/2026:10:15:00 GMT ns-gw1 0-PPE-0 : default AAA LOGIN_FAILED 1234 0 :  User alice - Client_ip 203.0.113.45 - Failure_reason "Invalid credentials passed" - Browser Mozilla/5.0'
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, host: ns-gw1}
+      - line: '<134> 12/25/2026:10:15:00 GMT ns-gw1 0-PPE-1 : default SSLVPN LOGIN 5678 0 : Context alice@203.0.113.45 - SessionId: 12 - User alice - Client_ip 203.0.113.45 - Nat_ip "Mapped Ip" - Vserver 10.0.1.20:443 - Browser_type "Citrix"'
+        expect: {action: logon, outcome: success, user: alice, src_ip: 203.0.113.45, category: authentication}
+
+  - id: haproxy
+    title: HAProxy HTTP log
+    vendor: HAProxy
+    product: HAProxy
+    covers: Requests in the format "option httplog"
+    detect: '\bhaproxy\[\d+\]: \S+:\d+ \[\d\d/[A-Z][a-z]{2}/\d{4}:'
+    normalize:
+      format: regex
+      pattern: '^(?P<src_ip>[0-9a-fA-F.:]+):(?P<src_port>\d+) \[(?P<at>[^\]]+)\] (?P<frontend>\S+) (?P<backend>\S+) (?P<timers>[-0-9/+]+) (?P<http_status>-?\d+) (?P<bytes_in>\+?\d+) \S+ \S+ (?P<flags>\S{4}) \S+ \S+ (?:\{[^}]*\} )*"(?P<request>[^"]*)'
+      extract:
+        request: ['^(?P<http_method>[A-Z]+) (?P<url>\S+)']
+      timestamp_field: at
+      timestamp_format: '%d/%b/%Y:%H:%M:%S.%f'
+      constants: {category: web, action: web_request, outcome: success}
+      when:
+        - {path: http_status, is: '^([45]|-1)', set: {outcome: failure}}
+    samples:
+      - line: '<134>Dec 25 10:15:00 lb1 haproxy[1234]: 203.0.113.45:51515 [25/Dec/2026:10:15:00.123] https~ web/app1 0/0/1/12/13 403 1520 - - ---- 1/1/0/0/0 0/0 "GET /admin HTTP/1.1"'
+        expect: {action: web_request, outcome: failure, src_ip: 203.0.113.45, http_status: 403, url: /admin, http_method: GET, host: lb1}
+
+  - id: squid
+    title: Squid and Cisco Secure Web Appliance access log
+    vendor: Squid
+    product: Squid
+    covers: Requests of users through a proxy, in the native Squid format
+    detect: '\b\d{10}\.\d{3} +\d+ \S+ [A-Z_]+/\d{3} \d+ [A-Z]+ \S+ '
+    normalize:
+      format: regex
+      pattern: '(?P<at>\d{10}\.\d{3}) +(?P<duration_ms>\d+) (?P<src_ip>[0-9a-fA-F.:]+) (?P<result>[A-Z_]+)/(?P<http_status>\d{3}) (?P<bytes_in>\d+) (?P<http_method>[A-Z]+) (?P<url>\S+) "?(?P<user>[^\s"]+)"? (?P<hierarchy>[A-Z_]+)/(?P<peer>\S+)'
+      extract:
+        url: ['^(?:[a-z]+://)?(?P<domain>[A-Za-z0-9.-]+)']
+        peer: ['^(?P<dst_ip>[0-9a-fA-F.:]{7,})$']
+      timestamp_field: at
+      constants: {category: web, action: web_request, outcome: success}
+      when:
+        - {path: result, is: 'DENIED', set: {outcome: failure}}
+        - {path: http_status, is: '^[45]', set: {outcome: failure}}
+    samples:
+      - line: '<134>Dec 25 10:15:00 proxy1 squid[900]: 1798193700.123     45 10.0.5.20 TCP_DENIED/403 3895 CONNECT files.bad.example:443 alice HIER_NONE/- text/html'
+        expect: {action: web_request, outcome: failure, src_ip: 10.0.5.20, user: alice, domain: files.bad.example, http_status: 403}
+      - line: '1798193700.123    312 10.0.5.20 TCP_MISS/200 91022 GET http://www.example.com/index.html - HIER_DIRECT/198.51.100.23 text/html'
+        expect: {action: web_request, outcome: success, dst_ip: 198.51.100.23, domain: www.example.com, http_status: 200}
+
+  - id: iis
+    title: Microsoft IIS access log
+    vendor: Microsoft
+    product: IIS
+    covers: Requests in the W3C format with its default fields
+    detect: '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [0-9a-fA-F.:%]+ [A-Z]+ /\S* \S+ \d+ \S+ [0-9a-fA-F.:%]+ '
+    normalize:
+      format: regex
+      pattern: '^(?P<at>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (?P<dst_ip>[0-9a-fA-F.:]+) (?P<http_method>[A-Z]+) (?P<url>\S+) (?P<query>\S+) (?P<dst_port>\d+) (?P<user>\S+) (?P<src_ip>[0-9a-fA-F.:]+) (?P<user_agent>\S+) (?P<referer>\S+) (?P<http_status>\d{3}) (?P<substatus>\d+) (?P<win32_status>\d+)'
+      timestamp_field: at
+      constants: {category: web, action: web_request, outcome: success}
+      when:
+        - {path: http_status, is: '^[45]', set: {outcome: failure}}
+    samples:
+      - line: '2026-12-25 10:15:00 10.0.1.10 POST /owa/auth.owa - 443 CORP\alice 203.0.113.45 Mozilla/5.0+(Windows+NT+10.0) - 401 1 1326 15'
+        expect: {action: web_request, outcome: failure, user: alice, src_ip: 203.0.113.45, http_status: 401, url: /owa/auth.owa}
+
+  - id: modsecurity
+    title: ModSecurity in Apache and nginx
+    vendor: OWASP
+    product: ModSecurity
+    covers: Requests that a rule warned about or blocked (lines of the error log)
+    detect: 'ModSecurity: (Warning|Access denied|Rule)'
+    normalize:
+      format: regex
+      pattern: 'ModSecurity: (?P<text>.*)$'
+      extract:
+        message:
+          - '\[client (?P<src_ip>[0-9a-fA-F.:]+?)(?::\d+)?\]'
+          - '\bclient: (?P<src_ip>[0-9a-fA-F.:]+)'
+          - '\[id "(?P<event_code>\d+)"\]'
+          - '\[msg "(?P<rule_name>[^"]*)"\]'
+          - '\[severity "(?P<level>[^"]*)"\]'
+          - '\[hostname "(?P<domain>[^"]*)"\]'
+          - '\[uri "(?P<url>[^"]*)"\]'
+          - 'denied with code (?P<http_status>\d{3})'
+          - '^\[?(?P<at>\d{4}/\d\d/\d\d \d\d:\d\d:\d\d)'
+      fields: {severity: level}
+      value_map: {severity: {'0': critical, '1': critical, '2': high, '3': medium, '4': low, '5': informational, CRITICAL: high, ERROR: medium, WARNING: low, NOTICE: informational}}
+      constants: {category: threat, action: threat_detected, outcome: success}
+      when:
+        - {path: text, is: '^Access denied', set: {outcome: failure}}
+    samples:
+      - line: '<131>Dec 25 10:15:00 web1 apache2[77]: [client 203.0.113.45:51515] [client 203.0.113.45] ModSecurity: Access denied with code 403 (phase 2). detected SQLi using libinjection [file "/etc/modsecurity/rules/REQUEST-942.conf"] [line "46"] [id "942100"] [msg "SQL Injection Attack Detected via libinjection"] [severity "CRITICAL"] [hostname "shop.example"] [uri "/item"] [unique_id "Z2"]'
+        expect: {action: threat_detected, outcome: failure, src_ip: 203.0.113.45, event_code: '942100', severity: high, url: /item, domain: shop.example}
+
+  - id: traefik
+    title: Traefik access log (JSON)
+    vendor: Traefik Labs
+    product: Traefik
+    covers: Requests through the proxy
+    detect: '"RequestMethod":.*"DownstreamStatus":|"DownstreamStatus":.*"RequestMethod":'
+    normalize:
+      format: json
+      fields: {src_ip: ClientHost, src_port: ClientPort, http_method: RequestMethod, url: RequestPath, domain: RequestHost, http_status: DownstreamStatus, bytes_in: DownstreamContentSize, user: ClientUsername, rule_name: RouterName, user_agent: request_User-Agent}
+      timestamp_field: time
+      constants: {category: web, action: web_request, outcome: success, severity: informational}
+      when:
+        - {path: DownstreamStatus, is: '^[45]', set: {outcome: failure}}
+    samples:
+      - line: {ClientAddr: '203.0.113.45:51515', ClientHost: 203.0.113.45, ClientPort: '51515', ClientUsername: '-', DownstreamContentSize: 19, DownstreamStatus: 404, RequestHost: shop.example, RequestMethod: GET, RequestPath: /.env, RouterName: shop@docker, level: info, msg: '', time: '2026-12-25T10:15:00Z'}
+        expect: {action: web_request, outcome: failure, src_ip: 203.0.113.45, url: /.env, http_status: 404, domain: shop.example}
+
+  - id: caddy
+    title: Caddy access log (JSON)
+    vendor: Caddy
+    product: Caddy
+    covers: Requests to the web server
+    detect: '"logger":"http\.log\.access'
+    normalize:
+      format: json
+      fields: {src_ip: request.remote_ip, src_port: request.remote_port, http_method: request.method, url: request.uri, domain: request.host, http_status: status, bytes_in: size, user: user_id, user_agent: request.headers.User-Agent.0, message: msg}
+      timestamp_field: ts
+      constants: {category: web, action: web_request, outcome: success, severity: informational}
+      when:
+        - {path: status, is: '^[45]', set: {outcome: failure}}
+    samples:
+      - line: {level: info, ts: 1798193700.123, logger: http.log.access.log0, msg: handled request, request: {remote_ip: 203.0.113.45, remote_port: '51515', proto: HTTP/2.0, method: POST, host: shop.example, uri: /login, headers: {User-Agent: [curl/8.5.0]}}, user_id: '', size: 120, status: 401}
+        expect: {action: web_request, outcome: failure, src_ip: 203.0.113.45, url: /login, http_status: 401, user_agent: curl/8.5.0}
+
+  - id: cloudflare_http
+    title: Cloudflare HTTP requests and firewall events (Logpush)
+    vendor: Cloudflare
+    product: Cloudflare
+    covers: Requests at the edge and the decisions of the web application firewall
+    detect: '"ClientIP":.*"(EdgeResponseStatus|RayID|RuleID)":|"(EdgeResponseStatus|RayID|RuleID)":.*"ClientIP":'
+    normalize:
+      format: json
+      fields: {src_ip: ClientIP, src_port: ClientSrcPort, src_country: ClientCountry, domain: ClientRequestHost, http_method: ClientRequestMethod, url: ClientRequestURI, user_agent: ClientRequestUserAgent, http_status: EdgeResponseStatus, bytes_in: EdgeResponseBytes, event_code: RayID, rule_name: RuleID}
+      timestamp_field: EdgeStartTimestamp
+      constants: {category: web, action: web_request, outcome: success, severity: informational}
+      when:
+        - {path: Datetime, is: '.', set: {category: threat, action: threat_detected, severity: low}}
+        - {path: Action, is: '^(block|challenge|jschallenge|managed_challenge|drop)', set: {outcome: failure}}
+        - {path: EdgeResponseStatus, is: '^[45]', set: {outcome: failure}}
+    samples:
+      - line: {ClientIP: 203.0.113.45, ClientCountry: nl, ClientRequestHost: shop.example, ClientRequestMethod: GET, ClientRequestURI: '/?id=1%27', ClientRequestUserAgent: sqlmap/1.8, EdgeResponseBytes: 1500, EdgeResponseStatus: 403, EdgeStartTimestamp: '2026-12-25T10:15:00Z', RayID: 8a1b2c3d4e5f6a7b}
+        expect: {action: web_request, outcome: failure, src_ip: 203.0.113.45, http_status: 403, domain: shop.example, user_agent: sqlmap/1.8}
+
+  - id: bluecoat_proxysg
+    title: Broadcom ProxySG and Edge SWG access log
+    vendor: Broadcom
+    product: ProxySG
+    covers: Requests of users, in the access log format "main"
+    detect: '\b(OBSERVED|PROXIED|DENIED) "[^"]*" \S+ +\d{3} TCP_[A-Z_]+ '
+    normalize:
+      format: regex
+      pattern: '(?P<day>\d{4}-\d\d-\d\d) (?P<clock>\d\d:\d\d:\d\d) (?P<duration_ms>\d+) (?P<src_ip>[0-9a-fA-F.:]+) (?P<user>\S+) (?P<group>\S+) (?P<exception>\S+) (?P<verdict>OBSERVED|PROXIED|DENIED) "(?P<rule_name>[^"]*)" (?P<referer>\S+) +(?P<http_status>\d{3}) (?P<event_code>TCP_[A-Z_]+) (?P<http_method>\S+) (?P<content>\S+) (?P<scheme>\S+) (?P<domain>\S+) (?P<dst_port>\d+) (?P<url>\S+) (?P<query>\S+) (?P<extension>\S+) "?(?P<user_agent>[^"]*)"? (?P<proxy>[0-9a-fA-F.:]+) (?P<bytes_in>\d+) (?P<bytes_out>\d+)'
+      timestamp_field: day clock
+      constants: {category: web, action: web_request, outcome: success}
+      when:
+        - {path: verdict, is: 'DENIED', set: {outcome: failure}}
+        - {path: rule_name, is: '(?i)malicious|malnet|phishing|botnet', set: {category: threat, action: threat_detected, severity: medium}}
+    samples:
+      - line: '2026-12-25 10:15:00 312 10.0.5.20 alice - policy_denied DENIED "Phishing" -  403 TCP_DENIED GET text/html http login.bad.example 80 /verify - - "Mozilla/5.0" 10.0.0.8 1204 380 -'
+        expect: {action: threat_detected, outcome: failure, user: alice, src_ip: 10.0.5.20, domain: login.bad.example, rule_name: Phishing}
+
+  - id: zscaler
+    title: Zscaler Internet Access web log
+    vendor: Zscaler
+    product: NSS Web Log
+    covers: Web requests that were allowed or blocked, and threats, sent as CEF by the NSS feed
+    detect: 'CEF:0\|Zscaler\|'
+    normalize:
+      format: cef
+      fields: {event_code: cat, rule_name: reason}
+      constants: {category: web, action: web_request}
+      when:
+        - {path: act, is: '(?i)^allow', set: {outcome: success}}
+        - {path: act, is: '(?i)^block', set: {outcome: failure}}
+        - {path: threatname, is: '(?i)[a-z]{3,}', set: {category: threat, action: threat_detected, severity: high}}
+        - {path: threatname, is: '^None$', set: {category: web, action: web_request, severity: informational}}
+    samples:
+      - line: 'CEF:0|Zscaler|NSSWeblog|5.7|Blocked|Virus/Spyware/Malware Blocked|8|act=Blocked app=HTTP cat=Malicious Content dhost=files.bad.example dst=198.51.100.23 src=10.0.5.20 in=2210 outcome=403 out=356 request=files.bad.example/a.exe rt=1798193700000 sourceTranslatedAddress=203.0.113.1 requestClientApplication=Mozilla/5.0 requestMethod=GET suser=alice@corp.example spriv=HQ reason=Virus/Spyware/Malware Blocked threatname=Win32.Trojan.Agent'
+        expect: {action: threat_detected, category: threat, outcome: failure, user: alice, src_ip: 10.0.5.20, vendor: Zscaler, fields.act: Blocked}
+
+  - id: netskope
+    title: Netskope events and alerts
+    vendor: Netskope
+    product: Netskope One
+    covers: Application use, page views, and alerts for malware, data loss and policies
+    detect: '"(alert_type|access_method|cci|ccl)":.*"(srcip|userip|user)":|"(srcip|userip|user)":.*"(alert_type|access_method|cci|ccl)":'
+    normalize:
+      format: json
+      extract:
+        url: ['^(?P<url>\S+)$']
+      fields: {user: user, src_ip: srcip, dst_ip: dstip, domain: domain, url: url, rule_name: alert_name, event_code: activity, severity: severity, bytes_out: client_bytes, bytes_in: server_bytes, src_country: src_country, dst_country: dst_country, host: hostname, file_hash: md5}
+      timestamp_field: timestamp
+      constants: {category: web, action: web_request, outcome: success}
+      when:
+        - {path: action, is: '(?i)block|quarantine|restrict', set: {outcome: failure}}
+        - {path: alert_type, is: '(?i)malware|malsite|compromised|uba|ctep|dlp|watchlist', set: {category: threat, action: threat_detected}}
+        - {path: activity, is: '(?i)^login (attempt|successful)', set: {category: authentication, action: logon}}
+        - {path: activity, is: '(?i)^login failed', set: {category: authentication, action: logon, outcome: failure}}
+    samples:
+      - line: {timestamp: 1798193700, type: nspolicy, alert: 'yes', alert_type: DLP, alert_name: Block card numbers, access_method: Client, action: block, activity: Upload, app: Example Drive, ccl: low, user: alice@corp.example, srcip: 203.0.113.45, dstip: 198.51.100.23, severity: high, src_country: NL, hostname: WS-017}
+        expect: {action: threat_detected, category: threat, outcome: failure, user: alice, src_ip: 203.0.113.45, severity: high, rule_name: Block card numbers, host: ws-017}
+
+  - id: cisco_umbrella
+    title: Cisco Umbrella DNS log
+    vendor: Cisco
+    product: Umbrella
+    covers: DNS queries that were allowed or blocked, with the category of the domain (CSV of the S3 export)
+    detect: '^"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d","[^"]*","[^"]*","[^"]*","[^"]*","(Allowed|Blocked)",'
+    normalize:
+      format: regex
+      pattern: '^"(?P<at>[^"]*)","(?P<identity>[^"]*)","(?P<identities>[^"]*)","(?P<src_ip>[^"]*)","(?P<external_ip>[^"]*)","(?P<verdict>Allowed|Blocked)","(?P<query_type>[^"]*)","(?P<response>[^"]*)","(?P<domain>[^"]*)","(?P<rule_name>[^"]*)"'
+      fields: {user: identity}
+      timestamp_field: at
+      constants: {category: dns, action: dns_query, outcome: success}
+      when:
+        - {path: verdict, is: 'Blocked', set: {outcome: failure}}
+        - {path: rule_name, is: '(?i)malware|phishing|command and control|cryptomining|botnet', set: {category: threat, action: threat_detected, severity: medium}}
+    samples:
+      - line: '"2026-12-25 10:15:00","alice","alice,ws-017","10.0.5.20","203.0.113.1","Blocked","1 (A)","NOERROR","c2.bad.example.","Command and Control"'
+        expect: {action: threat_detected, category: threat, outcome: failure, user: alice, src_ip: 10.0.5.20, domain: c2.bad.example}

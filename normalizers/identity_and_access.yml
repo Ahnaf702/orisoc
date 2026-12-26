@@ -1,0 +1,309 @@
+# Identity providers, privileged access, VPN authentication and directories.
+profiles:
+  - id: cyberark_vault
+    title: CyberArk Vault and Privileged Threat Analytics
+    vendor: CyberArk
+    product: Privileged Access Manager
+    covers: Logons to the vault, use of privileged passwords, failed verifications, suspected attacks (CEF)
+    detect: 'CEF:0\|(Cyber-?Ark|CyberArk)\|'
+    normalize:
+      format: cef
+      constants: {category: identity, action: other}
+      when:
+        - {path: rule_name, is: '(?i)^(set password|cpm change password|reconcile)', set: {action: password_changed, outcome: success}}
+        - {path: rule_name, is: '(?i)retrieve|psm connect|use password|show password|copy password', set: {category: authentication, action: privilege_use, outcome: success}}
+        - {path: rule_name, is: '(?i)^logon', set: {category: authentication, action: logon, outcome: success}}
+        - {path: rule_name, is: '(?i)^logoff', set: {category: authentication, action: logoff, outcome: success}}
+        - {path: rule_name, is: '(?i)add (user|owner)', set: {action: account_created, outcome: success}}
+        - {path: rule_name, is: '(?i)delete user', set: {action: account_deleted, outcome: success}}
+        - {path: rule_name, is: '(?i)fail|denied|unauthorized', set: {outcome: failure}}
+        - {path: product, is: '^PTA', set: {category: threat, action: threat_detected, outcome: unknown}}
+    samples:
+      - line: 'CEF:0|Cyber-Ark|Vault|14.0.0000|295|Retrieve password|5|act="Retrieve password" suser=alice fname=Root\Operating System-UnixSSH-10.0.1.10-root dvc= shost=10.0.5.20 dhost=10.0.1.10 duser=root externalId= app= reason=Ticket 4711 cs1Label="Affected User Name" cs1= rt=1798193700000'
+        expect: {action: privilege_use, outcome: success, user: alice, target_user: root, event_code: '295', vendor: Cyber-Ark}
+      - line: 'CEF:0|Cyber-Ark|Vault|14.0.0000|4|Logon failed: Authentication failure|7|suser=bob shost=203.0.113.45 rt=1798193700000'
+        expect: {action: logon, outcome: failure, user: bob}
+
+  - id: beyondtrust_pra
+    title: BeyondTrust Remote Support and Privileged Remote Access
+    vendor: BeyondTrust
+    product: Privileged Remote Access
+    covers: Logons, changes to users and settings, jump items
+    detect: '\bwho=[^;]*;(who_ip|when)=.*;event=|\bevent=[a-z_]+;.*;who_ip='
+    normalize:
+      format: key_value
+      pair_separator: ';'
+      extract:
+        who: ['\((?P<user>[^)]+)\)$', '^(?P<user>[^\s(]+)$']
+      fields: {src_ip: who_ip, event_code: event}
+      timestamp_field: when
+      constants: {category: configuration, action: config_changed, outcome: success}
+      when:
+        - {path: event, is: '^login', set: {category: authentication, action: logon}}
+        - {path: event, is: '^logout', set: {category: authentication, action: logoff}}
+        - {path: event, is: '^user_add', set: {category: identity, action: account_created}}
+        - {path: event, is: '^user_remove', set: {category: identity, action: account_deleted}}
+        - {path: event, is: '^change_.*password', set: {category: identity, action: password_changed}}
+        - {path: status, is: '^fail', set: {outcome: failure}}
+    samples:
+      - line: '<86>Dec 25 10:15:00 pra1 BG[4242]: 1427:01:01:site=access.corp.example;who=Alice Doe (alice);who_ip=203.0.113.45;event=login;status=failure;when=1798193700;reason=failed;target=web/login'
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, event_code: login}
+
+  - id: delinea_secret_server
+    title: Delinea Secret Server
+    vendor: Delinea
+    product: Secret Server
+    covers: Access to secrets, logons and changes (CEF)
+    detect: 'CEF:0\|(Thycotic Software|Delinea[^|]*)\|Secret Server\|'
+    normalize:
+      format: cef
+      constants: {category: identity, action: other}
+      when:
+        - {path: rule_name, is: '(?i)SECRET - (VIEW|COPY|LAUNCH|CHECKOUT|PASSWORD ?DISPLAYED|EXPORT)', set: {category: authentication, action: privilege_use, outcome: success}}
+        - {path: rule_name, is: '(?i)USER - LOGIN$', set: {category: authentication, action: logon, outcome: success}}
+        - {path: rule_name, is: '(?i)LOGIN ?FAIL', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: rule_name, is: '(?i)USER - CREATE', set: {action: account_created, outcome: success}}
+        - {path: rule_name, is: '(?i)SECRET - (EDIT|CREATE|DELETE)|CONFIGURATION', set: {category: configuration, action: config_changed, outcome: success}}
+    samples:
+      - line: 'CEF:0|Thycotic Software|Secret Server|11.7|10004|SECRET - VIEW|2|msg=[[SecretServer]] Event: [Secret] Action: [View] By User: alice Item Name: db-prod suid=5 suser=alice cs4=Alice Doe cs4Label=suser Display Name src=10.0.5.20 rt=Dec 25 2026 10:15:00 fname=db-prod fileType=Secret'
+        expect: {action: privilege_use, outcome: success, user: alice, src_ip: 10.0.5.20, event_code: '10004'}
+
+  - id: hashicorp_vault
+    title: HashiCorp Vault audit log
+    vendor: HashiCorp
+    product: Vault
+    covers: Every request to the vault, with the token, path and address
+    detect: '"type":"(request|response)".*"mount_(type|point|accessor)":|"mount_(type|point|accessor)":.*"type":"(request|response)"'
+    normalize:
+      format: json
+      fields: {user: auth.display_name, src_ip: request.remote_address, file_path: request.path, event_code: request.operation, message: request.path}
+      timestamp_field: time
+      constants: {category: identity, action: api_call, outcome: success, severity: informational}
+      when:
+        - {path: error, is: '.', set: {outcome: failure}}
+        - {path: request.path, is: '^auth/.*/login', set: {category: authentication, action: logon}}
+        - {path: request.path, is: '^sys/(policies|policy|auth|mounts|audit)', set: {category: configuration, action: config_changed}}
+    samples:
+      - line: {time: '2026-12-25T10:15:00.123456789Z', type: response, auth: {display_name: userpass-alice, policies: [default]}, request: {id: r1, operation: read, mount_type: kv, path: secret/data/db-prod, remote_address: 10.0.5.20}, error: permission denied}
+        expect: {action: api_call, outcome: failure, user: userpass-alice, src_ip: 10.0.5.20, file_path: secret/data/db-prod}
+
+  - id: keycloak
+    title: Keycloak events
+    vendor: Keycloak
+    product: Keycloak
+    covers: Logons, failed logons, password changes and new accounts
+    detect: '\btype="?[A-Z_]+"?, realmId='
+    normalize:
+      format: key_value
+      pair_separator: ', '
+      extract:
+        message: ['\btype="?(?P<kind>[A-Z_]+)']
+      fields: {user: username, src_ip: ipAddress, event_code: kind, rule_name: error}
+      constants: {category: authentication, action: other, outcome: success}
+      when:
+        - {path: kind, is: '^LOGIN', set: {action: logon}}
+        - {path: kind, is: '^LOGOUT', set: {action: logoff}}
+        - {path: kind, is: '^(UPDATE|RESET)_PASSWORD', set: {category: identity, action: password_changed}}
+        - {path: kind, is: '^REGISTER', set: {category: identity, action: account_created}}
+        - {path: kind, is: '_ERROR$', set: {outcome: failure}}
+    samples:
+      - line: '<28>Dec 25 10:15:00 sso1 keycloak[1]: 2026-12-25 10:15:00,123 WARN  [org.keycloak.events] (executor-thread-1) type="LOGIN_ERROR", realmId="corp", clientId="portal", userId="null", ipAddress="203.0.113.45", error="invalid_user_credentials", auth_method="openid-connect", username="alice"'
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, event_code: LOGIN_ERROR, rule_name: invalid_user_credentials, host: sso1}
+
+  - id: cisco_ise
+    title: Cisco Identity Services Engine
+    vendor: Cisco
+    product: Identity Services Engine
+    covers: Passed and failed authentications, posture, administrator logons
+    detect: '\bCISE_[A-Za-z_]+ \d{10} \d+ \d+ '
+    normalize:
+      format: key_value
+      pair_separator: ', '
+      extract:
+        message:
+          - '(?P<kind>CISE_[A-Za-z_]+) \d{10} \d+ \d+ (?P<at>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+ [+-]\d\d:\d\d) \d+ (?P<event_code>\d+) (?P<level>[A-Z]+) (?P<rule_name>[^,]+)'
+          - 'Calling-Station-ID=(?P<station>[^,]+)'
+          - 'Remote-Address=(?P<src_ip>[0-9.]+)'
+        at: ['^(?P<day>\S+) (?P<clock>\S+) (?P<offset>\S+)$']
+        station: ['^(?P<src_ip>\d+\.\d+\.\d+\.\d+)$']
+      fields: {user: UserName, host_ip: Device IP Address, message: rule_name, severity: level}
+      constants: {category: authentication, action: other}
+      when:
+        - {path: kind, is: 'Failed_Attempts', set: {action: logon, outcome: failure}}
+        - {path: kind, is: 'Passed_Authentications', set: {action: logon, outcome: success}}
+        - {path: kind, is: 'Administrative_and_Operational', set: {category: configuration, action: config_changed, outcome: success}}
+    samples:
+      - line: '<181>Dec 25 10:15:00 ise1 CISE_Failed_Attempts 0000012345 1 0 2026-12-25 10:15:00.123 +00:00 0000098765 5400 NOTICE Failed-Attempt: Authentication failed, ConfigVersionId=88, Device IP Address=10.0.0.7, DestinationIPAddress=10.0.0.9, UserName=alice, Protocol=Radius, NetworkDeviceName=sw-7, Calling-Station-ID=203.0.113.45, FailureReason=22056 Subject not found'
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, event_code: '5400', host: ise1}
+
+  - id: aruba_clearpass
+    title: Aruba ClearPass Policy Manager
+    vendor: Aruba
+    product: ClearPass
+    covers: RADIUS and TACACS authentications and administrator sessions (CEF)
+    detect: 'CEF:0\|Aruba Networks\|ClearPass\|'
+    normalize:
+      format: cef
+      constants: {category: authentication, action: logon}
+      fields: {event_code: cat}
+      extract:
+        message: ['Common\.Username=(?P<user>\S+)', 'Common\.NAS-IP-Address=(?P<host_ip>[0-9.]+)', 'Common\.Login-Status=(?P<login_status>\S+)', 'RADIUS\.Acct-Framed-IP-Address=(?P<src_ip>[0-9.]+)']
+      when:
+        - {path: login_status, is: '^ACCEPT', set: {outcome: success}}
+        - {path: login_status, is: '^(REJECT|TIMEOUT)', set: {outcome: failure}}
+        - {path: outcome, is: '(?i)^success', set: {outcome: success}}
+    samples:
+      - line: 'CEF:0|Aruba Networks|ClearPass|6.11.0.1|1-1-0|Failed Authentications|3|Common.Username=alice Common.Service=Corp Wi-Fi Common.NAS-IP-Address=10.0.0.7 Common.Login-Status=REJECT rt=Dec 25 2026 10:15:00 dvc=10.0.0.9 cat=Session Logs'
+        expect: {action: logon, outcome: failure, user: alice, host_ip: 10.0.0.7}
+
+  - id: aruba_controller
+    title: Aruba mobility controllers and access points
+    vendor: Aruba
+    product: ArubaOS
+    covers: Wireless and administrator authentications
+    detect: '<(522008|522275|522026|522005|125022|125021|132053|126\d{3}|127\d{3})> <[A-Z]+>'
+    normalize:
+      format: regex
+      pattern: '<(?P<event_code>\d{6})> <(?P<level>[A-Z]+)>\s+(?:\|?[^|]*\|)?\s*(?P<text>.*)$'
+      extract:
+        text:
+          - '(?i)username=(?P<user>\S+)'
+          - '(?i)\bIP=(?P<src_ip>[0-9.]+)'
+          - '(?i)\brole=(?P<rule_name>\S+)'
+          - 'user "?(?P<user>[^"\s]+)"? '
+          - 'from (?P<src_ip>[0-9.]+)'
+      constants: {category: authentication, action: other}
+      when:
+        - {path: text, is: '(?i)authentication successful|has logged in|succeeded', set: {action: logon, outcome: success}}
+        - {path: text, is: '(?i)authentication failed|failed', set: {action: logon, outcome: failure}}
+        - {path: event_code, is: '^12[67]', set: {category: threat, action: threat_detected, severity: medium, outcome: unknown}}
+    samples:
+      - line: '<141>Dec 25 2026 10:15:00 mc-1 authmgr[3860]: <522008> <NOTI> |authmgr| User Authentication Successful: username=alice MAC=00:11:22:33:44:55 IP=10.0.5.20 role=employee VLAN=20 AP=ap-7 SSID=corp AAA profile=corp auth method=802.1x auth server=cp1'
+        expect: {action: logon, outcome: success, user: alice, src_ip: 10.0.5.20, event_code: '522008', rule_name: employee}
+
+  - id: freeradius
+    title: FreeRADIUS
+    vendor: FreeRADIUS
+    product: FreeRADIUS
+    covers: Accepted and refused logons
+    detect: 'Login (OK|incorrect)( \([^)]*\))?: \['
+    normalize:
+      format: regex
+      pattern: 'Login (?P<verdict>OK|incorrect)(?: \((?P<reason>[^)]*)\))?: \[(?P<user>[^\]/]*)(?:/[^\]]*)?\] \(from client (?P<client>\S+) port (?P<nas_port>\d+)(?: cli (?P<station>[^)\s]+))?'
+      constants: {category: authentication, action: logon}
+      when:
+        - {path: verdict, is: 'OK', set: {outcome: success}}
+        - {path: verdict, is: 'incorrect', set: {outcome: failure}}
+    samples:
+      - line: '<37>Dec 25 10:15:00 radius1 radiusd[700]: (12) Login incorrect (mschap: MS-CHAP2-Response is incorrect): [alice/<via Auth-Type = eap>] (from client ap-7 port 0 cli 00-11-22-33-44-55)'
+        expect: {action: logon, outcome: failure, user: alice, host: radius1, fields.client: ap-7}
+
+  - id: duo
+    title: Cisco Duo authentication log
+    vendor: Cisco
+    product: Duo
+    covers: Second factors that were accepted, refused or reported as fraud
+    detect: '"factor":"[a-zA-Z_ ]+".*"(result|access_device)":|"(result|access_device)":.*"factor":"'
+    normalize:
+      format: json
+      fields: {user: user.name, src_ip: access_device.ip, src_country: access_device.location.country, event_code: factor, rule_name: reason, domain: application.name, host: access_device.hostname}
+      timestamp_field: timestamp
+      constants: {category: authentication, action: logon, severity: informational}
+      when:
+        - {path: result, is: '(?i)^success', set: {outcome: success}}
+        - {path: result, is: '(?i)^(denied|failure|error)', set: {outcome: failure}}
+        - {path: result, is: '(?i)^fraud', set: {outcome: failure, category: threat, action: threat_detected, severity: high}}
+    samples:
+      - line: {timestamp: 1798193700, isotimestamp: '2026-12-25T10:15:00.123456+00:00', event_type: authentication, factor: duo_push, reason: user_marked_fraud, result: fraud, user: {key: K1, name: alice@corp.example, groups: [Sales]}, access_device: {ip: 203.0.113.45, hostname: WS-017, location: {country: Netherlands}}, application: {name: VPN}}
+        expect: {action: threat_detected, outcome: failure, user: alice, src_ip: 203.0.113.45, severity: high, rule_name: user_marked_fraud}
+
+  - id: auth0
+    title: Auth0 tenant log
+    vendor: Okta
+    product: Auth0
+    covers: Logons, failed logons, blocked accounts and changes in the tenant
+    detect: '"log_id":".*"(tenant_name|client_name|client_id)":|"(tenant_name|client_name|client_id)":.*"log_id":"'
+    normalize:
+      format: json
+      fields: {user: user_name, src_ip: ip, user_agent: user_agent, event_code: type, message: description, domain: client_name}
+      timestamp_field: date
+      constants: {category: authentication, action: other, outcome: success, severity: informational}
+      when:
+        - {path: type, is: '^(s|ssa|seacft|sepft)$', set: {action: logon, outcome: success}}
+        - {path: type, is: '^(f|fp|fu|fco|fsa|feacft|fepft)$', set: {action: logon, outcome: failure}}
+        - {path: type, is: '^(limit_wc|limit_mu|limit_sul|pwd_leak)$', set: {category: threat, action: threat_detected, outcome: failure, severity: medium}}
+        - {path: type, is: '^slo$', set: {action: logoff}}
+        - {path: type, is: '^(ss|sv)$', set: {category: identity, action: account_created}}
+        - {path: type, is: '^(scp|scpr)$', set: {category: identity, action: password_changed}}
+        - {path: type, is: '^sapi$', set: {category: configuration, action: config_changed}}
+    samples:
+      - line: {date: '2026-12-25T10:15:00.123Z', type: fp, description: Wrong email or password., client_id: c1, client_name: Portal, ip: 203.0.113.45, user_agent: Chrome 143, user_name: alice@corp.example, log_id: '900', _id: '900'}
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, event_code: fp}
+
+  - id: pingone
+    title: PingOne activities
+    vendor: Ping Identity
+    product: PingOne
+    covers: Logons, password changes and changes to users
+    detect: '"recordedAt":".*"actors":\{|"actors":\{.*"recordedAt":"'
+    normalize:
+      format: json
+      fields: {user: actors.user.name, event_code: action.type, message: result.description, target_user: resources.0.name, host: source.userAgent, src_ip: source.ipAddress}
+      timestamp_field: recordedAt
+      constants: {category: identity, action: other, severity: informational}
+      when:
+        - {path: result.status, is: '(?i)^success', set: {outcome: success}}
+        - {path: result.status, is: '(?i)^fail', set: {outcome: failure}}
+        - {path: action.type, is: 'AUTHENTICAT|PASSWORD\.CHECK|SIGN_?ON', set: {category: authentication, action: logon}}
+        - {path: action.type, is: 'USER\.CREATED', set: {action: account_created}}
+        - {path: action.type, is: 'USER\.DELETED', set: {action: account_deleted}}
+        - {path: action.type, is: 'PASSWORD\.(RESET|SET|UPDATED)', set: {action: password_changed}}
+    samples:
+      - line: {id: a1, recordedAt: '2026-12-25T10:15:00.123Z', correlationId: x, actors: {client: {name: Portal}, user: {id: u1, name: alice}}, action: {type: PASSWORD.CHECK_FAILED, description: Password check failed}, resources: [{type: USER, id: u1, name: alice}], result: {status: FAILED, description: 'Password was wrong'}}
+        expect: {action: logon, outcome: failure, user: alice, event_code: PASSWORD.CHECK_FAILED}
+
+  - id: jumpcloud
+    title: JumpCloud Directory Insights
+    vendor: JumpCloud
+    product: Directory Platform
+    covers: Logons to the console, applications, RADIUS, LDAP and devices, and changes
+    detect: '"initiated_by":\{.*"event_type":"|"event_type":".*"initiated_by":\{'
+    normalize:
+      format: json
+      extract:
+        initiated_by.email: ['^(?P<user>.+)$']
+        initiated_by.username: ['^(?P<user>.+)$']
+      fields: {src_ip: client_ip, src_country: geoip.country_code, event_code: event_type, host: system.hostname, user_agent: useragent.name, target_user: resource.username}
+      timestamp_field: timestamp
+      constants: {category: identity, action: other, outcome: success, severity: informational}
+      when:
+        - {path: event_type, is: '(login|auth)', set: {category: authentication, action: logon}}
+        - {path: event_type, is: '^user_create', set: {action: account_created}}
+        - {path: event_type, is: '^user_delete', set: {action: account_deleted}}
+        - {path: event_type, is: '^user_lockout', set: {action: account_locked}}
+        - {path: event_type, is: 'password', set: {action: password_changed}}
+        - {path: success, is: '(?i)^false', set: {outcome: failure}}
+    samples:
+      - line: {id: e1, timestamp: '2026-12-25T10:15:00.123Z', event_type: sso_auth, service: sso, success: false, client_ip: 203.0.113.45, geoip: {country_code: NL}, initiated_by: {type: user, username: alice}, useragent: {name: Chrome}}
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, src_country: NL, event_code: sso_auth}
+
+  - id: onepassword
+    title: 1Password sign-in attempts and item usages
+    vendor: 1Password
+    product: 1Password Business
+    covers: Sign-ins, failed sign-ins and the use of shared items
+    detect: '"(session_uuid|item_uuid)":".*"(target_user|user)":\{|"(target_user|user)":\{.*"(session_uuid|item_uuid)":"'
+    normalize:
+      format: json
+      extract:
+        target_user.email: ['^(?P<user>.+)$']
+        user.email: ['^(?P<user>.+)$']
+      fields: {src_ip: client.ip_address, event_code: type, src_country: country, rule_name: details.value}
+      timestamp_field: timestamp
+      constants: {category: authentication, action: logon, outcome: success, severity: informational}
+      when:
+        - {path: item_uuid, is: '.', set: {category: identity, action: privilege_use}}
+        - {path: category, is: '(?i)failed|blocked', set: {outcome: failure}}
+    samples:
+      - line: {uuid: u1, session_uuid: s1, timestamp: '2026-12-25T10:15:00.123Z', category: credentials_failed, type: password_secret_bad, country: NL, target_user: {uuid: t1, name: Alice, email: alice@corp.example}, client: {app_name: 1Password Browser, ip_address: 203.0.113.45}}
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, src_country: NL}

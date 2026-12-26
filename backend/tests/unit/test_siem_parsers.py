@@ -40,6 +40,8 @@ EXPECTED = {
                   "dst_ip": "198.51.100.23", "dst_port": 443, "host": "fgt-hq"},
     "flow": {"action": "connection_allowed", "src_ip": "10.0.5.20", "dst_port": 443,
              "protocol": "tcp", "bytes_out": 52311, "direction": "outbound"},
+    "snmp_poll": {"action": "config_changed", "host": "sw-core-1", "severity": "low",
+                  "event_code": "snmp_changed"},
     "snmp_trap": {"action": "logon", "outcome": "failure", "src_ip": "10.0.9.9"},
     "gcp_audit": {"action": "api_call", "outcome": "success", "user": "alice"},
     "json": {"action": "logon", "outcome": "failure", "user": "alice", "host": "crm01"},

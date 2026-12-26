@@ -18,8 +18,9 @@ from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.siem.custom import CustomParser
-from app.siem.parsers import REGISTRY, Envelope, Parsed, open_envelope
+from app.siem.parsers import REGISTRY, Envelope, Parsed, Parser, open_envelope
 from app.siem.parsers.base import pick
+from app.siem.profiles import PROFILES, ProfileParser
 from app.siem.routing import Router
 from app.siem.schema import Origin, as_list, clean_ip, normalize
 from app.siem.xml_records import load_xml, looks_like_xml, split_xml
@@ -33,6 +34,7 @@ _STANDALONE = ("web", "postgresql", "mysql", "paloalto")
 _SPECIFIC_JSON = (
     "flow",
     "snmp_trap",
+    "snmp_poll",
     "suricata",
     "aws_cloudtrail",
     "microsoft_cloud",
@@ -40,6 +42,8 @@ _SPECIFIC_JSON = (
     "okta",
     "windows",
 )
+# The parsers from here on accept lines of many products, so the profiles of vendors come first.
+_AFTER_PROFILES = "linux"
 _WRAPPERS = ("Records", "records", "events", "value")
 _AGENT_KEYS = frozenset({
     "date", "log", "message", "host", "hostname", "stream", "time", "timestamp", "@timestamp",
@@ -56,6 +60,7 @@ class Source:
     timezone: str = "UTC"
     retention_days: int = 90
     networks: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = ()
+    signature: str = ""  # header and credential, when the sender signs its requests
 
     @property
     def zone(self) -> ZoneInfo:
@@ -94,6 +99,7 @@ class Pipeline:
         self.collector = collector
         self.fallback = Source(UNASSIGNED, retention_days=default_retention_days)
         self.custom: dict[str, CustomParser] = {}
+        self.private: dict[str, CustomParser] = {}  # the mapping of one input
         self.indicators: dict[tuple[str, str], Indicator] = {}
         self.router = Router()
         self._syslog: list[Source] = []
@@ -139,6 +145,14 @@ class Pipeline:
         return len(self._syslog)
 
     # --- processing ---
+
+    def _named(self, name: str) -> CustomParser | ProfileParser | Parser | None:
+        if name == "auto":
+            return None
+        return (
+            self.custom.get(name) or self.private.get(name) or PROFILES.get(name)
+            or REGISTRY.get(name)
+        )  # fmt: skip
 
     def process(self, items: Sequence[Incoming], batch_id: UUID) -> Batch:
         batch = Batch()
@@ -191,12 +205,11 @@ class Pipeline:
             return self._parse_record(record, item, source, env)
         bare = Envelope(item.received_at, source.zone, item.sender, host=item.sender)
 
-        if source.parser != "auto":
-            named = self.custom.get(source.parser) or REGISTRY.get(source.parser)
-            if named:
-                for content, envelope in ((message, env), (line, bare)):
-                    if result := named.parse(content, None, envelope):
-                        return result
+        both = ((message, env), (line, bare))
+        if named := self._named(source.parser):
+            for content, envelope in both:
+                if result := named.parse(content, None, envelope):
+                    return result
         for custom in self.custom.values():
             if custom.matches(line, None, env) and (result := custom.parse(message, None, env)):
                 return result
@@ -205,7 +218,12 @@ class Pipeline:
                 parser = REGISTRY[name]
                 if parser.matches(line, None, bare) and (result := parser.parse(line, None, bare)):
                     return result
-        for parser in REGISTRY.values():
+        for name, parser in REGISTRY.items():
+            if name == _AFTER_PROFILES:
+                for profile in PROFILES.find(line, is_record=False):
+                    for content, envelope in both:
+                        if result := profile.parse(content, None, envelope):
+                            return result
             if parser.matches(message, None, env) and (result := parser.parse(message, None, env)):
                 return result
         return None
@@ -215,16 +233,18 @@ class Pipeline:
     ) -> Parsed | None:
         env = env or Envelope(item.received_at, source.zone, item.sender)
         text = _dump(record)
-        if source.parser != "auto":
-            named = self.custom.get(source.parser) or REGISTRY.get(source.parser)
-            if named and (result := named.parse(text, record, env)):
-                return result
+        named = self._named(source.parser)
+        if named and (result := named.parse(text, record, env)):
+            return result
         for custom in self.custom.values():
             if custom.matches(text, record, env) and (result := custom.parse(text, record, env)):
                 return result
         for name in _SPECIFIC_JSON:
             parser = REGISTRY[name]
             if parser.matches(text, record, env) and (result := parser.parse(text, record, env)):
+                return result
+        for profile in PROFILES.find(text, is_record=True):
+            if result := profile.parse(text, record, env):
                 return result
         if (inner := self._unwrap(record, item, source, env)) is not None:
             return inner

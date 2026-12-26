@@ -312,6 +312,7 @@ def _postgres_account(connection: psycopg.Connection, settings: AdminSettings) -
         sql.SQL(
             "REVOKE UPDATE, DELETE ON response_audit, case_activity, asset_history FROM {}"
         ).format(name),
+        sql.SQL("REVOKE UPDATE ON ai_log FROM {}").format(name),
     ):
         connection.execute(statement)
 

@@ -1,0 +1,344 @@
+# Name and address services, mail, virtualization, storage and other server software.
+profiles:
+  - id: bind
+    title: BIND and Infoblox DNS queries
+    vendor: ISC
+    product: BIND
+    covers: DNS queries and refused queries (query log)
+    detect: 'client (@0x[0-9a-f]+ )?[0-9a-fA-F.:]+#\d+ .*(query: |query \(cache\) )'
+    normalize:
+      format: regex
+      pattern: 'client (?:@0x[0-9a-f]+ )?(?P<src_ip>[0-9a-fA-F.:]+)#(?P<src_port>\d+)(?: \([^)]*\))?: (?:view \S+: )?(?P<rest>.*)$'
+      extract:
+        rest:
+          - "query: (?P<domain>\\S+) IN (?P<query_type>\\S+) (?P<flags>\\S+)(?: \\((?P<dst_ip>[0-9a-fA-F.:]+)\\))?"
+          - "query \\(cache\\) '(?P<domain>[^/']+)/(?P<query_type>[^/']+)"
+      constants: {category: dns, action: dns_query, outcome: success, process: named, severity: informational}
+      when:
+        - {path: rest, is: '(?i)denied|refused', set: {outcome: failure}}
+    samples:
+      - line: '<30>Dec 25 10:15:00 ns1 named[600]: client @0x7f1c2c0 10.0.5.20#51515 (c2.bad.example): query: c2.bad.example IN A +E(0)K (10.0.0.2)'
+        expect: {action: dns_query, outcome: success, src_ip: 10.0.5.20, domain: c2.bad.example, dst_ip: 10.0.0.2, host: ns1}
+      - line: "<30>Dec 25 10:15:00 ns1 named[600]: client @0x7f1c2c0 203.0.113.45#51515 (example.com): query (cache) 'example.com/ANY/IN' denied"
+        expect: {action: dns_query, outcome: failure, src_ip: 203.0.113.45, domain: example.com}
+
+  - id: dnsmasq
+    title: dnsmasq and Pi-hole queries
+    vendor: dnsmasq
+    product: dnsmasq
+    covers: DNS queries of clients and names on a block list
+    detect: 'dnsmasq(\[\d+\])?: (\d+ \S+ )?(query\[|gravity blocked|exactly blacklisted|regex blacklisted|config )'
+    normalize:
+      format: regex
+      pattern: '(?:(?P<serial>\d+) (?P<src_ip>[0-9a-fA-F.:]+)/\d+ )?(?P<event_code>query\[[A-Za-z0-9]+\]|gravity blocked|exactly blacklisted|regex blacklisted|config) (?P<domain>\S+) (?:from (?P<src_ip2>[0-9a-fA-F.:]+)|is (?P<answer>\S+))'
+      extract:
+        src_ip2: ['^(?P<src_ip>.+)$']
+      constants: {category: dns, action: dns_query, outcome: success, severity: informational}
+      when:
+        - {path: event_code, is: 'blocked|blacklisted', set: {outcome: failure}}
+    samples:
+      - line: '<30>Dec 25 10:15:00 pihole dnsmasq[700]: query[A] c2.bad.example from 10.0.5.20'
+        expect: {action: dns_query, outcome: success, src_ip: 10.0.5.20, domain: c2.bad.example, host: pihole}
+
+  - id: unbound
+    title: Unbound DNS queries
+    vendor: NLnet Labs
+    product: Unbound
+    covers: DNS queries of clients (log-queries)
+    detect: '\bunbound(\[\d+(:\d+)?\])?:? .*info: [0-9a-fA-F.:]+ \S+\. [A-Z0-9]+ IN'
+    normalize:
+      format: regex
+      pattern: 'info: (?P<src_ip>[0-9a-fA-F.:]+) (?P<domain>\S+)\. (?P<query_type>[A-Z0-9]+) IN(?: (?P<answer>[A-Z]+))?'
+      constants: {category: dns, action: dns_query, outcome: success, severity: informational}
+      when:
+        - {path: answer, is: 'REFUSED|SERVFAIL', set: {outcome: failure}}
+    samples:
+      - line: '<30>Dec 25 10:15:00 gw1 unbound[812]: [812:0] info: 10.0.5.20 c2.bad.example. A IN'
+        expect: {action: dns_query, src_ip: 10.0.5.20, domain: c2.bad.example, host: gw1}
+
+  - id: isc_dhcp
+    title: ISC DHCP server and Infoblox DHCP
+    vendor: ISC
+    product: DHCP Server
+    covers: Addresses that were given to devices or refused
+    detect: '\bDHCP(DISCOVER|OFFER|REQUEST|ACK|NAK|DECLINE|RELEASE|INFORM) (from|on|for|of) '
+    normalize:
+      format: regex
+      pattern: '(?P<event_code>DHCP[A-Z]+) (?:on|for|of|from) (?P<first>\S+)(?: \([^)]*\))?(?: (?:to|from) (?P<mac>[0-9a-f:]{17}))?(?: \((?P<device>[^)]+)\))?(?: via (?P<interface>\S+))?'
+      extract:
+        first: ['^(?P<src_ip>\d+\.\d+\.\d+\.\d+)$', '^(?P<mac>[0-9a-f:]{17})$']
+      constants: {category: network, action: other, outcome: success, process: dhcpd, severity: informational}
+      when:
+        - {path: event_code, is: 'NAK|DECLINE', set: {outcome: failure}}
+    samples:
+      - line: '<30>Dec 25 10:15:00 dhcp1 dhcpd[500]: DHCPACK on 10.0.5.20 to 00:11:22:33:44:55 (ws-017) via eth1'
+        expect: {category: network, outcome: success, src_ip: 10.0.5.20, event_code: DHCPACK, host: dhcp1, fields.device: ws-017, fields.mac: '00:11:22:33:44:55'}
+
+  - id: windows_dhcp
+    title: Windows DHCP server log
+    vendor: Microsoft
+    product: Windows DHCP Server
+    covers: Addresses that were assigned, renewed, released or refused
+    detect: '^\d{2},\d\d/\d\d/\d\d,\d\d:\d\d:\d\d,'
+    normalize:
+      format: regex
+      pattern: '^(?P<event_code>\d{2}),(?P<day>\d\d/\d\d/\d\d),(?P<clock>\d\d:\d\d:\d\d),(?P<rule_name>[^,]*),(?P<src_ip>[^,]*),(?P<device>[^,]*),(?P<mac>[^,]*)'
+      timestamp_field: day clock
+      timestamp_format: '%m/%d/%y %H:%M:%S'
+      fields: {host: device}
+      constants: {category: network, action: other, outcome: success, severity: informational}
+      when:
+        - {path: event_code, is: '^(13|14|15|16|22|33|34|5\d|6\d)$', set: {outcome: failure}}
+    samples:
+      - line: '10,12/25/26,10:15:00,Assign,10.0.5.20,WS-017.corp.example,001122334455,,1234,0,,,,,,,,,0'
+        expect: {category: network, outcome: success, src_ip: 10.0.5.20, host: ws-017.corp.example, event_code: '10', rule_name: Assign}
+
+  - id: postfix
+    title: Postfix mail server
+    vendor: Postfix
+    product: Postfix
+    covers: Failed logons, refused messages and deliveries
+    detect: '\bpostfix\S*/(smtpd?|submission/smtpd|smtps/smtpd|qmgr|cleanup|local|virtual|lmtp|error)\[\d+\]: '
+    normalize:
+      format: regex
+      pattern: '(?P<text>.+)'
+      extract:
+        text:
+          - '\S*\[(?P<src_ip>[0-9a-fA-F.:]{3,})\]'
+          - 'sasl_username=(?P<user>\S+)'
+          - 'from=<(?P<sender>[^>]*)>'
+          - 'to=<(?P<recipient>[^>]*)>'
+          - 'status=(?P<status>\w+)'
+          - 'NOQUEUE: reject: \w+ from \S+: (?P<http_code>\d{3}) '
+      fields: {target_user: recipient}
+      constants: {category: system, action: other, severity: informational}
+      when:
+        - {path: text, is: 'authentication failed', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: user, is: '.', set: {category: authentication, action: logon, outcome: success}}
+        - {path: text, is: 'NOQUEUE: reject', set: {outcome: failure}}
+        - {path: status, is: '^sent', set: {outcome: success}}
+        - {path: status, is: '^(bounced|deferred)', set: {outcome: failure}}
+    samples:
+      - line: '<20>Dec 25 10:15:00 mx1 postfix/submission/smtpd[900]: warning: unknown[203.0.113.45]: SASL LOGIN authentication failed: UGFzc3dvcmQ6'
+        expect: {action: logon, outcome: failure, src_ip: 203.0.113.45, category: authentication, host: mx1}
+      - line: '<22>Dec 25 10:15:00 mx1 postfix/smtp[901]: 4A1B2C: to=<bob@example.org>, relay=mx.example.org[198.51.100.23]:25, delay=0.4, delays=0.1/0/0.1/0.2, dsn=2.0.0, status=sent (250 OK)'
+        expect: {category: system, outcome: success, target_user: bob, host: mx1}
+
+  - id: dovecot
+    title: Dovecot IMAP and POP3 server
+    vendor: Dovecot
+    product: Dovecot
+    covers: Logons and failed logons of mailboxes
+    detect: '\bdovecot\S*: (\S+: )?(imap|pop3|managesieve|submission|auth)(-login|-worker)?(\([^)]*\))?(<[^>]*>)*: '
+    normalize:
+      format: regex
+      pattern: '(?P<service>imap|pop3|managesieve|submission|auth)\S*: (?P<text>.*)$'
+      extract:
+        text: ['user=<(?P<user>[^>]+)>', 'rip=(?P<src_ip>[0-9a-fA-F.:]+)', 'lip=(?P<dst_ip>[0-9a-fA-F.:]+)', '\((?P<user>[^,)]+),(?P<src_ip>[0-9a-fA-F.:]+)']
+      constants: {category: authentication, action: other, severity: informational, process: dovecot}
+      when:
+        - {path: text, is: '^Login: ', set: {action: logon, outcome: success}}
+        - {path: text, is: '(?i)auth failed|unknown user|password mismatch', set: {action: logon, outcome: failure}}
+        - {path: text, is: '^(Logged out|Disconnected: Logged out)', set: {action: logoff, outcome: success}}
+    samples:
+      - line: '<22>Dec 25 10:15:00 mx1 dovecot: imap-login: Disconnected: Connection closed (auth failed, 3 attempts in 10 secs): user=<alice@corp.example>, method=PLAIN, rip=203.0.113.45, lip=10.0.1.10, TLS, session=<x>'
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, dst_ip: 10.0.1.10}
+
+  - id: zimbra
+    title: Zimbra audit and mailbox log
+    vendor: Synacor
+    product: Zimbra Collaboration
+    covers: Logons, failed logons, administrator logons and changes to accounts
+    detect: '\bsecurity - cmd=[A-Za-z]+; '
+    normalize:
+      format: regex
+      pattern: '^(?:(?P<at>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)[,.]\d+ +)?(?P<rest>.*security - cmd=(?P<event_code>[A-Za-z]+); (?P<text>.*))$'
+      extract:
+        rest: ['(?:\[|;)(?:oip|ip)=(?P<src_ip>[0-9a-fA-F.:]+);', '(?:\[|;)oip=(?P<src_ip>[0-9a-fA-F.:]+)(?:, [0-9.]+)*;', '(?:\[|;)ua=(?P<user_agent>[^;]+);']
+        text: ['account=(?P<user>[^;]+);', 'admin=(?P<user>[^;]+);', '\bname=(?P<target_user>[^;]+);', 'error=(?P<rule_name>[^;]+);']
+      timestamp_field: at
+      constants: {category: configuration, action: config_changed, outcome: success, severity: informational}
+      when:
+        - {path: event_code, is: '^(Auth|AdminAuth|PreAuth|DelegateAuth)$', set: {category: authentication, action: logon}}
+        - {path: event_code, is: '^CreateAccount', set: {category: identity, action: account_created}}
+        - {path: event_code, is: '^DeleteAccount', set: {category: identity, action: account_deleted}}
+        - {path: event_code, is: '^(ChangePassword|SetPassword)', set: {category: identity, action: password_changed}}
+        - {path: text, is: 'error=', set: {outcome: failure}}
+    samples:
+      - line: '2026-12-25 10:15:00,123 WARN  [qtp1-42:https:https://mail.example/service/soap] [name=alice@corp.example;oip=203.0.113.45;ua=zclient/8.8;] security - cmd=Auth; account=alice@corp.example; protocol=soap; error=authentication failed for [alice@corp.example], invalid password;'
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, event_code: Auth}
+
+  - id: fail2ban
+    title: Fail2ban
+    vendor: Fail2ban
+    product: Fail2ban
+    covers: Addresses that were banned or released
+    detect: '\bfail2ban\.\w+ *\[\d+\]: '
+    normalize:
+      format: regex
+      pattern: '(?:^|: )(?P<level>[A-Z]+) +\[(?P<rule_name>[^\]]+)\] (?P<event_code>Ban|Unban|Found|Restore Ban|Increase Ban) (?P<src_ip>[0-9a-fA-F.:]+)'
+      extract:
+        message: ['^(?P<at>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)']
+      timestamp_field: at
+      constants: {category: threat, action: threat_detected, outcome: failure, severity: low}
+      when:
+        - {path: event_code, is: '^Unban', set: {category: system, action: other, outcome: success, severity: informational}}
+        - {path: event_code, is: '^Found', set: {category: authentication, action: logon, outcome: failure, severity: informational}}
+    samples:
+      - line: '<29>Dec 25 10:15:00 web01 fail2ban.actions[800]: NOTICE  [sshd] Ban 203.0.113.45'
+        expect: {action: threat_detected, outcome: failure, src_ip: 203.0.113.45, rule_name: sshd, event_code: Ban, host: web01}
+
+  - id: vmware_vsphere
+    title: VMware ESXi and vCenter Server
+    vendor: VMware
+    product: vSphere
+    covers: Logons, failed logons, changes to hosts and virtual machines
+    detect: '\[Originator@6876 |\[vim\.event\.|\b(Hostd|hostd|vpxd|Vpxa|vobd|hostd-probe)\b.*(Event \d+ |User \S+@)'
+    normalize:
+      format: regex
+      pattern: '(?P<text>.+)'
+      extract:
+        text:
+          - '\[(?P<event_code>(?:vim|com\.vmware|esx)\.[A-Za-z0-9_.]+)\]'
+          - 'User (?P<user>\S+)@(?P<src_ip>[0-9][0-9a-fA-F.:]+) logged (?:in|out)'
+          - '(?i)Cannot login (?P<user>[^\s@]+)@(?P<src_ip>[0-9a-fA-F.:]+)'
+          - '(?i)login attempt (?:for|by) (?P<user>\S+) from (?P<src_ip>[0-9a-fA-F.:]+)'
+          - '(?i)Rejected password for user (?P<user>\S+) from (?P<src_ip>[0-9a-fA-F.:]+)'
+          - '\[(?P<user>[A-Z0-9.-]+\\[^\]\\]+)\]'
+      constants: {category: configuration, action: other, severity: informational}
+      when:
+        - {path: text, is: '(?i)logged in as|UserLoginSessionEvent', set: {category: authentication, action: logon, outcome: success}}
+        - {path: text, is: '(?i)logged out|UserLogoutSessionEvent', set: {category: authentication, action: logoff, outcome: success}}
+        - {path: text, is: '(?i)cannot login|BadUsernameSessionEvent|Rejected password|login attempt.*fail', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: event_code, is: '(?i)(VmRemoved|VmCreated|VmReconfigured|PermissionAdded|PermissionUpdated|HostSshEnabled|ssh\.enabled|lockdown)', set: {action: config_changed, outcome: success}}
+    samples:
+      - line: '<166>2026-12-25T10:15:00.123Z esx-07 Hostd: info hostd[2099] [Originator@6876 sub=Vimsvc.ha-eventmgr opID=1 user=vpxuser] Event 145 : User root@10.0.5.20 logged in as VMware-client/6.5.0'
+        expect: {action: logon, outcome: success, user: root, src_ip: 10.0.5.20, host: esx-07}
+      - line: '<14>1 2026-12-25T10:15:00.123Z vcsa vpxd 4100 - - Event [5012] [1-1] [2026-12-25T10:15:00.100Z] [vim.event.VmRemovedEvent] [info] [VSPHERE.LOCAL\Administrator] [DC1] [5012] [Removed db-prod on esx-07 from DC1]'
+        expect: {action: config_changed, outcome: success, user: administrator, event_code: vim.event.VmRemovedEvent, host: vcsa}
+
+  - id: proxmox
+    title: Proxmox VE and Backup Server
+    vendor: Proxmox
+    product: Proxmox VE
+    covers: Logons, failed logons and started tasks
+    detect: '\b(pvedaemon|pveproxy|proxmox-backup-\w+)\[\d+\]: (<[^>]+> )?(authentication failure|successful auth|starting task|end task)'
+    normalize:
+      format: regex
+      pattern: '(?P<text>(?:<(?P<who>[^>]+)> )?(?:authentication failure|successful auth|starting task|end task).*)$'
+      extract:
+        text: ['rhost=(?:::ffff:)?(?P<src_ip>[0-9a-fA-F.:]+)', '\buser=(?P<user>\S+)', "for user '(?P<user>[^']+)'"]
+        who: ['^(?P<user>.+)$']
+      constants: {category: configuration, action: other, severity: informational, outcome: success}
+      when:
+        - {path: text, is: '^authentication failure', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: text, is: 'successful auth', set: {category: authentication, action: logon}}
+        - {path: text, is: 'task UPID:\S+:(qmdestroy|vzdestroy|qmcreate|vzcreate|qmconfig)', set: {action: config_changed}}
+    samples:
+      - line: "<28>Dec 25 10:15:00 pve1 pvedaemon[1200]: authentication failure; rhost=::ffff:203.0.113.45 user=root@pam msg=Authentication failure"
+        expect: {action: logon, outcome: failure, user: root, src_ip: 203.0.113.45, host: pve1}
+
+  - id: nextcloud
+    title: Nextcloud and ownCloud log
+    vendor: Nextcloud
+    product: Nextcloud
+    covers: Failed logons, shared files and errors
+    detect: '"reqId":".*"remoteAddr":"'
+    normalize:
+      format: json
+      extract:
+        message: ['Login failed: ''?(?P<who>[^\s'']+)''? \(Remote IP: ''?(?P<src_ip>[0-9a-fA-F.:]+)']
+        user: ['^(?P<who>[^-].*)$']
+      fields: {user: who, src_ip: remoteAddr, url: url, http_method: method, user_agent: userAgent, message: message, event_code: app, severity: level}
+      value_map: {severity: {'0': informational, '1': informational, '2': low, '3': medium, '4': critical}}
+      timestamp_field: time
+      constants: {category: web, action: other}
+      when:
+        - {path: message, is: '^Login failed', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: message, is: '^Login (attempt|successful)', set: {category: authentication, action: logon, outcome: success}}
+        - {path: message, is: '(?i)^file .* (shared|deleted|written|accessed)', set: {category: file, action: file_changed, outcome: success}}
+    samples:
+      - line: {reqId: r1, level: 2, time: '2026-12-25T10:15:00+00:00', remoteAddr: 203.0.113.45, user: --, app: core, method: POST, url: /login, message: 'Login failed: alice (Remote IP: 203.0.113.45)', userAgent: Mozilla/5.0, version: 32.0.1}
+        expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, severity: low, category: authentication}
+
+  - id: qnap
+    title: QNAP QTS connection log
+    vendor: QNAP
+    product: QTS
+    covers: Logons and access to shared folders
+    detect: '\bqlogd\[\d+\]: (conn|event) log: '
+    normalize:
+      format: key_value
+      pair_separator: ', '
+      pair_assign: ': '
+      extract:
+        message: ['Users: (?P<user>[^,]+),', 'Source IP: (?P<src_ip>[0-9a-fA-F.:]+)', 'Action: (?P<verb>[^,]+)$', 'Accessed resources: (?P<file_path>[^,]+),', 'Content: (?P<text>.+)$']
+      fields: {event_code: verb}
+      constants: {category: file, action: other, outcome: success, severity: informational}
+      when:
+        - {path: verb, is: '(?i)^login ok', set: {category: authentication, action: logon}}
+        - {path: verb, is: '(?i)^login fail', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: verb, is: '(?i)^(write|delete|rename|mkdir)', set: {action: file_changed}}
+        - {path: verb, is: '(?i)^logout', set: {category: authentication, action: logoff}}
+    samples:
+      - line: '<30>Dec 25 10:15:00 nas1 qlogd[9000]: conn log: Users: admin, Source IP: 203.0.113.45, Computer name: ---, Connection type: HTTP, Accessed resources: Administration, Action: Login Fail'
+        expect: {action: logon, outcome: failure, user: admin, src_ip: 203.0.113.45, host: nas1}
+
+  - id: synology
+    title: Synology DSM
+    vendor: Synology
+    product: DSM
+    covers: Logons, failed logons and changes to users
+    detect: '\b(User|Host) \[[^\]]*\] .*(from|was) .*(\[DSM\]|via \[|DSM)'
+    normalize:
+      format: regex
+      pattern: '(?P<text>User \[(?P<user>[^\]]*)\] (?:from \[(?P<src_ip>[0-9a-fA-F.:]+)\] )?.*)$'
+      constants: {category: authentication, action: other, severity: informational}
+      when:
+        - {path: text, is: '(?i)(logged in|signed in) .*success|success.*(logged|signed) in', set: {action: logon, outcome: success}}
+        - {path: text, is: '(?i)failed to (log|sign) ?in', set: {action: logon, outcome: failure}}
+    samples:
+      - line: '<28>Dec 25 10:15:00 nas2 Connection: User [admin] from [203.0.113.45] failed to log in via [DSM] due to authorization failure.'
+        expect: {action: logon, outcome: failure, user: admin, src_ip: 203.0.113.45, host: nas2}
+
+  - id: asterisk
+    title: Asterisk and FreePBX
+    vendor: Sangoma
+    product: Asterisk
+    covers: Failed registrations of telephones
+    detect: "Registration from '[^']*' failed for '|SecurityEvent=\"(InvalidPassword|ChallengeResponseFailed|InvalidAccountID|FailedACL)\""
+    normalize:
+      format: regex
+      pattern: '(?P<text>(?:Registration from|SecurityEvent=).*)$'
+      extract:
+        text:
+          - "failed for '(?P<src_ip>[0-9.]+)(?::(?P<src_port>\\d+))?' - (?P<rule_name>.+)$"
+          - "sip:(?P<user>[^@'>]+)@"
+          - 'SecurityEvent="(?P<rule_name>[^"]+)"'
+          - 'AccountID="(?P<user>[^"]+)"'
+          - 'RemoteAddress="IPV4/\w+/(?P<src_ip>[0-9.]+)/(?P<src_port>\d+)"'
+      constants: {category: authentication, action: logon, outcome: failure}
+    samples:
+      - line: "<29>Dec 25 10:15:00 pbx1 asterisk[1400]: NOTICE[1500]: chan_sip.c:28910 in handle_request_register: Registration from '\"100\" <sip:100@10.0.1.10>' failed for '203.0.113.45:5060' - Wrong password"
+        expect: {action: logon, outcome: failure, user: '100', src_ip: 203.0.113.45, rule_name: Wrong password, host: pbx1}
+
+  - id: stormshield
+    title: Stormshield Network Security
+    vendor: Stormshield
+    product: SNS
+    covers: Filtered connections, alarms, VPN and administrator logons
+    detect: '\bid=firewall time="[^"]*" fw="[^"]*" .*logtype="'
+    normalize:
+      format: key_value
+      fields: {host: fw, src_ip: src, src_port: srcport, dst_ip: dst, dst_port: dstport, protocol: ipproto, user: user, rule_name: rulename, message: msg, event_code: logtype, bytes_out: sent, bytes_in: rcvd, src_country: srccontinent}
+      timestamp_field: time
+      constants: {category: network, action: connection_allowed, outcome: success, severity: informational}
+      when:
+        - {path: action, is: '^block', set: {action: connection_denied, outcome: failure}}
+        - {path: logtype, is: '^alarm', set: {category: threat, action: threat_detected, severity: medium}}
+        - {path: logtype, is: '^auth', set: {category: authentication, action: logon}}
+        - {path: error, is: '^[1-9]', set: {outcome: failure}}
+        - {path: logtype, is: '^(server|system)', set: {category: configuration, action: config_changed}}
+    samples:
+      - line: '<134>1 2026-12-25T10:15:00Z sns-hq asqd - - - id=firewall time="2026-12-25 10:15:00" fw="SN310-HQ" tz=+0000 startime="2026-12-25 10:15:00" pri=5 confid=01 slotlevel=2 ruleid=7 srcif="Ethernet0" srcifname="out" ipproto=tcp proto=ssh src=203.0.113.45 srcport=51515 dst=10.0.1.10 dstport=22 dstportname=ssh ipv=4 sent=0 rcvd=0 action=block logtype="filter"'
+        expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, host: sn310-hq}
