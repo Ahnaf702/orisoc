@@ -45,6 +45,9 @@ SEARCHES: tuple[tuple[str, str, str], ...] = (
     (_LOGON, "Logons", "action:logon"),
     (r"(?:blocked|denied|dropped|rejected) (?:connections?|traffic|requests?)|firewall blocks?",
      "Blocked connections", "action:connection_denied"),
+    (r"(?:encoded|hidden|obfuscated) (?:powershell|commands?|scripts?)",
+     "Encoded or hidden commands",
+     'action:process_start command_line:*-enc*,*frombase64string*,"*-w hidden*"'),
     (r"powershell", "PowerShell", "process:powershell.exe,pwsh.exe"),
     (r"(?:log(?:s|ging)?|audit) (?:was |were )?(?:cleared|deleted|disabled|turned off)|"
      r"cleared logs?", "Cleared or disabled logs", "action:log_cleared,logging_disabled"),
@@ -98,6 +101,66 @@ _PRODUCTS = {
     "cisco": "source_type:cisco", "suricata": "source_type:suricata",
     "fortigate": "source_type:fortigate", "kubernetes": "source_type:kubernetes_audit",
 }  # fmt: skip
+# Words after "of", "on" or "from" that are not the name of anybody.
+_COMMON = frozenset(
+    [
+        "all",
+        "any",
+        "our",
+        "us",
+        "everyone",
+        "everybody",
+        "everything",
+        "today",
+        "interest",
+        "concern",
+        "external",
+        "internal",
+        "outside",
+        "inside",
+        "abroad",
+        "firewall",
+        "firewalls",
+        "servers",
+        "workstations",
+        "endpoints",
+        "domain",
+        "domains",
+        "controllers",
+        "network",
+        "networks",
+        "internet",
+        "azure",
+        "cloud",
+        "web",
+        "email",
+        "mail",
+        "admin",
+        "admins",
+        "administrators",
+        "service",
+        "services",
+        "addresses",
+        "address",
+        "foreign",
+        "other",
+        "others",
+        "different",
+        "multiple",
+        "several",
+        "many",
+        "new",
+        "old",
+        "known",
+        "unknown",
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "failed",
+        "successful",
+    ]
+)
 _LIST = r"show|list|display|find|search|get|give|which|what|any|are there|see|look (?:for|up)|all"
 
 
@@ -240,9 +303,10 @@ def _posture(r: Reading, s: Subject) -> Plan | None:
 
 
 def _coverage(r: Reading, s: Subject) -> Plan | None:
-    if r.has(r"coverage|blind spots?|gaps?|not covered") and r.has(
-        r"att&?ck|mitre|rules?|detections?|techniques?|tactics?"
-    ):
+    if r.has(
+        r"coverage|blind spots?|gaps?|not covered|(?:no|without|missing)(?: an?| any)?"
+        r"(?: detection)? rules?"
+    ) and r.has(r"att&?ck|mitre|rules?|detections?|techniques?|tactics?"):
         return Plan([Call("attack_coverage", {"tactic": r.tactics[0] if r.tactics else ""})])
     return None
 
@@ -454,6 +518,23 @@ def plan(reading: Reading, subject: Subject) -> Plan | None:
         if found := handler(reading, subject):
             return found
     return None
+
+
+def unknown_names(r: Reading) -> list[str]:
+    """Names in a question that nobody knows here, such as "failed logons of zoe". A search
+    leaves them out, and the answer has to say that."""
+    known = {n for name in (*r.users, *r.hosts, *r.domains, *r.ips)
+             for n in (name, name.partition(".")[0])}  # fmt: skip
+    found = []
+    for name in re.findall(
+        r"\b(?:of|by|for|from|on)(?: user| host)? ([a-z0-9][\w.$-]{1,99})", r.text
+    ):
+        name = name.strip(".")
+        is_word = name in _COMMON or (name in r.words and any(
+            re.fullmatch(rf"(?:{p})", name) for p, _, _ in SEARCHES))  # fmt: skip
+        if name in r.words and name not in known and name not in _PRODUCTS and not is_word:
+            found.append(name)
+    return list(dict.fromkeys(found))
 
 
 def is_named(reading: Reading, subject: Subject) -> bool:

@@ -115,11 +115,18 @@ See the [incident response guide](INCIDENT_RESPONSE_GUIDE.md#response-actions).
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `AI_PROVIDER` | mock | `mock`, `openai_compatible` or `anthropic` |
-| `AI_MODEL`, `AI_BASE_URL`, `AI_API_KEY`, `AI_TIMEOUT_SECONDS` | empty, 30 | The model |
+| `AI_PROVIDER` | mock | `mock`, `openai_compatible` or `anthropic`. Providers that are added in the console are asked before this one. |
+| `AI_MODEL`, `AI_BASE_URL`, `AI_API_KEY` | empty | The model |
+| `AI_IS_LOCAL` | false | true: the model runs inside the organization, and gets everything that an answer needs |
+| `AI_TIMEOUT_SECONDS` | 60 | How long to wait for an answer |
 | `AI_REQUESTS_PER_MINUTE` | 20 | Questions per user |
-| `AI_SHARE_AGGREGATES` | false | Send small results to word the answer |
-| `AI_SHARE_ALERT_CONTEXT` | false | Send evidence, without internal names, to write alert summaries |
+| `AI_SHARE_AGGREGATES` | false | A hosted model gets small totals without names |
+| `AI_SHARE_ALERT_CONTEXT` | false | It gets summaries of alerts and cases, without internal names |
+| `AI_SHARE_EVENTS` | false | It gets fields of single events, without internal names |
+| `LOCAL_AI_MODEL`, `LOCAL_AI_DIR`, `LOCAL_AI_CONTEXT`, `LOCAL_AI_MEMORY` | empty, ./models, 16384, 8g | For [a model on this server](AI_INTEGRATION_GUIDE.md#a-model-on-this-server) with `docker-compose.local-ai.yml` |
+
+The three `AI_SHARE_` settings count until somebody saves a policy under AI settings. From then on, the
+[policy](AI_INTEGRATION_GUIDE.md#the-policy) of the tenant counts.
 
 ## Monitoring and backup
 

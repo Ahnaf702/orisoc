@@ -47,3 +47,6 @@ ansible/inventory/production*
 ansible/inventory/group_vars/vault.yml
 ansible/inventory/group_vars/local.yml
 *.vault
+
+# Language models for docker-compose.local-ai.yml
+/models/

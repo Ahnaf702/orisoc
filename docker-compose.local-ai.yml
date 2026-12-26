@@ -1,0 +1,34 @@
+# A language model on this server, so that nothing leaves it. In .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml:docker-compose.local-ai.yml
+#   LOCAL_AI_MODEL=qwen2.5-3b-q4.gguf          a GGUF file in the folder models/
+# Then add the provider under AI settings: http://llm:8080/v1, "runs inside the organization".
+# The network "ai" has no way to the internet, and no port is published.
+services:
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-b13719
+    restart: unless-stopped
+    command:
+      - --model
+      - /models/${LOCAL_AI_MODEL:?Put a GGUF file into models/ and name it in .env}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ctx-size
+      - ${LOCAL_AI_CONTEXT:-16384}
+    volumes:
+      - ${LOCAL_AI_DIR:-./models}:/models:ro
+    networks: [ai]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${LOCAL_AI_MEMORY:-8g}
+    # For an NVIDIA card, use the image with the ending -cuda and add:
+    # deploy: {resources: {reservations: {devices: [{driver: nvidia, count: all, capabilities: [gpu]}]}}}
+  backend:
+    networks: [ai]
+
+networks:
+  ai:
+    internal: true

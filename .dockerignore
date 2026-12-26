@@ -10,3 +10,4 @@ frontend
 docs
 backend/tests
 backend/benchmarks
+models

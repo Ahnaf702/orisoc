@@ -1,7 +1,9 @@
 """The parts of the assistant that need no database: reading, planning, and checking a model."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -32,15 +34,60 @@ CASE = UUID("22222222-2222-4222-8222-222222222222")
         ("last month", datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 12, 1, tzinfo=UTC)),
         ("since 2026-12-20 08:15", datetime(2026, 12, 20, 8, 15, tzinfo=UTC), NOW),
         ("on 2026-12-20", datetime(2026, 12, 20, tzinfo=UTC), datetime(2026, 12, 21, tzinfo=UTC)),
+        ("since Monday", datetime(2026, 12, 21, tzinfo=UTC), NOW),
+        ("since last Friday 8:15", datetime(2026, 12, 18, 8, 15, tzinfo=UTC), NOW),
+        ("on Tuesday", datetime(2026, 12, 22, tzinfo=UTC), datetime(2026, 12, 23, tzinfo=UTC)),
+        ("since yesterday at 22:00", datetime(2026, 12, 23, 22, tzinfo=UTC), NOW),
+        ("since 8:00", datetime(2026, 12, 24, 8, tzinfo=UTC), NOW),
+        ("since 20 December", datetime(2026, 12, 20, tzinfo=UTC), NOW),
+        ("on March 3rd", datetime(2026, 3, 3, tzinfo=UTC), datetime(2026, 3, 4, tzinfo=UTC)),
+        ("since 28 Dec", datetime(2025, 12, 28, tzinfo=UTC), NOW),
+        ("two days ago", datetime(2026, 12, 22, tzinfo=UTC), datetime(2026, 12, 23, tzinfo=UTC)),
+        ("3 hours ago", NOW - timedelta(hours=3), NOW),
         ("between 2026-12-20 and 2026-12-21", datetime(2026, 12, 20, tzinfo=UTC),
          datetime(2026, 12, 22, tzinfo=UTC)),
     ],
 )  # fmt: skip
 def test_periods(text: str, start: datetime, end: datetime) -> None:
-    found, rest = read_period(f"failed logons {text}", NOW)
+    found, rest = read_period(f"failed logons {text}".lower(), NOW)
     assert found
     assert (found.start, found.end) == (start, end)
     assert rest.split() == ["failed", "logons"]
+
+
+def test_what_was_not_read_is_said() -> None:
+    assert read("failed logons before the holidays", NOW).unread_time
+    assert not read("failed logons since Monday", NOW).unread_time
+    r = read("failed logons of zoe on web99 and firewalls since Monday", NOW)
+    assert router.unknown_names(r) == ["zoe", "web99"]
+    r.users, r.hosts = ["zoe"], ["web99.corp.example"]
+    assert router.unknown_names(r) == []
+    assert router.unknown_names(read("blocked connections from linux by malware", NOW)) == []
+
+
+def test_every_question_of_the_guide_is_understood() -> None:
+    guide = (Path(__file__).resolve().parents[3] / "docs/ASSISTANT_GUIDE.md").read_text()
+    questions = [" ".join(q.split()) for q in
+                 re.findall(r"(?<!\*)\*([A-Z][^*\n]+(?:\n[^*\n]+)?)\*(?!\*)", guide)]  # fmt: skip
+    assert len(questions) >= 20
+    subject = Subject(alert_id=ALERT, case_id=CASE,
+                      values={"ip": ["203.0.113.45"], "user": ["alice"], "case": ["4"]})  # fmt: skip
+    used = set()
+    for question in questions:
+        if question == "Do we see any of this?":
+            question += " 203.0.113.9 hxxp://bad[.]example/a evil.example"
+        r = read(question, NOW)
+        # The service looks these words up among the names in the logs.
+        r.users += [n for n in ("alice",) if n in r.words]
+        r.hosts += [n for n in ("dc01", "ws-17", "web01") if n in r.words]
+        plan = router.plan(r, subject)
+        assert plan, question
+        assert plan.calls, question
+        assert not r.unread_time, question
+        used |= {c.tool for c in plan.calls}
+        given = str([c.arguments for c in plan.calls])
+        assert all(name in given for name in (*r.users, *r.hosts)), (question, given)
+    assert len(used) >= 15, "the guide shows what the assistant can do"
 
 
 def test_no_period_is_no_guess() -> None:

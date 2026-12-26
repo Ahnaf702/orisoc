@@ -97,6 +97,8 @@ class SocAssistant:
             return self._ask_back(answer, plan, asker, subject, started)
 
         self._execute(plan.calls, asker, run, answer, chosen_by, progress)
+        if chosen_by == "rules":
+            self._say_what_was_not_read(reading, plan, run)
         self._write(asker, question, run, answer, progress, may_call=chosen_by == "model")
         if failure and answer.written_by == "rules":
             answer.note = " ".join(filter(None, [answer.note, failure]))
@@ -104,6 +106,18 @@ class SocAssistant:
         answer.status = "done"
         answer.duration_ms = round((time.perf_counter() - started) * 1000)
         return answer
+
+    @staticmethod
+    def _say_what_was_not_read(reading: Reading, plan: router.Plan, run: Run) -> None:
+        if reading.unread_time and any("hours" in c.arguments for c in plan.calls):
+            run.limit(
+                "The time in the question was not understood, so the usual period was used. "
+                'Write it as "last 6 hours", "since Monday 8:00" or "on 2026-12-20".'
+            )
+        if any(c.tool in ("search_events", "suspicious_logons") for c in plan.calls):
+            for name in router.unknown_names(reading)[:3]:
+                run.limit(f'No user or computer named "{name}" was seen in the last 30 days, so '
+                          "the search leaves this word out.")  # fmt: skip
 
     def _find_names(self, reading: Reading, run: Run) -> None:
         """Words that are names of users or computers here, without "user" or "host" before."""

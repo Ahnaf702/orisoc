@@ -470,7 +470,7 @@ def test_rules_in_clickhouse(services: Services, rule: LibraryRule) -> None:
     engine.evaluator.lateness = timedelta()  # every event of the test is there already
     now = datetime.now(UTC)
     checked = Rule(
-        id=uuid4(), **rule.model_dump(include=set(rule.model_fields) & set(Rule.model_fields))
+        id=uuid4(), **rule.model_dump(include=set(type(rule).model_fields) & set(Rule.model_fields))
     )
     table = f"{services.db.analytics}.rule_test"
     for wanted, cases in ((True, rule.tests.fires), (False, rule.tests.quiet)):

@@ -29,6 +29,22 @@ _BETWEEN = re.compile(
     r"(\d{4}-\d{2}-\d{2})(?:[ t](\d{2}:\d{2}))?\b"
 )
 _ON = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\b")
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_CLOCK = r"(?:(?: at)? (\d{1,2}):(\d{2})(?: ?utc)?)?"
+_DAY = re.compile(
+    rf"\b(since|on|from)(?: last)? ({'|'.join(_WEEKDAYS)}|yesterday|today|this morning){_CLOCK}"
+    r"(?!\S)"
+)
+_DATE = re.compile(
+    rf"\b(since|on|from)(?: the)? (?:(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? "
+    rf"({'|'.join(_MONTHS)})[a-z]*|"
+    rf"({'|'.join(_MONTHS)})[a-z]* (\d{{1,2}})(?:st|nd|rd|th)?){_CLOCK}(?!\S)"
+)
+_AT = re.compile(r"\bsince (\d{1,2}):(\d{2})(?: ?utc)?\b")
+_AGO = re.compile(rf"\b(\d{{1,3}}|{'|'.join(_NUMBERS)}) (minute|hour|day|week)s? ago\b")
+# Words that name a time. When no period was found with them, the answer has to say so.
+_TIME_WORDS = re.compile(r"\b(?:since|until|before|after|ago|between|during|\d{1,2}:\d{2})\b")
 
 
 def _moment(day: str, clock: str | None) -> datetime | None:
@@ -36,6 +52,54 @@ def _moment(day: str, clock: str | None) -> datetime | None:
         return datetime.fromisoformat(f"{day}T{clock or '00:00'}").replace(tzinfo=UTC)
     except ValueError:
         return None
+
+
+def _named_day(text: str, now: datetime) -> tuple[Period, str] | None:
+    """Since Monday, on Friday, since 20 December, since 8:00, two days ago."""
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    start = None
+    if match := _DAY.search(text):
+        word, hour, minute = match[2], match[3], match[4]
+        back = {"today": 0, "this morning": 0, "yesterday": 1}.get(word)
+        if back is None:
+            back = (today.weekday() - _WEEKDAYS.index(word)) % 7
+        start = today - timedelta(days=back)
+    elif match := _DATE.search(text):
+        day, month = match[2] or match[5], match[3] or match[4]
+        hour, minute = match[6], match[7]
+        for year in (now.year, now.year - 1):
+            start = _moment(f"{year}-{_MONTHS.index(month) + 1:02}-{int(day):02}", None)
+            if start and start <= now:
+                break
+    elif match := _AT.search(text):
+        start, hour, minute = today, match[1], match[2]
+    elif match := _AGO.search(text):
+        amount = _NUMBERS.get(match[1], 0) or int(match[1])
+        start = now - timedelta(hours=amount * _UNITS[match[2]])
+        if match[2] in ("day", "week"):
+            start = start.replace(hour=0, minute=0, second=0, microsecond=0)
+            end = start + timedelta(days=1)
+        else:
+            end = now
+        return Period(start=start, end=end, label=_span(start, end, now)), text.replace(
+            match[0], " ")  # fmt: skip
+    if not match or not start:
+        return None
+    if hour and int(hour) < 24 and int(minute) < 60:
+        start += timedelta(hours=int(hour), minutes=int(minute))
+        if start > now:  # 23:00, asked in the morning
+            start -= timedelta(days=1)
+    whole_day = match[0].startswith("on ") and not hour
+    end = min(start + timedelta(days=1), now) if whole_day else now
+    if end <= start:
+        return None
+    return Period(start=start, end=end, label=_span(start, end, now)), text.replace(match[0], " ")
+
+
+def _span(start: datetime, end: datetime, now: datetime) -> str:
+    if end == now:
+        return f"the time since {start:%Y-%m-%d %H:%M} UTC"
+    return f"{start:%A, %Y-%m-%d}"
 
 
 def read_period(text: str, now: datetime) -> tuple[Period | None, str]:
@@ -62,6 +126,8 @@ def read_period(text: str, now: datetime) -> tuple[Period | None, str]:
     if (match := _ON.search(text)) and (start := _moment(match[1], None)):
         found = Period(start=start, end=start + timedelta(days=1), label=f"{start:%Y-%m-%d}")
         return found, text.replace(match[0], " ")
+    if found_day := _named_day(text, now):
+        return found_day
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     week = today - timedelta(days=today.weekday())
     month = today.replace(day=1)
@@ -145,6 +211,7 @@ class Reading:
     hosts: list[str] = field(default_factory=list)
     severities: list[str] = field(default_factory=list)
     quoted: str = ""  # the first part in quotes, with its own spelling
+    unread_time: bool = False  # a time was named that these rules do not understand
     query: str = ""  # the question is, or contains, a search in the search language
 
     def has(self, pattern: str) -> bool:
@@ -170,6 +237,7 @@ def read(question: str, now: datetime | None = None) -> Reading:
     lower = refang(original).lower().strip(" ?!")
     period, text = read_period(lower, now)
     r = Reading(original=original, text=" ".join(text.split()), now=now, period=period)
+    r.unread_time = period is None and _TIME_WORDS.search(text) is not None
     r.ids = [UUID(v) for v in dict.fromkeys(_UUID.findall(lower))]
     if match := _CASE.search(r.text):
         r.case_number = int(match[1])

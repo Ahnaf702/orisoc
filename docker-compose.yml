@@ -74,9 +74,11 @@ x-api-environment: &api-environment
   AI_MODEL: ${AI_MODEL:-}
   AI_BASE_URL: ${AI_BASE_URL:-}
   AI_API_KEY: ${AI_API_KEY:-}
-  AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+  AI_IS_LOCAL: ${AI_IS_LOCAL:-false}
+  AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-60}
   AI_SHARE_AGGREGATES: ${AI_SHARE_AGGREGATES:-false}
   AI_SHARE_ALERT_CONTEXT: ${AI_SHARE_ALERT_CONTEXT:-false}
+  AI_SHARE_EVENTS: ${AI_SHARE_EVENTS:-false}
 
 # Docker keeps at most 100 MB of output for each container.
 x-logging: &logging
@@ -174,6 +176,8 @@ services:
     environment: *api-environment
     # "edge" gives the backend a way out to an external AI provider. ClickHouse has none.
     networks: [data, edge]
+    # Lets it reach a model server that runs directly on this computer.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     mem_limit: 1g
     volumes:
       - ${CERTS_DIR:-./certs}:/certs:ro
