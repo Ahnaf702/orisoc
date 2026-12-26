@@ -26,6 +26,7 @@ x-clickhouse-connection: &clickhouse-connection
 
 x-intel-environment: &intel-environment
   <<: *clickhouse-connection
+  CREDENTIALS_KEY: ${CREDENTIALS_KEY:-}
   VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
   VIRUSTOTAL_REQUESTS_PER_MINUTE: ${VIRUSTOTAL_REQUESTS_PER_MINUTE:-4}
   VIRUSTOTAL_REQUESTS_PER_DAY: ${VIRUSTOTAL_REQUESTS_PER_DAY:-500}
@@ -176,6 +177,7 @@ services:
     mem_limit: 1g
     volumes:
       - ${CERTS_DIR:-./certs}:/certs:ro
+      - ${PLUGINS_DIR:-./plugins}:/plugins:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
@@ -207,6 +209,7 @@ services:
     volumes:
       - collector_spool:/var/lib/orisoc/spool
       - ${CERTS_DIR:-./certs}:/certs:ro
+      - ${PLUGINS_DIR:-./plugins}:/plugins:ro
     healthcheck:
       test: ["CMD", "python", "-m", "app.siem.collector", "--check"]
       interval: 15s
@@ -247,6 +250,7 @@ services:
     mem_limit: 1g
     volumes:
       - ${CERTS_DIR:-./certs}:/certs:ro
+      - ${PLUGINS_DIR:-./plugins}:/plugins:ro
       - ${INPUT_SECRETS_DIR:-./secrets}:/run/orisoc-secrets:ro
       - ${IMPORT_DIR:-./import}:/import:ro
     healthcheck:

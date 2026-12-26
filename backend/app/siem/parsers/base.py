@@ -50,6 +50,8 @@ class Parser:
 
 
 REGISTRY: dict[str, Parser] = {}
+# Parsers from PLUGINS_DIR. They are asked before the built-in ones.
+PLUGINS: list[str] = []
 
 
 def register(cls: type[Parser]) -> type[Parser]:

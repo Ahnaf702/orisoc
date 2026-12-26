@@ -29,6 +29,7 @@ from app.api import (
     events,
     hunting,
     ingest,
+    integrations,
     intel,
     logs,
     reports,
@@ -41,9 +42,15 @@ from app.api.metrics import Metrics
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging, request_id_var
+from app.siem.plugins import load_plugins
 
 logger = logging.getLogger("app")
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+def _shown(path: str) -> str:
+    """The address of a webhook holds its key."""
+    return f"{logs.HOOKS}/***" if path.startswith(f"{logs.HOOKS}/") else path
 
 
 def _error(status: int, code: str, message: str, details: Any = None) -> JSONResponse:
@@ -58,6 +65,7 @@ def _error(status: int, code: str, message: str, details: Any = None) -> JSONRes
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
+    load_plugins(settings.plugins_dir)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -92,7 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 response = await call_next(request)
             except Exception:
-                logger.exception("unhandled_error", extra={"path": request.url.path})
+                logger.exception("unhandled_error", extra={"path": _shown(request.url.path)})
                 response = _error(500, "internal_error", "Something went wrong on the server.")
             response.headers["X-Request-ID"] = request_id
             response.headers.setdefault("Cache-Control", "no-store")
@@ -107,7 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.info(
                     "request",
                     extra={
-                        "method": request.method, "path": request.url.path,
+                        "method": request.method, "path": _shown(request.url.path),
                         "status": response.status_code,
                         "duration_ms": round((time.perf_counter() - started) * 1000, 1),
                         "user_id": getattr(request.state, "user_id", ""),
@@ -152,8 +160,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for module in (
         auth, dashboards, events, ingest, assistant, admin,
         soc, logs, alerts, detections, intel, sources,
-        cases, assets, behavior, response, hunting, reports, collection,
+        cases, assets, behavior, response, hunting, reports, collection, integrations,
     ):  # fmt: skip
         api.include_router(module.router)
+    api.include_router(logs.hooks_router)
     app.include_router(api)
+    app.include_router(logs.collector_router)
     return app

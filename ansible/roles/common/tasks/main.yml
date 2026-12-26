@@ -72,6 +72,7 @@
     - {path: "{{ orisoc_config }}/certs", mode: "0750", group: orisoc}
     - {path: "{{ orisoc_config }}/secrets", mode: "0750", group: orisoc}
     - {path: "{{ orisoc_config }}/secrets/default", mode: "0750", group: orisoc}
+    - {path: "{{ orisoc_config }}/plugins", mode: "0750", group: orisoc}
     - {path: "{{ orisoc_data }}", mode: "0755"}
     - {path: "{{ orisoc_data }}/import", mode: "0750", group: orisoc}
     - {path: "{{ orisoc_data }}/import/default", mode: "0750", group: orisoc}

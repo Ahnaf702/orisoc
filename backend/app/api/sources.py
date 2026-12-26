@@ -39,6 +39,7 @@ def unassigned(context: Reader) -> list[UnassignedSender]:
 def create_source(context: Writer, data: SourceInput) -> NewLogSource:
     """The key of an HTTP source is in this answer only. It is stored as a hash."""
     created = context.services.sources.create(data, context.user.email)
+    context.services.pipeline.changed()
     context.audit("source.create", resource=data.name, settings=data.model_dump())
     return created
 
@@ -50,6 +51,7 @@ def update_source(
     source = context.services.sources.update(source_id, data, context.user.email)
     if apply_retention_to_existing:
         context.services.sources.apply_retention(source)
+    context.services.pipeline.changed()
     context.audit("source.update", resource=data.name, settings=data.model_dump(),
                   applied_to_existing=apply_retention_to_existing)  # fmt: skip
     return source
@@ -59,6 +61,7 @@ def update_source(
 def rotate_key(context: Writer, source_id: UUID) -> NewLogSource:
     """A new key. The old one stops working within seconds."""
     created = context.services.sources.rotate_key(source_id, context.user.email)
+    context.services.pipeline.changed()
     context.audit("source.rotate_key", resource=created.source.name)
     return created
 
@@ -67,6 +70,7 @@ def rotate_key(context: Writer, source_id: UUID) -> NewLogSource:
 def delete_source(context: Writer, source_id: UUID) -> None:
     """Stored events stay until their retention period ends."""
     name = context.services.sources.delete(source_id, context.user.email)
+    context.services.pipeline.changed()
     context.audit("source.delete", resource=name)
 
 
@@ -109,6 +113,7 @@ class NewCustomParser(CustomParserInput):
 def create_custom(context: Writer, data: NewCustomParser) -> CustomParserRecord:
     fields = CustomParserInput(description=data.description, definition=data.definition)
     saved = context.services.sources.save_parser(data.name, fields, context.user.email, create=True)
+    context.services.pipeline.changed()
     context.audit("parser.create", resource=data.name, definition=data.definition.model_dump())
     return saved
 
@@ -116,6 +121,7 @@ def create_custom(context: Writer, data: NewCustomParser) -> CustomParserRecord:
 @router.put("/parsers/custom/{name}")
 def update_custom(context: Writer, name: str, data: CustomParserInput) -> CustomParserRecord:
     saved = context.services.sources.save_parser(name, data, context.user.email, create=False)
+    context.services.pipeline.changed()
     context.audit("parser.update", resource=name, definition=data.definition.model_dump())
     return saved
 
@@ -123,6 +129,7 @@ def update_custom(context: Writer, name: str, data: CustomParserInput) -> Custom
 @router.delete("/parsers/custom/{name}", status_code=204)
 def delete_custom(context: Writer, name: str) -> None:
     context.services.sources.delete_parser(name, context.user.email)
+    context.services.pipeline.changed()
     context.audit("parser.delete", resource=name)
 
 

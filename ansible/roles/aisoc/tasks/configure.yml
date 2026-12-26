@@ -84,6 +84,7 @@
       SYSLOG_TLS_KEY: /certs/server.key
       INPUT_SECRETS_DIR: "{{ orisoc_config }}/secrets"
       IMPORT_DIR: "{{ orisoc_data }}/import"
+      PLUGINS_DIR: "{{ orisoc_config }}/plugins"
       CLICKHOUSE_BIND: "{{ orisoc_internal_address if orisoc_collector_networks else '' }}"
       CLICKHOUSE_TLS_PORT: "{{ orisoc_clickhouse_port }}"
       BACKUP_PASSPHRASE_FILE: "{{ (orisoc_config ~ '/backup-passphrase') if orisoc_backup_encrypt else '' }}"

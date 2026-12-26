@@ -16,6 +16,7 @@ from app.core.errors import AuthenticationError, ForbiddenError
 from app.core.postgres import Postgres, open_pool
 from app.core.tenants import DEFAULT, RateLimit, TenantService, scoped
 from app.services.audit import AuditService, Outcome
+from app.services.credentials import CredentialService
 from app.services.dashboards import DashboardService
 from app.services.event_schemas import SchemaRegistry
 from app.services.explorer import ExplorerService
@@ -84,6 +85,7 @@ class Services:
     investigator: Investigator
     roles: RoleService
     limiter: RateLimit
+    credentials: CredentialService
 
 
 class Platform:
@@ -172,6 +174,7 @@ def _build(platform: Platform, tenant: str) -> Services:
         pg=pg,
         roles=RoleService(pg),
         limiter=RateLimit(0),
+        credentials=CredentialService(pg, settings.credentials_key),
         settings=settings,
         db=db,
         users=platform.users,

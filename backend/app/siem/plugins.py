@@ -12,6 +12,8 @@ import re
 import sys
 from pathlib import Path
 
+from app.siem.parsers.base import PLUGINS, REGISTRY
+
 logger = logging.getLogger(__name__)
 _loaded: dict[str, str] = {}
 
@@ -30,7 +32,9 @@ def load_plugins(folder: Path) -> dict[str, str]:
                 raise ImportError("not a Python module")
             module = importlib.util.module_from_spec(spec)
             sys.modules[spec.name] = module
+            known = set(REGISTRY)
             spec.loader.exec_module(module)
+            PLUGINS.extend(name for name in REGISTRY if name not in known)
             _loaded[name] = ""
             logger.info("plugin_loaded", extra={"plugin": name})
         except Exception as exc:

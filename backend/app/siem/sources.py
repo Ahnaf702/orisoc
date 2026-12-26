@@ -365,6 +365,11 @@ class PipelineRuntime:
                 self._load_indicators()
                 self._indicators_at = now
 
+    def changed(self) -> None:
+        """The next request loads the sources and parsers again."""
+        with self._lock:
+            self._config_at = 0.0
+
     def _reload_soon(self) -> None:
         """Load the sources again, but not for every request with a wrong key."""
         with self._lock:

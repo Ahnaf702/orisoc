@@ -253,3 +253,30 @@ def test_rate_limit() -> None:
     assert limit.allow(10**9)
     with pytest.raises(ValueError, match="not a tenant name"):
         scoped(AdminSettings(), "a; DROP DATABASE app")
+
+
+def test_credentials_and_integrations_stay_in_their_tenant(
+    client: TestClient, tenants: dict[str, dict[str, str]], services: Services
+) -> None:
+    from pydantic import SecretStr
+
+    from app.services.credentials import CredentialService
+
+    acme, globex = tenants["acme"], tenants["globex"]
+    own = services.platform.services("acme").credentials
+    own._key = "a-key-for-this-test-with-32-characters"
+    url = "/api/v1/credentials"
+    assert client.put(f"{url}/portal", json={"value": SECRET}, headers=acme).status_code == 200
+    assert client.get(url, headers=globex).json() == []
+    assert client.delete(f"{url}/portal", headers=globex).status_code == 404
+    # The same encrypted value in another tenant cannot be opened, even with the same key.
+    row = own.pg.one("SELECT sealed FROM credentials WHERE name = 'portal'")
+    assert row
+    other = CredentialService(services.platform.services("globex").pg, SecretStr(own._key))
+    with pytest.raises(Exception, match="another CREDENTIALS_KEY"):
+        other.unseal("portal", bytes(row["sealed"]))
+    assert client.get("/api/v1/integrations", headers=globex).json() == []
+    assert [i["name"] for i in client.get("/api/v1/integrations", headers=acme).json()]
+    # An input makes the server connect elsewhere, so it belongs to the platform.
+    body = {"kind": "http", "settings": {"url": "http://10.0.0.1/"}}
+    assert client.post("/api/v1/inputs/test", json=body, headers=acme).status_code == 403

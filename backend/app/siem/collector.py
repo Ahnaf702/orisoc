@@ -34,6 +34,7 @@ from app.core.tenants import DEFAULT
 from app.siem import snmp
 from app.siem.flows import FlowDecoder, FlowError
 from app.siem.pipeline import Incoming
+from app.siem.plugins import load_plugins
 from app.siem.sources import TenantRuntimes
 
 logger = logging.getLogger("collector")
@@ -393,6 +394,7 @@ def main(argv: list[str]) -> int:
         return 0 if fresh else 1
     settings = CollectorSettings()
     configure_logging(settings.log_level)
+    load_plugins(settings.plugins_dir)
     asyncio.run(_main(settings))
     return 0
 

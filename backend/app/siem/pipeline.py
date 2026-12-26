@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.siem.custom import CustomParser
 from app.siem.ioc import extract
 from app.siem.parsers import REGISTRY, Envelope, Parsed, Parser, open_envelope
-from app.siem.parsers.base import pick
+from app.siem.parsers.base import PLUGINS, parse_time, pick
 from app.siem.profiles import PROFILES, ProfileParser
 from app.siem.routing import Router
 from app.siem.schema import Origin, as_list, clean_ip, normalize
@@ -241,6 +241,9 @@ class Pipeline:
         for custom in self.custom.values():
             if custom.matches(line, None, env) and (result := custom.parse(message, None, env)):
                 return result
+        for plugin in (REGISTRY[name] for name in PLUGINS):
+            if plugin.matches(message, None, env) and (result := plugin.parse(message, None, env)):
+                return result
         if not line.startswith("<"):
             for name in _STANDALONE:
                 parser = REGISTRY[name]
@@ -266,6 +269,9 @@ class Pipeline:
             return result
         for custom in self.custom.values():
             if custom.matches(text, record, env) and (result := custom.parse(text, record, env)):
+                return result
+        for plugin in (REGISTRY[name] for name in PLUGINS):
+            if plugin.matches(text, record, env) and (result := plugin.parse(text, record, env)):
                 return result
         for name in _SPECIFIC_JSON:
             parser = REGISTRY[name]
@@ -299,6 +305,7 @@ class Pipeline:
         result = self._parse_line(text, item, source)
         if result is None or (result["source_type"] == "syslog" and len(record) > 3):
             return None
+        result["timestamp"] = result.get("timestamp") or parse_time(record.get("timestamp"))
         if host := pick(record, "hostname", "host"):
             if not isinstance(host, str):
                 return result
@@ -334,8 +341,6 @@ def _parents(domain: str) -> list[str]:
 
 
 def _journal_time(record: Mapping[str, Any]) -> Any:
-    from app.siem.parsers.base import parse_time
-
     return parse_time(record.get("__REALTIME_TIMESTAMP") or record.get("date"))
 
 

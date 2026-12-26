@@ -38,6 +38,8 @@ bench.json
 !/secrets/README.md
 /import/*
 !/import/README.md
+/plugins/*
+!/plugins/README.md
 
 # Backups and Ansible settings of a real installation
 /backups/

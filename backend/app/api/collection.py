@@ -7,10 +7,12 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
 from app.api.deps import Context, require
 from app.core.errors import ForbiddenError
 from app.siem.inputs import InputData, InputInfo, InputService
+from app.siem.inputs.service import TestRequest, TestResult
 from app.siem.routing import RoutingInput, RoutingRule
 
 router = APIRouter(tags=["collection"])
@@ -34,6 +36,24 @@ def create_input(context: PlatformAdmin, data: InputData) -> InputInfo:
     saved = InputService(context.services.pg).save(data, context.user.email)
     context.audit("input.create", resource=saved.name, kind=saved.kind)
     return saved
+
+
+class TestStarted(BaseModel):
+    id: UUID
+
+
+@router.post("/inputs/test", status_code=202)
+def test_input(context: PlatformAdmin, data: TestRequest) -> TestStarted:
+    """Connects once with these settings and reads a few records. Nothing is stored. The service
+    "inputs" does it, because only it can reach the credentials and networks of the real input."""
+    test_id = InputService(context.services.pg).request_test(data, context.user.email)
+    context.audit("input.test", resource=data.kind)
+    return TestStarted(id=test_id)
+
+
+@router.get("/inputs/tests/{test_id}")
+def test_result(context: PlatformAdmin, test_id: UUID) -> TestResult:
+    return InputService(context.services.pg).test_result(test_id)
 
 
 @router.put("/inputs/{input_id}")
