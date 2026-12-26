@@ -1,14 +1,18 @@
-"""Provider-agnostic interface to language models.
+"""Language models behind one interface.
 
-A provider gets a question and a description of the allowed tables, and returns a
-ModelAnswer. It never gets database credentials, a database connection or raw events.
+A provider gets a question and a description of the allowed tables, or evidence that was collected
+before. It never gets database credentials or a database connection. app/ai/gateway.py decides
+which provider is asked, and what it may see.
 """
 
 import json
 import logging
 import re
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, Self
+from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -17,6 +21,8 @@ from app.core.config import Settings
 from app.core.errors import UpstreamError
 
 logger = logging.getLogger(__name__)
+Kind = Literal["openai_compatible", "anthropic"]
+Messages = list[dict[str, str]]
 
 
 class ModelAnswer(BaseModel):
@@ -67,20 +73,38 @@ class LLMProvider(Protocol):
     def explain(self, system_prompt: str, payload: str) -> str: ...
 
 
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _SECRET_PATTERNS = (
-    re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
-    re.compile(r"(?i)\b(password|passwd|secret|token|api[_-]?key)\b\s*(?:is\s+|[:=]\s*)\S+"),
+    # The value ends at a quote, so that JSON around it stays readable.
+    re.compile(
+        r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key)\b\s*(?:is\s+|[:=]\s*)"
+        r"[^\s\"\\]+"
+    ),
+    re.compile(r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{12,}"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*-----|$)", re.S),
     re.compile(r"\b(?:sk|pk|ghp|gho|xox[abp]|AKIA)[A-Za-z0-9_-]{12,}\b"),
     re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
-    re.compile(r"\b(?:\d[ -]?){13,19}\b"),
 )
+_CARD = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
+
+
+def _hide_card(match: re.Match[str]) -> str:
+    """Card numbers have a check digit (Luhn), which tells them from times and other ids."""
+    digits = [int(c) for c in match[0] if c.isdigit()][::-1]
+    total = sum(digits[::2]) + sum(sum(divmod(2 * d, 10)) for d in digits[1::2])
+    return match[0] if total % 10 else "[removed]"
+
+
+def redact_secrets(text: str) -> str:
+    """Remove passwords, keys and card-like numbers. No model needs them, not even a local one."""
+    for pattern in _SECRET_PATTERNS:
+        text = pattern.sub("[removed]", text)
+    return _CARD.sub(_hide_card, text)
 
 
 def redact(text: str) -> str:
-    """Remove emails, keys and card-like numbers that a person typed into a question."""
-    for pattern in _SECRET_PATTERNS:
-        text = pattern.sub("[removed]", text)
-    return text
+    """The same for text that leaves the organization, where email addresses go as well."""
+    return redact_secrets(_EMAIL.sub("[removed]", text))
 
 
 def build_messages(request: GenerateRequest) -> list[dict[str, str]]:
@@ -117,29 +141,83 @@ def parse_answer(text: str) -> ModelAnswer:
         raise UpstreamError("The AI provider returned an answer that could not be read.") from exc
 
 
+@dataclass(frozen=True)
+class ProviderConfig:
+    """How to reach one model. Without a temperature the model uses its own default, because some
+    models refuse the parameter."""
+
+    kind: Kind
+    model: str
+    base_url: str = ""
+    key: str = field(default="", repr=False)
+    name: str = ""
+    is_local: bool = False
+    max_tokens: int = 2000
+    temperature: float | None = None
+    timeout_seconds: float = 30
+    retries: int = 0
+    json_mode: bool = True
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> Self:
+        kind: Kind = "anthropic" if settings.ai_provider == "anthropic" else "openai_compatible"
+        return cls(
+            kind=kind, model=settings.ai_model, base_url=settings.ai_base_url, name=kind,
+            key=settings.ai_api_key.get_secret_value(), is_local=settings.ai_is_local,
+            timeout_seconds=settings.ai_timeout_seconds, retries=1,
+        )  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    tokens_in: int = 0
+    tokens_out: int = 0
+
+
+class ProviderError(UpstreamError):
+    """`is_temporary` means that the same request may work in a moment."""
+
+    def __init__(self, message: str, *, is_temporary: bool, wait: float = 0) -> None:
+        super().__init__(message)
+        self.is_temporary = is_temporary
+        self.wait = wait
+
+
 class _HttpProvider:
-    is_external = True
-    name = ""
+    is_external = True  # a language model, and not the built-in rules
+    default_url = ""
 
-    def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None) -> None:
-        self.model = settings.ai_model
-        self._key = settings.ai_api_key.get_secret_value()
+    def __init__(
+        self, config: ProviderConfig, transport: httpx.BaseTransport | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:  # fmt: skip
+        self.config = config
+        self.name = config.name or config.kind
+        self.model = config.model
+        self._sleep = sleep
         self._client = httpx.Client(
-            base_url=self._base_url(settings).rstrip("/"),
-            headers=self._headers(),
-            timeout=settings.ai_timeout_seconds,
-            transport=transport,
-            follow_redirects=False,
-        )
+            base_url=(config.base_url or self.default_url).rstrip("/"),
+            headers=self._headers(config.key), timeout=config.timeout_seconds,
+            transport=transport, follow_redirects=False,
+        )  # fmt: skip
 
-    def _base_url(self, settings: Settings) -> str:
+    def _headers(self, key: str) -> dict[str, str]:
         raise NotImplementedError
 
-    def _headers(self) -> dict[str, str]:
+    def _request(self, system: str, messages: Messages, *, as_json: bool) -> Reply:
         raise NotImplementedError
 
-    def _complete(self, system: str, messages: list[dict[str, str]], *, as_json: bool) -> str:
-        raise NotImplementedError
+    def complete(self, system: str, messages: Messages, *, as_json: bool = False) -> Reply:
+        """Ask once, and again after a short wait when the fault may be gone by then."""
+        for attempt in range(self.config.retries + 1):
+            try:
+                return self._request(system, messages, as_json=as_json)
+            except ProviderError as exc:
+                if not exc.is_temporary or attempt == self.config.retries:
+                    raise
+                self._sleep(min(exc.wait or 2.0**attempt, 10))
+        raise AssertionError("unreachable")
 
     def _post(self, path: str, body: dict[str, Any]) -> Any:
         try:
@@ -150,73 +228,97 @@ class _HttpProvider:
             status = exc.response.status_code
             # The response body can repeat the prompt, so only the status is logged.
             logger.error("ai_provider_http_error", extra={"provider": self.name, "status": status})
-            raise UpstreamError(f"The AI provider returned an error (HTTP {status}).") from exc
+            wait = exc.response.headers.get("retry-after", "")
+            raise ProviderError(
+                f"The AI provider returned an error (HTTP {status}).",
+                is_temporary=status in (408, 429) or status >= 500,
+                wait=float(wait) if wait.isdigit() else 0,
+            ) from exc
         except httpx.TimeoutException as exc:
-            raise UpstreamError("The AI provider took too long to answer.") from exc
+            raise ProviderError(
+                "The AI provider took too long to answer.", is_temporary=True
+            ) from exc
         except (httpx.HTTPError, ValueError) as exc:
             logger.error("ai_provider_failed", extra={"provider": self.name, "error": repr(exc)})
-            raise UpstreamError("The AI provider could not be reached.") from exc
+            raise ProviderError("The AI provider could not be reached.", is_temporary=True) from exc
 
     def generate(self, request: GenerateRequest) -> ModelAnswer:
         return parse_answer(
-            self._complete(request.system_prompt, build_messages(request), as_json=True)
+            self.complete(request.system_prompt, build_messages(request), as_json=True).text
         )
 
     def explain(self, system_prompt: str, payload: str) -> str:
         messages = [{"role": "user", "content": payload}]
-        return self._complete(system_prompt, messages, as_json=False).strip()[:2000]
+        return self.complete(system_prompt, messages).text.strip()
+
+
+def _count(usage: Any, name: str) -> int:
+    value = usage.get(name) if isinstance(usage, dict) else None
+    return value if isinstance(value, int) and value >= 0 else 0
 
 
 class OpenAICompatibleProvider(_HttpProvider):
     """Any server with an OpenAI-style /chat/completions endpoint, hosted or local."""
 
-    name = "openai_compatible"
+    default_url = "https://api.openai.com/v1"
 
-    def _base_url(self, settings: Settings) -> str:
-        return settings.ai_base_url or "https://api.openai.com/v1"
+    def _headers(self, key: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {key}"} if key else {}
 
-    def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self._key}"} if self._key else {}
-
-    def _complete(self, system: str, messages: list[dict[str, str]], *, as_json: bool) -> str:
+    def _request(self, system: str, messages: Messages, *, as_json: bool) -> Reply:
+        host = urlsplit(str(self._client.base_url)).hostname or ""
+        # OpenAI renamed the limit, and other servers know only the old name.
+        is_openai = host.endswith((".openai.com", ".openai.azure.com"))
         body: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, *messages],
+            "max_completion_tokens" if is_openai else "max_tokens": self.config.max_tokens,
         }
-        if as_json:
+        if self.config.temperature is not None:
+            body["temperature"] = self.config.temperature
+        if as_json and self.config.json_mode:
             body["response_format"] = {"type": "json_object"}
         data = self._post("/chat/completions", body)
         try:
-            return str(data["choices"][0]["message"]["content"] or "")
+            text = str(data["choices"][0]["message"]["content"] or "")
         except (KeyError, IndexError, TypeError) as exc:
-            raise UpstreamError("The AI provider returned an unexpected response.") from exc
+            raise ProviderError(
+                "The AI provider returned an unexpected response.", is_temporary=False
+            ) from exc
+        usage = data.get("usage")
+        return Reply(text, _count(usage, "prompt_tokens"), _count(usage, "completion_tokens"))
 
 
 class AnthropicProvider(_HttpProvider):
-    name = "anthropic"
+    default_url = "https://api.anthropic.com/v1"
 
-    def _base_url(self, settings: Settings) -> str:
-        return settings.ai_base_url or "https://api.anthropic.com/v1"
+    def _headers(self, key: str) -> dict[str, str]:
+        return {"x-api-key": key, "anthropic-version": "2023-06-01"}
 
-    def _headers(self) -> dict[str, str]:
-        return {"x-api-key": self._key, "anthropic-version": "2023-06-01"}
-
-    def _complete(self, system: str, messages: list[dict[str, str]], *, as_json: bool) -> str:
-        data = self._post(
-            "/messages",
-            {"model": self.model, "max_tokens": 2048, "system": system, "messages": messages},
-        )
+    def _request(self, system: str, messages: Messages, *, as_json: bool) -> Reply:
+        body: dict[str, Any] = {
+            "model": self.model, "max_tokens": self.config.max_tokens, "system": system,
+            "messages": messages,
+        }  # fmt: skip
+        if self.config.temperature is not None:
+            body["temperature"] = min(self.config.temperature, 1)
+        data = self._post("/messages", body)
         try:
-            return "".join(b["text"] for b in data["content"] if b.get("type") == "text")
+            text = "".join(b["text"] for b in data["content"] if b.get("type") == "text")
         except (KeyError, TypeError, AttributeError) as exc:
-            raise UpstreamError("The AI provider returned an unexpected response.") from exc
+            raise ProviderError(
+                "The AI provider returned an unexpected response.", is_temporary=False
+            ) from exc
+        usage = data.get("usage")
+        return Reply(text, _count(usage, "input_tokens"), _count(usage, "output_tokens"))
 
 
-def create_provider(settings: Settings) -> LLMProvider:
-    if settings.ai_provider == "openai_compatible":
-        return OpenAICompatibleProvider(settings)
-    if settings.ai_provider == "anthropic":
-        return AnthropicProvider(settings)
-    from app.ai.mock_provider import MockProvider
+_KINDS: dict[Kind, type[_HttpProvider]] = {
+    "openai_compatible": OpenAICompatibleProvider, "anthropic": AnthropicProvider,
+}  # fmt: skip
 
-    return MockProvider()
+
+def open_provider(
+    config: ProviderConfig, transport: httpx.BaseTransport | None = None
+) -> _HttpProvider:
+    return _KINDS[config.kind](config, transport)

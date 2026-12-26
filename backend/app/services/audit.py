@@ -69,8 +69,11 @@ class AuditService:
         self, action: str, seconds: int, *, actor_email: str, outcome: Outcome | None = None,
         ip: str | None = None,
     ) -> int:  # fmt: skip
-        """Shared across API processes, because the log is the counter."""
-        where = ["action = {action:String}", "ts > now64(3) - toIntervalSecond({seconds:UInt32})",
+        """Shared across API processes, because the log is the counter. An action that ends with a
+        dot stands for all that begin with it."""
+        match = "startsWith(action, {action:String})" if action.endswith(".") else (
+            "action = {action:String}")  # fmt: skip
+        where = [match, "ts > now64(3) - toIntervalSecond({seconds:UInt32})",
                  "actor_email = {email:String}"]  # fmt: skip
         params: dict[str, Any] = {"action": action, "seconds": seconds, "email": actor_email}
         if outcome:

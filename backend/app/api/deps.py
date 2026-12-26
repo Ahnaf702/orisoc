@@ -3,13 +3,16 @@
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Annotated, Any
 
 from fastapi import Depends, Header, Request
 
 from app.ai.assistant import AssistantService
-from app.ai.providers import create_provider
+from app.ai.gateway import AiGateway
+from app.ai.soc.service import SocAssistant
+from app.ai.soc.tools import Services as ToolServices
 from app.core.clickhouse import Database
 from app.core.config import Settings
 from app.core.errors import AuthenticationError, ForbiddenError
@@ -29,14 +32,17 @@ from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
 from app.siem.cases import CaseService
 from app.siem.chains import ChainService
+from app.siem.clusters import ClusterService
 from app.siem.detections import RuleService
 from app.siem.engine import Engine
 from app.siem.hunts import HuntService
+from app.siem.integrations import IntegrationService
 from app.siem.intel import IntelService
 from app.siem.investigation import Investigator
 from app.siem.logs import LogSearchService
 from app.siem.netflow_view import NetworkService
 from app.siem.notify import Notifier
+from app.siem.posture import current
 from app.siem.reports import ReportService
 from app.siem.response import ResponseService
 from app.siem.routing import RoutingService
@@ -87,6 +93,8 @@ class Services:
     roles: RoleService
     limiter: RateLimit
     credentials: CredentialService
+    ai: AiGateway
+    soc_assistant: SocAssistant
     chains: ChainService
 
 
@@ -101,6 +109,8 @@ class Platform:
         self._role_cache: dict[str, tuple[float, dict[str, frozenset[Permission]]]] = {}
         self.users = UserService(self.control, settings, self._custom_roles)
         self._services: dict[str, Services] = {}
+        # Answers of the assistant, which can take minutes with a slow model.
+        self.workers = ThreadPoolExecutor(8, thread_name_prefix="assistant")
         self._lock = threading.Lock()
 
     def _custom_roles(self, tenant: str) -> dict[str, frozenset[Permission]]:
@@ -137,6 +147,7 @@ class Platform:
         return self.services(tenant.slug)
 
     def close(self) -> None:
+        self.workers.shutdown(wait=False, cancel_futures=True)
         for services in self._services.values():
             services.db.close()
         self.control.close()
@@ -152,14 +163,28 @@ def _build(platform: Platform, tenant: str) -> Services:
     db = Database(settings)
     pg = Postgres(platform.pool, tenant)
     schemas = SchemaRegistry(db)
-    provider = create_provider(settings)
+    credentials = CredentialService(pg, settings.credentials_key)
+    provider = AiGateway(pg, settings, credentials)
     alerts = AlertService(db)
     logs = LogSearchService(db)
     assets = AssetService(pg, db)
     behavior = BehaviorService(db, settings)
     cases = CaseService(pg, alerts, logs)
     intel = IntelService(db, settings)
+    sources = SourceService(db, tenant)
+    rules, soc, hunts = RuleService(db), SocService(db), HuntService(pg, logs)
+    chains = ChainService(pg, alerts)
+    investigator = Investigator(logs, alerts, cases, assets, behavior, intel, provider, settings)
+    assistant = AssistantService(db, provider, schemas, settings)
+    integrations = IntegrationService(db, pg, sources)
+    tools = ToolServices(
+        logs=logs, hunts=hunts, clusters=ClusterService(db), alerts=alerts, cases=cases,
+        chains=chains, investigator=investigator, behavior=behavior, intel=intel, assets=assets,
+        rules=rules, soc=soc, posture=lambda: current(alerts, assets, behavior, sources),
+        integrations=integrations.instances, ask=assistant.ask,
+    )  # fmt: skip
     return Services(
+        soc_assistant=SocAssistant(pg, provider, tools, platform.workers),
         assets=assets,
         behavior=behavior,
         cases=cases,
@@ -167,17 +192,18 @@ def _build(platform: Platform, tenant: str) -> Services:
             pg, settings, escalate=cases.escalate, notify=Notifier(settings).message
         ),
         routing=RoutingService(db),
-        hunts=HuntService(pg, logs),
+        hunts=hunts,
         network=NetworkService(db, pg),
         reports=ReportService(pg, db, settings),
-        investigator=Investigator(logs, alerts, cases, assets, behavior, intel, provider, settings),
+        investigator=investigator,
         tenant=tenant,
         platform=platform,
         pg=pg,
         roles=RoleService(pg),
         limiter=RateLimit(0),
-        credentials=CredentialService(pg, settings.credentials_key),
-        chains=ChainService(pg, alerts),
+        credentials=credentials,
+        ai=provider,
+        chains=chains,
         settings=settings,
         db=db,
         users=platform.users,
@@ -187,14 +213,14 @@ def _build(platform: Platform, tenant: str) -> Services:
         dashboards=DashboardService(db),
         explorer=ExplorerService(db),
         views=SavedViewService(db),
-        assistant=AssistantService(db, provider, schemas, settings),
+        assistant=assistant,
         alerts=alerts,
-        rules=RuleService(db),
+        rules=rules,
         engine=Engine(db, settings, assets=assets, behavior=behavior),
         intel=intel,
         logs=logs,
-        soc=SocService(db),
-        sources=SourceService(db, tenant),
+        soc=soc,
+        sources=sources,
         pipeline=PipelineRuntime(db, "http-intake", retention_days=settings.siem_retention_days),
         summarizer=AlertSummarizer(db, alerts, provider, settings),
     )

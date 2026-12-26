@@ -4,7 +4,15 @@ The figure starts at 100 and loses points for what is open now. It is a guide fo
 work, not a measurement of safety: it knows nothing about systems that send no logs.
 """
 
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel
+
+if TYPE_CHECKING:
+    from app.siem.alerts import AlertService
+    from app.siem.assets import AssetService
+    from app.siem.behavior import BehaviorService
+    from app.siem.sources import SourceService
 
 
 class Reason(BaseModel):
@@ -43,3 +51,26 @@ def posture(counts: dict[str, int]) -> Posture:
             reasons.append(Reason(points=-min(most, each * count), link=link,
                                   text=f"{count} {one if count == 1 else several}"))  # fmt: skip
     return Posture(score=100 + sum(r.points for r in reasons), reasons=reasons)
+
+
+def failing_rules(alerts: "AlertService") -> int:
+    rows = alerts.db.query(
+        f"SELECT count() FROM {alerts.db.app}.rule_state FINAL WHERE error != ''", account="rw"
+    ).rows
+    return int(rows[0][0])
+
+
+def current(
+    alerts: "AlertService", assets: "AssetService", behavior: "BehaviorService",
+    sources: "SourceService",
+) -> Posture:  # fmt: skip
+    """The figure for what is open right now."""
+    waiting, inventory = alerts.open_by_severity(), assets.posture()
+    risky = [e for e in behavior.entities(days=2) if e["score"] >= 60]
+    return posture({
+        "critical_alerts": waiting.get("critical", 0), "high_alerts": waiting.get("high", 0),
+        "exploited": inventory["exploited"], "critical_assets": inventory["critical_assets"],
+        "risky_entities": len(risky),
+        "silent_sources": sum(s.state == "silent" for s in sources.all()),
+        "failing_rules": failing_rules(alerts),
+    })  # fmt: skip

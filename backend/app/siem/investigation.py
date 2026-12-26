@@ -14,6 +14,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationError
 
+from app.ai.gateway import bind, may_share
 from app.ai.prompts import CASE_PROMPT
 from app.ai.providers import LLMProvider
 from app.core.config import Settings
@@ -65,7 +66,7 @@ class Investigator:
     def __init__(
         self, logs: LogSearchService, alerts: AlertService, cases: CaseService,
         assets: AssetService, behavior: BehaviorService, intel: IntelService,
-        provider: LLMProvider, settings: Settings,
+        provider: Any, settings: Settings,
     ) -> None:  # fmt: skip
         self.db = logs.db
         self.alerts = alerts
@@ -116,28 +117,37 @@ class Investigator:
 
     # --- subjects ---
 
+    def of_alerts(self, subject: str, alerts: list[Alert]) -> Analysis:
+        """The same analysis by fixed rules, without a record of it."""
+        return self._analyze(subject, alerts)
+
     def case(self, case_id: UUID, actor: str) -> Analysis:
         case = self.cases.get(case_id)
         alerts = self.cases.alerts_of(case_id)
-        analysis = self._analyze(f"Case #{case.number}: {case.title}", alerts)
+        analysis = self._analyze(f"Case #{case.number}: {case.title}", alerts, actor)
         text = f"Analysis with {counted(len(alerts), 'alert')}"
         self.cases.record(case_id, "analysis", actor, text, analysis.model_dump(mode="json"))
         return analysis
 
-    def entity(self, kind: Literal["user", "host", "address"], value: str, days: int) -> Analysis:
-        """What is known about an account, a computer or an address."""
+    def entity(
+        self, kind: Literal["user", "host", "address"], value: str, days: int,
+        start: datetime | None = None, end: datetime | None = None,
+    ) -> Analysis:  # fmt: skip
+        """What is known about an account, a computer or an address, in the last days or in a
+        period. Unusual behavior is known for whole days."""
         value = value.strip().lower()
         if not value:
             raise BadRequestError("Name what you want to look at.")
-        now = datetime.now(UTC)
-        start = now - timedelta(days=days)
+        now = end or datetime.now(UTC)
+        given = start is not None
+        start = start or now - timedelta(days=days)
         name = {"user": "user", "host": "host", "address": "src_ip"}[kind]
         page = self.alerts.page(page_size=100, search=value, start=start, end=now)
         alerts = [a for a in page.alerts
                   if any(value in found for found in a.entities.values())]  # fmt: skip
-        analysis = self._analyze(f"{kind.capitalize()} {value}", alerts, use_model=False)
+        analysis = self._analyze(f"{kind.capitalize()} {value}", alerts)
         everything = self._events(field_query(name, value), start, now)
-        everything.text = f"In {days} days: {everything.text}"
+        everything.text = f"{'All events' if given else f'In {days} days'}: {everything.text}"
         analysis.observations.insert(0, everything)
         subject = f"action:logon outcome:failure {field_query(name, value)}"
         failed = self._events(subject, start, now)
@@ -207,7 +217,8 @@ class Investigator:
 
     # --- text ---
 
-    def _analyze(self, subject: str, alerts: list[Alert], *, use_model: bool = True) -> Analysis:
+    def _analyze(self, subject: str, alerts: list[Alert], actor: str = "") -> Analysis:
+        """With an actor, a language model may write the text."""
         analysis = Analysis(
             subject=subject, observations=self._of_alerts(alerts),
             hypotheses=self._hypotheses(alerts), recommendations=self._advice(alerts),
@@ -216,9 +227,10 @@ class Investigator:
                 "Hypotheses come from the ATT&CK techniques of the rules, not from proof.",
             ],
         )  # fmt: skip
-        if use_model and self.provider.is_external and alerts:
-            if self.settings.ai_share_alert_context:
-                self._with_model(analysis, alerts)
+        model: LLMProvider = bind(self.provider, actor, "case analysis", "alerts")
+        if actor and alerts and model.is_external:
+            if may_share(model, self.settings.ai_share_alert_context):
+                self._with_model(model, analysis, alerts)
             else:
                 analysis.note = (
                     "Written by local rules. Sending alert details to the language model is off."
@@ -274,8 +286,8 @@ class Investigator:
             steps += [str(data[k]) for k in ("investigation", "response") if data.get(k)]
         return list(dict.fromkeys(steps))[:10]
 
-    def _with_model(self, analysis: Analysis, alerts: list[Alert]) -> None:
-        names = Pseudonyms()
+    def _with_model(self, model: LLMProvider, analysis: Analysis, alerts: list[Alert]) -> None:
+        names = Pseudonyms(is_on=getattr(model, "hide_names", True))
         kinds = {"user": "user", "target_user": "user", "host": "host", "src_ip": "internal_ip",
                  "dst_ip": "internal_ip", "domain": "domain"}  # fmt: skip
         for alert in alerts:
@@ -291,7 +303,7 @@ class Investigator:
         }  # fmt: skip
         try:
             text = names.hide(json.dumps(payload, default=str))
-            reply = self.provider.explain(CASE_PROMPT, text)
+            reply = model.explain(CASE_PROMPT, text)
             parsed = _ModelAnalysis.model_validate(_json_object(reply))
         except (AppError, ValidationError, ValueError) as exc:
             logger.warning("analysis_model_failed", extra={"error": type(exc).__name__})
@@ -313,7 +325,7 @@ class Investigator:
         analysis.observations = observations
         analysis.hypotheses = [names.restore(h) for h in parsed.hypotheses]
         analysis.recommendations = [names.restore(r) for r in parsed.recommendations]
-        analysis.written_by, analysis.model = "model", self.provider.model
+        analysis.written_by, analysis.model = "model", model.model
         analysis.note = "Written by a language model. Open the events to check it." + (
             f" {dropped} statements without evidence were removed." if dropped else ""
         )

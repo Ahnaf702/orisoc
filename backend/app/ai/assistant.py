@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai.catalog import build_catalog
 from app.ai.explain import ChartHint, chart_hint, explain
+from app.ai.gateway import bind, may_share
 from app.ai.prompts import EXPLAIN_PROMPT, explain_payload, sql_system_prompt
 from app.ai.providers import GenerateRequest, LLMProvider, ModelAnswer, Turn, redact
 from app.ai.sql_guard import GuardedQuery, SqlGuard, SqlRejectedError
@@ -63,20 +64,20 @@ class AskResponse(BaseModel):
 
 class AssistantService:
     def __init__(
-        self, db: Database, provider: LLMProvider, registry: SchemaRegistry, settings: Settings
+        self, db: Database, provider: Any, registry: SchemaRegistry, settings: Settings
     ) -> None:
         self.db = db
-        self.provider = provider
+        self.provider = provider  # the gateway, or one LLMProvider
         self.registry = registry
         self.settings = settings
         self.catalog = build_catalog(db.analytics)
         self.guard = SqlGuard(self.catalog, settings.ai_max_result_rows)
 
-    def ask(self, request: AskRequest) -> AskResponse:
+    def ask(self, request: AskRequest, actor: str = "") -> AskResponse:
+        model: LLMProvider = bind(self.provider, actor, "question to SQL", "question")
         response = AskResponse(
-            status="failed", question=request.question, provider=self.provider.name,
-            model=self.provider.model,
-        )  # fmt: skip
+            status="failed", question=request.question, provider=model.name, model=model.model
+        )
         generate = GenerateRequest(
             question=request.question,
             system_prompt=sql_system_prompt(
@@ -86,13 +87,14 @@ class AssistantService:
         )
         # One retry: models often fix a query when they are told which rule it broke.
         for attempt in (1, 2):
-            answer = self.provider.generate(generate)
+            answer = model.generate(generate)
+            response.provider, response.model = model.name, model.model
             if answer.kind != "sql":
                 return self._without_sql(response, answer)
             response.title, response.assumptions = answer.title, answer.assumptions
             response.sql = answer.sql
-            failure = self._try(response, request.question, answer.sql)
-            if failure is None or attempt == 2 or not self.provider.is_external:
+            failure = self._try(response, request.question, answer.sql, actor)
+            if failure is None or attempt == 2 or not model.is_external:
                 return response
             generate = GenerateRequest(
                 question=generate.question, system_prompt=generate.system_prompt,
@@ -111,7 +113,7 @@ class AssistantService:
             response.message = answer.reason
         return response
 
-    def _try(self, response: AskResponse, question: str, sql: str) -> str | None:
+    def _try(self, response: AskResponse, question: str, sql: str, actor: str) -> str | None:
         """Check, run and explain. Returns why it failed, or None."""
         try:
             guarded = self.guard.check(sql)
@@ -128,12 +130,13 @@ class AssistantService:
             response.message = "ClickHouse could not run this query. Rephrase the question."
             code = (exc.details or {}).get("clickhouse_code")
             return f"ClickHouse could not run it (error code {code})."
-        self._fill(response, question, guarded, result)
+        self._fill(response, question, guarded, result, actor)
         return None
 
     def _fill(
-        self, response: AskResponse, question: str, guarded: GuardedQuery, result: Result
-    ) -> None:
+        self, response: AskResponse, question: str, guarded: GuardedQuery, result: Result,
+        actor: str,
+    ) -> None:  # fmt: skip
         rows = [[_plain(v) for v in row] for row in result.rows]
         response.status = "answered"
         response.message = ""
@@ -147,27 +150,21 @@ class AssistantService:
             result.columns, result.types, rows, aggregate_only=guarded.aggregate_only
         )
         response.explained_by = "local"
-        if self._may_share(guarded, rows):
-            self._explain_with_model(response, question)
+        # Only small aggregates may reach a model, and only when that is turned on.
+        if guarded.aggregate_only and not guarded.names_entities and 0 < len(rows) <= 50:
+            model = bind(self.provider, actor, "explain a result", "aggregates")
+            if may_share(model, self.settings.ai_share_aggregates):
+                self._explain_with_model(model, response, question)
 
-    def _may_share(self, guarded: GuardedQuery, rows: list[list[Any]]) -> bool:
-        """Only small aggregates may reach an external model, and only when that is turned on."""
-        return (
-            self.provider.is_external
-            and self.settings.ai_share_aggregates
-            and guarded.aggregate_only
-            and not guarded.names_entities
-            and 0 < len(rows) <= 50
-        )
-
-    def _explain_with_model(self, response: AskResponse, question: str) -> None:
+    @staticmethod
+    def _explain_with_model(model: LLMProvider, response: AskResponse, question: str) -> None:
         payload = explain_payload(redact(question), response.title, response.columns, response.rows)
         try:
-            text = self.provider.explain(EXPLAIN_PROMPT, payload)
+            text = model.explain(EXPLAIN_PROMPT, payload)
         except AppError:
             return  # keep the local explanation
         if text:
-            response.explanation, response.explained_by = text, "model"
+            response.explanation, response.explained_by = text[:2000], "model"
 
 
 def _plain(value: Any) -> Any:

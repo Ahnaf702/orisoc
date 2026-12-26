@@ -14,6 +14,7 @@ from app.ai.providers import (
     GenerateRequest,
     ModelAnswer,
     OpenAICompatibleProvider,
+    ProviderConfig,
     Turn,
     parse_answer,
     redact,
@@ -112,8 +113,10 @@ SECRETS = {
 }  # fmt: skip
 
 
-def provider_settings(**values: Any) -> Settings:
-    return Settings(ai_model="test-model", ai_api_key="llm-key", **SECRETS, **values)
+def provider_config(**values: Any) -> ProviderConfig:
+    return ProviderConfig.from_settings(
+        Settings(ai_model="test-model", ai_api_key="llm-key", **SECRETS, **values)
+    )
 
 
 def test_openai_compatible_request() -> None:
@@ -124,8 +127,8 @@ def test_openai_compatible_request() -> None:
         content = json.dumps({"kind": "sql", "sql": "SELECT count() AS n FROM events"})
         return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
-    settings = provider_settings(ai_provider="openai_compatible", ai_base_url="http://llm.test/v1")
-    provider = OpenAICompatibleProvider(settings, httpx.MockTransport(handler))
+    config = provider_config(ai_provider="openai_compatible", ai_base_url="http://llm.test/v1")
+    provider = OpenAICompatibleProvider(config, httpx.MockTransport(handler))
     prompt = sql_system_prompt(build_catalog("analytics"), ["order_completed"], 1000)
     answer = provider.generate(GenerateRequest("Orders for bob@example.com?", prompt, [Turn("Hi")]))
     assert answer.kind == "sql"
@@ -148,7 +151,7 @@ def test_anthropic_request() -> None:
         return httpx.Response(200, json={"content": [{"type": "text", "text": json.dumps(reply)}]})
 
     provider = AnthropicProvider(
-        provider_settings(ai_provider="anthropic"), httpx.MockTransport(handler)
+        provider_config(ai_provider="anthropic"), httpx.MockTransport(handler)
     )
     answer = provider.generate(GenerateRequest("q", "rules", failed_sql="x", failure="bad"))
     assert answer.options == ["a", "b"]
@@ -157,9 +160,7 @@ def test_anthropic_request() -> None:
 @pytest.mark.parametrize("status", [401, 429, 500])
 def test_provider_errors_do_not_leak(status: int) -> None:
     transport = httpx.MockTransport(lambda _: httpx.Response(status, text="secret detail"))
-    provider = OpenAICompatibleProvider(
-        provider_settings(ai_provider="openai_compatible"), transport
-    )
+    provider = OpenAICompatibleProvider(provider_config(ai_provider="openai_compatible"), transport)
     with pytest.raises(UpstreamError) as error:
         provider.generate(GenerateRequest("q", "s"))
     assert "secret detail" not in error.value.message

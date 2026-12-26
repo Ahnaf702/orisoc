@@ -5,9 +5,8 @@ from fastapi import APIRouter, Depends
 
 from app.api.dashboards import RangeDep, require_export
 from app.api.deps import Context, require
-from app.api.metrics import failing_rules
 from app.services.csv_export import csv_response
-from app.siem.posture import Posture, posture
+from app.siem.posture import current
 from app.siem.soc import ServiceState, SocOverview, SocReport
 
 router = APIRouter(prefix="/soc", tags=["SOC"])
@@ -23,22 +22,9 @@ def overview(context: Reader, time_range: RangeDep) -> SocOverview:
         result.blocked_sources = result.threat_hosts = []
         result.attackers = result.targets = result.domains = []
     result.open_cases = context.services.cases.open_by_severity()
-    result.posture = _posture(context, result)
+    s = context.services
+    result.posture = current(s.alerts, s.assets, s.behavior, s.sources)
     return result
-
-
-def _posture(context: Context, overview: SocOverview) -> Posture:
-    services = context.services
-    assets = services.assets.posture()
-    risky = [e for e in services.behavior.entities(days=2) if e["score"] >= 60]
-    return posture({
-        "critical_alerts": overview.open_alerts.get("critical", 0),
-        "high_alerts": overview.open_alerts.get("high", 0),
-        "exploited": assets["exploited"], "critical_assets": assets["critical_assets"],
-        "risky_entities": len(risky),
-        "silent_sources": sum(s.state == "silent" for s in services.sources.all()),
-        "failing_rules": failing_rules(services),
-    })  # fmt: skip
 
 
 @router.get("/report", response_model=SocReport)

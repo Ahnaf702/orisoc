@@ -13,6 +13,7 @@ from prometheus_client.core import GaugeMetricFamily, Metric
 from prometheus_client.registry import Collector
 
 from app.core.errors import AppError
+from app.siem.posture import failing_rules
 
 if TYPE_CHECKING:
     from app.api.deps import Platform, Services
@@ -100,7 +101,7 @@ class PlatformCollector(Collector):
             ) or {"waiting": 0, "failing": 0}  # fmt: skip
             actions.add_metric([slug], row["waiting"])
             inputs.add_metric([slug], row["failing"])
-            rules.add_metric([slug], failing_rules(services))
+            rules.add_metric([slug], failing_rules(services.alerts))
         yield from (events, delay, alerts, cases, actions, inputs, rules)
 
 
@@ -121,13 +122,6 @@ def open_alerts(services: "Services") -> dict[str, int]:
         "WHERE a.status IN ('new', 'investigating') GROUP BY 1"
     ).rows
     return {str(s): int(n) for s, n in rows}
-
-
-def failing_rules(services: "Services") -> int:
-    rows = services.db.query(
-        f"SELECT count() FROM {services.db.app}.rule_state FINAL WHERE error != ''", account="rw"
-    ).rows
-    return int(rows[0][0])
 
 
 class Metrics:

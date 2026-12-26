@@ -21,6 +21,7 @@ from typing import Any
 
 import psycopg
 
+from app.ai.gateway import clean_up
 from app.core.clickhouse import Database
 from app.core.config import IntelSettings
 from app.core.errors import AppError, DatabaseUnavailableError
@@ -72,6 +73,7 @@ class Worker:
     def __init__(self, settings: IntelSettings, db: Database, pg: Postgres) -> None:
         self.settings = settings
         self.db = db
+        self.pg = pg
         self.assets = AssetService(pg, db)
         self.behavior = BehaviorService(db, settings)
         self.engine = Engine(db, settings, assets=self.assets, behavior=self.behavior)
@@ -79,7 +81,7 @@ class Worker:
         self.intel = IntelService(db, settings)
         self.reports = ReportService(pg, db, settings)
         self.notifier = Notifier(settings)
-        self._hourly_at = self._sync_at = self._retro_at = 0.0
+        self._hourly_at = self._sync_at = self._retro_at = self._clean_at = 0.0
 
     def tick(self) -> list[Alert]:
         """Rules and source checks, every minute."""
@@ -112,6 +114,9 @@ class Worker:
             self._retro_at = now
             self._try("retro_match", lambda: self._follow_up(match_history(self.db)))
         self._try("reports", self.reports.run_due)
+        if self._due(self._clean_at, now, 60):
+            self._clean_at = now
+            self._try("assistant_records", lambda: clean_up(self.pg))
 
     @staticmethod
     def _due(last: float, now: float, minutes: int) -> bool:

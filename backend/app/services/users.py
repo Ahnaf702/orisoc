@@ -31,7 +31,7 @@ Permission = Literal[
     "intel:read", "intel:write", "sources:read", "sources:write",
     "cases:read", "cases:write", "assets:read", "assets:write", "behavior:read",
     "response:read", "response:request", "response:approve", "reports:read", "reports:write",
-    "tenants:manage",
+    "tenants:manage", "ai:manage",
 ]  # fmt: skip
 PERMISSIONS: tuple[Permission, ...] = get_args(Permission)
 
@@ -58,6 +58,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
         "sources:write",
         "response:approve",
         "reports:write",
+        "ai:manage",
     },
 }
 

@@ -81,7 +81,7 @@ CREATE TABLE ai_providers (
     is_local        boolean NOT NULL DEFAULT false,     -- the data does not leave the organization
     priority        integer NOT NULL DEFAULT 10,        -- the lowest number is asked first
     max_tokens      integer NOT NULL DEFAULT 2000,
-    temperature     real NOT NULL DEFAULT 0,
+    temperature     real,                               -- empty: the default of the model
     timeout_seconds integer NOT NULL DEFAULT 60,
     retries         integer NOT NULL DEFAULT 1,
     json_mode       boolean NOT NULL DEFAULT true,
@@ -130,6 +130,7 @@ CREATE TABLE ai_log (
     provider    text NOT NULL,
     model       text NOT NULL,
     is_local    boolean NOT NULL,
+    shared      text NOT NULL,                          -- question, aggregates, alerts or events
     outcome     text NOT NULL,
     duration_ms integer NOT NULL,
     tokens_in   integer NOT NULL DEFAULT 0,

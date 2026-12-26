@@ -181,9 +181,11 @@ class Settings(IntelSettings):
     ai_model: str = ""
     ai_base_url: str = ""
     ai_api_key: SecretStr = SecretStr("")
+    ai_is_local: bool = False
     ai_timeout_seconds: float = Field(default=30, gt=0, le=300)
     ai_share_aggregates: bool = False
     ai_share_alert_context: bool = False
+    ai_share_events: bool = False
     ai_requests_per_minute: int = Field(default=20, ge=1)
 
     @model_validator(mode="after")

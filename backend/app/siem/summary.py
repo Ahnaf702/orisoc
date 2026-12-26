@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from app.ai.gateway import bind, may_share
 from app.ai.prompts import SUMMARY_PROMPT
 from app.ai.providers import LLMProvider
 from app.core.clickhouse import Database
@@ -67,12 +68,13 @@ def _constant(value: str, _: re.Match[str]) -> str:
 class Pseudonyms:
     """Replaces internal names before a text leaves the platform, and puts them back after."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, is_on: bool = True) -> None:
+        self.is_on = is_on
         self.forward: dict[str, str] = {}
         self._counts: dict[str, int] = {}
 
     def add(self, kind: str, value: str) -> str:
-        if not value or (kind.endswith("ip") and is_public(value)):
+        if not self.is_on or not value or (kind.endswith("ip") and is_public(value)):
             return value
         if value not in self.forward:
             self._counts[kind] = self._counts.get(kind, 0) + 1
@@ -97,7 +99,7 @@ _KINDS = {"user": "user", "target_user": "user", "host": "host", "src_ip": "inte
 
 class AlertSummarizer:
     def __init__(
-        self, db: Database, alerts: AlertService, provider: LLMProvider, settings: Settings
+        self, db: Database, alerts: AlertService, provider: Any, settings: Settings
     ) -> None:
         self.db = db
         self.alerts = alerts
@@ -116,9 +118,11 @@ class AlertSummarizer:
             text=self._local(alert, findings, related, intel.text if intel else "", response),
             written_by="local", findings=findings,
         )  # fmt: skip
-        if self.provider.is_external:
-            if self.settings.ai_share_alert_context:
-                self._with_model(summary, alert, related, intel.data if intel else {}, response)
+        model: LLMProvider = bind(self.provider, actor, "alert summary", "alerts")
+        if model.is_external:
+            if may_share(model, self.settings.ai_share_alert_context):
+                data = intel.data if intel else {}
+                self._with_model(model, summary, alert, related, data, response)
             else:
                 summary.note = (
                     "Written by local rules. Sending alert details to the language model is off."
@@ -241,10 +245,10 @@ class AlertSummarizer:
         return " ".join(parts)
 
     def _with_model(
-        self, summary: Summary, alert: Alert, related: list[Alert], intel: dict[str, Any],
-        response: str,
+        self, model: LLMProvider, summary: Summary, alert: Alert, related: list[Alert],
+        intel: dict[str, Any], response: str,
     ) -> None:  # fmt: skip
-        names = Pseudonyms()
+        names = Pseudonyms(is_on=getattr(model, "hide_names", True))
         for field, kind in _KINDS.items():
             for value in alert.entities.get(field, []):
                 names.add(kind, value)
@@ -269,17 +273,15 @@ class AlertSummarizer:
             },
         }  # fmt: skip
         try:
-            text = self.provider.explain(
-                SUMMARY_PROMPT, names.hide(json.dumps(payload, default=str))
-            )
+            text = model.explain(SUMMARY_PROMPT, names.hide(json.dumps(payload, default=str)))
         except AppError as exc:
             summary.note = (
                 f"The language model did not answer, so local rules wrote this. {exc.message}"
             )
             return
         if text:
-            summary.text, summary.written_by = names.restore(text), "model"
-            summary.model = self.provider.model
+            summary.text, summary.written_by = names.restore(text[:4000]), "model"
+            summary.model = model.model
             summary.note = "Written by a language model. Check it against the evidence below."
 
 

@@ -138,6 +138,37 @@ class Absence(BaseModel):
 Logic = Annotated[Threshold | Sequence | FirstSeen | Absence, Field(discriminator="type")]
 
 
+def in_words(logic: Logic) -> str:
+    """What a rule waits for, as a sentence."""
+    if isinstance(logic, Sequence):
+        steps = ", then ".join(
+            f"{f'{s.count} times ' if s.count > 1 else ''}{s.query} (by {s.by})"
+            for s in logic.steps
+        )
+        return f"These steps in this order within {logic.window_minutes} minutes: {steps}."
+    if isinstance(logic, FirstSeen):
+        group = f" for the same {logic.group_by}" if logic.group_by else ""
+        return (
+            f"A {logic.field} that did not occur in the {logic.history_days} days before{group}, "
+            f"in events for {logic.query}."
+        )
+    if isinstance(logic, Absence):
+        side = "followed" if logic.direction == "after" else "preceded"
+        return (
+            f"An event for {logic.query} that is not {side} within {logic.window_minutes} minutes "
+            f"by {logic.expected} for the same {logic.by}."
+        )
+    amount = {
+        "count": f"{logic.threshold:,} {'event' if logic.threshold == 1 else 'events'}",
+        "distinct": f"{logic.threshold:,} different values of {logic.field}",
+        "sum": f"a total {logic.field} of {logic.threshold:,}",
+    }[logic.metric]
+    group = f" for the same {' and '.join(logic.group_by)}" if logic.group_by else ""
+    if logic.metric == "count" and logic.threshold == 1:
+        return f"Any event for {logic.query}."
+    return f"At least {amount} within {logic.window_minutes} minutes{group}, in {logic.query}."
+
+
 def required_fields(logic: Logic) -> list[str]:
     """The fields that a source has to fill, so that a rule can work at all."""
     queries: list[str]
