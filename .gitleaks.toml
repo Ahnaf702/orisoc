@@ -1,0 +1,10 @@
+# The rules of gitleaks, without the invented keys of two test files.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Keys that only exist in tests"
+condition = "AND"
+paths = ['''backend/tests/integration/(conftest|test_tenants)\.py''']
+regexes = ['''credentials_key="[a-z0-9-]+"''', '''own\._key = "[A-Za-z0-9_.-]+"''']
+regexTarget = "line"
