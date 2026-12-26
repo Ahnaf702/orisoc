@@ -242,7 +242,8 @@ services:
       start_period: 90s
       retries: 3
     depends_on:
-      migrate: { condition: service_completed_successfully }
+      # "up --wait" calls a container that ends a failure, unless another one waits for its end.
+      seed: { condition: service_completed_successfully }
     restart: unless-stopped
 
   # Fetches logs, indicators and inventories from other systems.
