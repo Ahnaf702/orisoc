@@ -380,7 +380,7 @@ class AiGateway:
 
     def ask(
         self, candidate: _Candidate, system: str, messages: Messages, *, as_json: bool,
-        actor: str, purpose: str, shared: Shared,
+        actor: str, purpose: str, shared: Shared, max_tokens: int = 0,
     ) -> Reply:  # fmt: skip
         """One provider, with a record of the request and of the answer."""
         config = candidate.config
@@ -390,7 +390,9 @@ class AiGateway:
         started = time.perf_counter()
         reply, outcome = Reply(""), "ok"
         try:
-            answered: Reply = self._client(candidate).complete(system, messages, as_json=as_json)
+            answered: Reply = self._client(candidate).complete(
+                system, messages, as_json=as_json, max_tokens=max_tokens
+            )
             reply = answered
             self._health.pop(candidate.key, None)
             return reply
@@ -516,14 +518,16 @@ class Session:
         """Whether at least one model may see this kind of data."""
         return bool(self._found)
 
-    def complete(self, system: str, messages: Messages, *, as_json: bool = False) -> str:
+    def complete(
+        self, system: str, messages: Messages, *, as_json: bool = False, max_tokens: int = 0
+    ) -> str:
         self.gateway._check_limits()
         last: AppError = UpstreamError("No language model may be asked for this.")
         for candidate in self._found:
             try:
                 reply = self.gateway.ask(
                     candidate, system, messages, as_json=as_json, actor=self.actor,
-                    purpose=self.purpose, shared=self.shared,
+                    purpose=self.purpose, shared=self.shared, max_tokens=max_tokens,
                 )  # fmt: skip
             except AppError as exc:
                 last = exc

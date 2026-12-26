@@ -293,6 +293,7 @@ export interface InputInfo {
   error: string;
   events: number;
   last_run: string | null;
+  integration: string;
 }
 export interface RoutingRule {
   id: string;

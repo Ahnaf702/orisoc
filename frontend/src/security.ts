@@ -161,7 +161,16 @@ export interface FirstSeen {
   group_by: string;
   history_days: number;
 }
-export type Logic = Threshold | Sequence | FirstSeen;
+export interface Absence {
+  type: "absence";
+  query: string;
+  by: string;
+  expected: string;
+  expected_by: string;
+  direction: "after" | "before";
+  window_minutes: number;
+}
+export type Logic = Threshold | Sequence | FirstSeen | Absence;
 export interface RuleInput {
   name: string;
   description: string;
@@ -184,6 +193,7 @@ export interface Rule extends RuleInput {
   last_run: string | null;
   last_error: string;
   alerts_7d: number;
+  required_fields: string[];
 }
 
 export interface IntelResult {
@@ -228,6 +238,9 @@ export interface SourceInput {
   retention_days: number;
   silent_minutes: number;
   is_enabled: boolean;
+  integration: string;
+  signature_header: string;
+  signature_secret: string;
 }
 export interface LogSource extends SourceInput {
   id: string;

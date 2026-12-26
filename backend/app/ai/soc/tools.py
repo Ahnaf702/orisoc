@@ -456,6 +456,12 @@ class EventTools(Base):
         if answer.status != "answered":
             message = answer.message or (
                 answer.clarification.question if answer.clarification else "")  # fmt: skip
+            if answer.status in ("blocked", "failed"):
+                run.limit(message)
+                message = (
+                    "I could not turn this question into a search. Ask in other words, or name \
+an alert, a case, a user, a computer or an address."
+                )
             run.headline(message or "This question could not be turned into a query.")
             if answer.clarification:
                 run.suggest(*answer.clarification.options)

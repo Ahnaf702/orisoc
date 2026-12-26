@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../../api";
 import { SeverityMark, Techniques } from "../../components/security";
@@ -8,6 +8,7 @@ import { ActionButton, ActionState, AnalysisView, DownloadButton, PersonSelect, 
 import { Empty, ErrorNote, Field, Loading, Panel } from "../../components/ui";
 import { counted, formatDateTime } from "../../format";
 import { evidenceRange, logLink, SEVERITIES, type Severity } from "../../security";
+import type { RelatedCase } from "../../ops";
 import { useCan } from "../../session";
 import {
   CASE_LABELS, CASE_STATUSES, LEVELS, RESOLUTIONS,
@@ -20,6 +21,24 @@ const ACTIVITY: Record<string, string> = {
   status: "Status changed", closed: "Closed", assignee: "Assigned", escalation: "Escalated", analysis: "Analysis written",
   response: "Response action", severity: "Severity changed", title: "Title changed", description: "Description changed",
 };
+
+function Related({ id }: { id: string }) {
+  const related = useQuery({ queryKey: ["case", id, "related"], queryFn: () => api.get<RelatedCase[]>(`/cases/${id}/related`) });
+  if (!related.data?.length) return null;
+  return (
+    <Panel title="Related cases">
+      <ul className="history">
+        {related.data.map((r) => (
+          <li key={r.case.id}>
+            <Link to={`/cases/${r.case.id}`}>#{r.case.number} {r.case.title}</Link>
+            <CaseState status={r.case.status} />
+            <span className="hint">{r.reasons.slice(0, 3).join("; ")}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
 
 function WorkForm({ item, onDone }: { item: Case; onDone: () => void }) {
   const [form, setForm] = useState({
@@ -145,6 +164,7 @@ export default function CaseDetail() {
   const canWork = useCan("cases:write");
   const canAsk = useCan("assistant:use");
   const canReport = useCan("exports:read");
+  const go = useNavigate();
   const detail = useQuery({ queryKey: ["case", id], queryFn: () => api.get<Detail>(`/cases/${encodeURIComponent(id)}`), refetchInterval: 60_000 });
   const reload = () => {
     void client.invalidateQueries({ queryKey: ["case", id] });
@@ -163,6 +183,7 @@ export default function CaseDetail() {
       <header className="page-head">
         <h1>#{item.number} {item.title}</h1>
         <div className="actions">
+          {canAsk && <button type="button" onClick={() => go(`/assistant?case=${item.id}`)}>Ask the assistant</button>}
           <ActionButton caseId={item.id} suggested={attacker ? { kind: "block_ip", target: attacker } : undefined} />
           {canReport && (
             <button type="button" disabled={report.isPending} onClick={() => report.mutate()}>{report.isPending ? "Writing" : "Write report"}</button>
@@ -232,6 +253,7 @@ export default function CaseDetail() {
         </div>
         <div className="stack">
           {canWork && <WorkForm key={item.updated_at} item={item} onDone={reload} />}
+          <Related id={item.id} />
           <Panel title="Response actions" actions={<Link to="/response">All</Link>}>
             {actions.length === 0 ? <p className="hint">None yet.</p> : (
               <ul className="history">

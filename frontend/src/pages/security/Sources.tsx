@@ -17,15 +17,16 @@ const STATES = {
   active: { kind: "good", label: "Receiving" }, waiting: { kind: "idle", label: "No logs yet" },
   silent: { kind: "bad", label: "Silent" }, off: { kind: "idle", label: "Off" },
 } as const;
-const NEW_SOURCE: SourceInput = {
+export const NEW_SOURCE: SourceInput = {
   name: "", transport: "syslog", parser: "auto", senders: [], timezone: "UTC", retention_days: 90,
-  silent_minutes: 0, is_enabled: true,
+  silent_minutes: 0, is_enabled: true, integration: "", signature_header: "", signature_secret: "",
 };
 
 function Key({ value }: { value: string }) {
   const command = `curl -sS "${window.location.origin}/api/v1/logs" \\
   -H "Authorization: Bearer ${value}" \\
   --data-binary '{"message": "It works", "host": "test"}'`;
+  const hook = `${window.location.origin}/api/v1/hooks/${value}`;
   return (
     <div className="report">
       <p className="note note-warn">Copy the key now. It is not shown again.</p>
@@ -33,11 +34,16 @@ function Key({ value }: { value: string }) {
       <h3>Try it</h3>
       <pre>{command}</pre>
       <button type="button" onClick={() => void navigator.clipboard?.writeText(value)}>Copy key</button>
+      <h3>For products that send webhooks</h3>
+      <p className="hint">Enter this address there. It contains the key, so treat it like a password.</p>
+      <pre className="wrap">{hook}</pre>
+      <h3>For products that send to an HTTP event collector</h3>
+      <pre className="wrap">{`URL    ${window.location.origin}/services/collector\nToken  ${value}`}</pre>
     </div>
   );
 }
 
-function SourceDialog({ source, draft: start, onClose }: { source: LogSource | null; draft: SourceInput; onClose: () => void }) {
+export function SourceDialog({ source, draft: start, onClose }: { source: LogSource | null; draft: SourceInput; onClose: () => void }) {
   const canEdit = useCan("sources:write");
   const client = useQueryClient();
   const [draft, setDraft] = useState(start);
@@ -49,6 +55,7 @@ function SourceDialog({ source, draft: start, onClose }: { source: LogSource | n
   const reload = () => {
     void client.invalidateQueries({ queryKey: ["sources"] });
     void client.invalidateQueries({ queryKey: ["unassigned"] });
+    void client.invalidateQueries({ queryKey: ["integrations"] });
   };
   const save = useMutation({
     mutationFn: async () => {
@@ -92,7 +99,7 @@ function SourceDialog({ source, draft: start, onClose }: { source: LogSource | n
               {(id) => (
                 <select id={id} disabled={source !== null} value={draft.transport} onChange={(e) => setDraft({ ...draft, transport: e.target.value as SourceInput["transport"] })}>
                   <option value="syslog">Syslog, from servers and network devices</option>
-                  <option value="http">HTTPS, from an agent or cloud forwarder with a key</option>
+                  <option value="http">HTTPS, from an agent, a forwarder or a webhook with a key</option>
                 </select>
               )}
             </Field>
@@ -100,6 +107,19 @@ function SourceDialog({ source, draft: start, onClose }: { source: LogSource | n
               <Field label="Sent from" hint="One address or network per line, such as 10.0.0.1 or 10.0.1.0/24">
                 {(id) => <textarea id={id} required rows={3} value={senders} onChange={(e) => setSenders(e.target.value)} />}
               </Field>
+            )}
+            {draft.transport === "http" && (
+              <details className="sql">
+                <summary>Check the signature of webhooks</summary>
+                <div className="form-row help">
+                  <Field label="Header with the signature" hint="For example X-Hub-Signature-256">
+                    {(id) => <input id={id} maxLength={60} spellCheck={false} value={draft.signature_header} onChange={(e) => setDraft({ ...draft, signature_header: e.target.value })} />}
+                  </Field>
+                  <Field label="Credential with the secret" hint="HMAC-SHA256 of the body">
+                    {(id) => <input id={id} maxLength={100} spellCheck={false} value={draft.signature_secret} onChange={(e) => setDraft({ ...draft, signature_secret: e.target.value })} />}
+                  </Field>
+                </div>
+              </details>
             )}
             <Field label="Format">
               {(id) => (
@@ -237,6 +257,6 @@ export default function Sources() {
 }
 
 function toInput(s: LogSource): SourceInput {
-  const { name, transport, parser, senders, timezone, retention_days, silent_minutes, is_enabled } = s;
-  return { name, transport, parser, senders, timezone, retention_days, silent_minutes, is_enabled };
+  const { name, transport, parser, senders, timezone, retention_days, silent_minutes, is_enabled, integration, signature_header, signature_secret } = s;
+  return { name, transport, parser, senders, timezone, retention_days, silent_minutes, is_enabled, integration, signature_header, signature_secret };
 }

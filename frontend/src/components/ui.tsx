@@ -19,6 +19,17 @@ export class PageBoundary extends Component<{ children: ReactNode }, { failed: b
   }
 }
 
+/** A folded sheet of paper: one side in the light, one in the shade, and an eye in the middle. */
+export function Mark() {
+  return (
+    <svg className="mark" viewBox="0 0 24 24" aria-hidden="true">
+      <path opacity="0.5" d="M12 1.2L1.2 12L12 22.8V16.4L7.6 12L12 7.6Z" />
+      <path d="M12 1.2L22.8 12L12 22.8V16.4L16.4 12L12 7.6Z" />
+      <path d="M12 9.8L14.2 12L12 14.2L9.8 12Z" />
+    </svg>
+  );
+}
+
 export function Panel(props: {
   title?: ReactNode;
   actions?: ReactNode;

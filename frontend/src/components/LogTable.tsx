@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { api } from "../api";
 import { formatDateTime, formatMoment } from "../format";
-import { around, fieldQuery, type IntelResult, type LogRow, type Severity } from "../security";
+import { around, fieldQuery, type Alert, type IntelResult, type LogRow, type Severity } from "../security";
 import { useCan } from "../session";
 import type { CasePage } from "../soc";
 import { IntelResults } from "./IntelResults";
@@ -37,6 +38,23 @@ function pretty(raw: string): string {
   }
 }
 
+/** From an event to the alerts that it raised. */
+function AlertsOf({ row }: { row: LogRow }) {
+  const alerts = useQuery({
+    queryKey: ["log", row.event_id, "alerts"],
+    queryFn: () => api.get<Alert[]>(`/logs/${row.event_id}/alerts?timestamp=${encodeURIComponent(row.timestamp)}`),
+  });
+  if (!alerts.data?.length) return null;
+  return (
+    <div>
+      <h3>Alerts from this event</h3>
+      <ul className="picks">
+        {alerts.data.map((a) => <li key={a.id}><SeverityMark severity={a.severity} /> <Link to={`/alerts/${a.id}`}>{a.title}</Link></li>)}
+      </ul>
+    </div>
+  );
+}
+
 /** Copies the event into a case, where it stays after the logs are deleted. */
 function KeepInCase({ row }: { row: LogRow }) {
   const cases = useQuery({
@@ -67,6 +85,7 @@ export function EventDialog({ row, onClose, onFilter }: {
 }) {
   const canLookup = useCan("intel:read");
   const canKeep = useCan("cases:write");
+  const canAlerts = useCan("alerts:read");
   const event = useQuery({
     queryKey: ["log", row.event_id],
     queryFn: () => api.get<Record<string, unknown>>(
@@ -113,6 +132,7 @@ export function EventDialog({ row, onClose, onFilter }: {
             ))}
           </p>
           {canKeep && <KeepInCase row={row} />}
+          {canAlerts && <AlertsOf row={row} />}
           <dl className="details">
             {Object.entries(event.data).filter(([k, v]) => !HIDDEN.has(k) && !isEmpty(v)).map(([k, v]) => line(k, v))}
           </dl>

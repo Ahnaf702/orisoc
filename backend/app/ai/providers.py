@@ -205,14 +205,17 @@ class _HttpProvider:
     def _headers(self, key: str) -> dict[str, str]:
         raise NotImplementedError
 
-    def _request(self, system: str, messages: Messages, *, as_json: bool) -> Reply:
+    def _request(self, system: str, messages: Messages, *, as_json: bool, max_tokens: int) -> Reply:
         raise NotImplementedError
 
-    def complete(self, system: str, messages: Messages, *, as_json: bool = False) -> Reply:
+    def complete(
+        self, system: str, messages: Messages, *, as_json: bool = False, max_tokens: int = 0
+    ) -> Reply:
         """Ask once, and again after a short wait when the fault may be gone by then."""
+        most = min(max_tokens or self.config.max_tokens, self.config.max_tokens)
         for attempt in range(self.config.retries + 1):
             try:
-                return self._request(system, messages, as_json=as_json)
+                return self._request(system, messages, as_json=as_json, max_tokens=most)
             except ProviderError as exc:
                 if not exc.is_temporary or attempt == self.config.retries:
                     raise
@@ -265,14 +268,14 @@ class OpenAICompatibleProvider(_HttpProvider):
     def _headers(self, key: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {key}"} if key else {}
 
-    def _request(self, system: str, messages: Messages, *, as_json: bool) -> Reply:
+    def _request(self, system: str, messages: Messages, *, as_json: bool, max_tokens: int) -> Reply:
         host = urlsplit(str(self._client.base_url)).hostname or ""
         # OpenAI renamed the limit, and other servers know only the old name.
         is_openai = host.endswith((".openai.com", ".openai.azure.com"))
         body: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, *messages],
-            "max_completion_tokens" if is_openai else "max_tokens": self.config.max_tokens,
+            "max_completion_tokens" if is_openai else "max_tokens": max_tokens,
         }
         if self.config.temperature is not None:
             body["temperature"] = self.config.temperature
@@ -295,9 +298,9 @@ class AnthropicProvider(_HttpProvider):
     def _headers(self, key: str) -> dict[str, str]:
         return {"x-api-key": key, "anthropic-version": "2023-06-01"}
 
-    def _request(self, system: str, messages: Messages, *, as_json: bool) -> Reply:
+    def _request(self, system: str, messages: Messages, *, as_json: bool, max_tokens: int) -> Reply:
         body: dict[str, Any] = {
-            "model": self.model, "max_tokens": self.config.max_tokens, "system": system,
+            "model": self.model, "max_tokens": max_tokens, "system": system,
             "messages": messages,
         }  # fmt: skip
         if self.config.temperature is not None:

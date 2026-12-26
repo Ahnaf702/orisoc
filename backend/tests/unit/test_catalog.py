@@ -180,3 +180,10 @@ def test_sql_preset() -> None:
     preset = presets()["oracle-unified-audit"]
     answers = {"host": "db1", "service": "ORCL", "username": "reader"}
     assert INPUTS["sql"].Settings.model_validate(fill(preset, answers))
+
+
+def test_the_demo_names_entries_of_the_catalog() -> None:
+    from app.siem.demo import SOURCES
+
+    for source in SOURCES:
+        assert not source.integration or catalog.find(source.integration)

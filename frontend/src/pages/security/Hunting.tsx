@@ -6,19 +6,21 @@ import { api, download } from "../../api";
 import { RangePicker } from "../../components/FilterBar";
 import { EventTable } from "../../components/LogTable";
 import { SeverityMark, Techniques } from "../../components/security";
-import { AnalysisView, LinkGraph, Rows, type GraphNode } from "../../components/soc";
+import { AnalysisView, LinkGraph, Rows, Score, type GraphNode } from "../../components/soc";
 import { Empty, ErrorNote, Field, Loading, Panel, Tabs } from "../../components/ui";
 import { counted, formatMoment, formatNumber, presetRange } from "../../format";
 import { fieldQuery, logLink, quote, type LogField, type LogPage, type Severity } from "../../security";
+import type { Cluster } from "../../ops";
 import { useCan } from "../../session";
 import { buildQuery, type Analysis, type SavedSearch, type Template, type Term } from "../../soc";
 import type { Preset, TimeRange } from "../../types";
 
-type View = "events" | "timeline" | "connections" | "windows" | "statistics" | "subject";
+type View = "events" | "timeline" | "connections" | "windows" | "statistics" | "clusters" | "subject" | "report";
 const VIEWS: { value: View; label: string }[] = [
   { value: "events", label: "Events" }, { value: "timeline", label: "Timeline" },
   { value: "connections", label: "Connections" }, { value: "windows", label: "Busiest periods" },
-  { value: "statistics", label: "Rare and common" }, { value: "subject", label: "One subject" },
+  { value: "statistics", label: "Rare and common" }, { value: "clusters", label: "Similar events" },
+  { value: "subject", label: "One subject" }, { value: "report", label: "Text of a report" },
 ];
 interface Hunt {
   query: string;
@@ -246,6 +248,58 @@ function Statistics({ hunt, fields }: { hunt: Hunt; fields: string[] }) {
   );
 }
 
+/** Events whose text follows the same pattern are one group. Unusual groups come first. */
+function Clusters({ hunt }: { hunt: Hunt }) {
+  const result = useQuery({
+    queryKey: ["hunt-clusters", hunt],
+    queryFn: () => api.post<{ clusters: Cluster[]; events: number; patterns: number; is_complete: boolean }>("/hunts/clusters", hunt),
+    placeholderData: keepPreviousData,
+  });
+  return (
+    <Panel title="Similar events" className="flush">
+      {result.data && <p className="hint inset">{counted(result.data.events, "event")} with {counted(result.data.patterns, "pattern")}. The score tells how unusual a group is, and not that it is bad.</p>}
+      <ErrorNote error={result.error} />
+      {result.isPending && <Loading />}
+      {result.data && <Rows head={["Score", "Pattern", "Why", "Events", "Computers", "Accounts"]} numeric={[3, 4, 5]} empty="No events match."
+        rows={result.data.clusters.map((c, i) => ({ key: String(i), cells: [
+          <Score key="s" value={c.score} />, <Link key="t" className="wrap-text" to={logLink(c.query, hunt.range)} title={c.examples.join("\n")}>{c.title}</Link>,
+          <span key="w" className="wrap-text">{c.reasons.join("; ") || "Usual"}</span>, c.events, c.host_count, c.user_count] }))} />}
+    </Panel>
+  );
+}
+
+const KINDS: Record<string, string> = { ip: "Addresses", domain: "Domains", url: "Web addresses", hash: "File hashes", email: "Mail addresses", cve: "Vulnerabilities" };
+/** Finds the indicators in a pasted report. Nothing is stored until somebody uses them. */
+function FromReport() {
+  const [text, setText] = useState("");
+  const run = useMutation({ mutationFn: () => api.post<Record<string, string[]>>("/hunts/extract", { text }) });
+  const groups = Object.entries(run.data ?? {}).filter(([, values]) => values.length > 0);
+  return (
+    <Panel title="Indicators in a text">
+      <form onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        run.mutate();
+      }}>
+        <Field label="Text" hint="A report, a mail or a list. Values such as hxxp://bad[.]example are read too.">
+          {(id) => <textarea id={id} className="text" rows={8} required maxLength={200000} value={text} onChange={(e) => setText(e.target.value)} />}
+        </Field>
+        <ErrorNote error={run.error} />
+        <button type="submit" className="primary" disabled={run.isPending}>Find indicators</button>
+      </form>
+      {run.data && groups.length === 0 && <Empty>The text names no addresses, domains or hashes.</Empty>}
+      {groups.map(([kind, values]) => (
+        <section key={kind} className="stack">
+          <h3>{KINDS[kind] ?? kind}</h3>
+          <ul className="picks">
+            {values.map((v) => <li key={v}><Link to={logLink(quote(v), presetRange("last_30d"))}><code>{v}</code></Link></li>)}
+          </ul>
+        </section>
+      ))}
+      {groups.length > 0 && <p className="hint">Each value opens a search in the events of 30 days. Add them under Threat intelligence to get an alert next time.</p>}
+    </Panel>
+  );
+}
+
 function Subject() {
   const [params] = useSearchParams();
   const [kind, setKind] = useState(params.get("kind") ?? "address");
@@ -399,7 +453,9 @@ export default function Hunting() {
           {view === "connections" && <Connections hunt={hunt} />}
           {view === "windows" && <Windows hunt={hunt} fields={fields} />}
           {view === "statistics" && <Statistics hunt={hunt} fields={fields} />}
+          {view === "clusters" && <Clusters hunt={hunt} />}
           {view === "subject" && <Subject />}
+          {view === "report" && <FromReport />}
         </div>
         <Library hunt={hunt} onUse={(query) => (query.includes("...") ? setDraft(query) : run(query))} />
       </div>

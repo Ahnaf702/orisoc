@@ -7,6 +7,7 @@ import { Dialog, Empty, ErrorNote, Field, Loading, Panel, Status } from "../../c
 import { formatNumber } from "../../format";
 import { ago } from "../../security";
 import { useCan } from "../../session";
+import type { Credential, InputTest } from "../../ops";
 import type { InputInfo, InputKind, JsonField, RoutingRule } from "../../soc";
 
 const isList = (f: JsonField) => f.type === "array";
@@ -30,24 +31,69 @@ export function fromText(f: JsonField, text: string): unknown {
   return text;
 }
 
-function InputDialog({ input, catalog, onClose }: { input: InputInfo | null; catalog: InputKind[]; onClose: () => void }) {
+/** Connects once with the settings of the form. The service that reads the inputs does it. */
+function ConnectionTest({ kind, settings }: { kind: string; settings: () => Record<string, unknown> }) {
+  const [id, setId] = useState("");
+  const start = useMutation({
+    mutationFn: () => api.post<{ id: string }>("/inputs/test", { kind, settings: settings() }),
+    onSuccess: (started) => setId(started.id),
+  });
+  const result = useQuery({
+    queryKey: ["inputs", "test", id],
+    queryFn: () => api.get<InputTest>(`/inputs/tests/${id}`),
+    enabled: id !== "",
+    refetchInterval: (query) => (query.state.data?.status === "ok" || query.state.data?.status === "failed" ? false : 1000),
+  });
+  const state = result.data?.status;
+  const running = start.isPending || (id !== "" && state !== "ok" && state !== "failed");
+  const preview = result.data?.result.preview ?? [];
+  return (
+    <div className="report" aria-live="polite">
+      <button type="button" disabled={running} onClick={() => {
+        setId("");
+        start.mutate();
+      }}>{running ? "Connecting" : "Test the connection"}</button>
+      <ErrorNote error={start.error ?? result.error} />
+      {(state === "ok" || state === "failed") && <p><Status kind={state === "ok" ? "good" : "bad"}>{result.data?.result.message}</Status></p>}
+      {preview.length > 0 && <pre className="wrap">{preview.map((p) => (typeof p === "string" ? p : JSON.stringify(p, null, 1))).join("\n")}</pre>}
+      {state === "ok" && <p className="hint">Nothing was stored.</p>}
+    </div>
+  );
+}
+
+export interface InputStart {
+  name: string;
+  kind: string;
+  integration: string;
+  settings: Record<string, unknown>;
+}
+
+export function InputDialog({ input, start, catalog, onClose }: {
+  input: InputInfo | null;
+  start?: InputStart;
+  catalog: InputKind[];
+  onClose: () => void;
+}) {
   const canEdit = useCan("tenants:manage");
   const client = useQueryClient();
-  const [kind, setKind] = useState(input?.kind ?? catalog[0]?.kind ?? "");
-  const [name, setName] = useState(input?.name ?? "");
+  const known = input ?? start;
+  const [kind, setKind] = useState(known?.kind ?? catalog[0]?.kind ?? "");
+  const [name, setName] = useState(known?.name ?? "");
   const [enabled, setEnabled] = useState(input?.is_enabled ?? true);
   const [values, setValues] = useState<Record<string, string>>({});
   const chosen = catalog.find((c) => c.kind === kind);
   const fields = Object.entries(chosen?.schema.properties ?? {});
-  const current = (key: string, f: JsonField) => values[key] ?? toText(f, input?.kind === kind ? input.settings[key] ?? f.default : f.default);
+  const current = (key: string, f: JsonField) => values[key] ?? toText(f, known?.kind === kind ? known.settings[key] ?? f.default : f.default);
+  const credentials = useQuery({ queryKey: ["credentials"], queryFn: () => api.get<Credential[]>("/credentials") });
+  const settings = () => Object.fromEntries(fields.map(([key, f]) => [key, fromText(f, current(key, f))]));
   const done = () => {
     void client.invalidateQueries({ queryKey: ["inputs"] });
+    void client.invalidateQueries({ queryKey: ["integrations"] });
     onClose();
   };
   const save = useMutation({
     mutationFn: () => {
-      const settings = Object.fromEntries(fields.map(([key, f]) => [key, fromText(f, current(key, f))]));
-      const body = { name, kind, settings, is_enabled: enabled };
+      const body = { name, kind, settings: settings(), is_enabled: enabled, integration: known?.integration ?? "" };
       return input ? api.put(`/inputs/${input.id}`, body) : api.post("/inputs", body);
     },
     onSuccess: done,
@@ -80,10 +126,11 @@ function InputDialog({ input, catalog, onClose }: { input: InputInfo | null; cat
               return <label key={key} className="check"><input type="checkbox" checked={value === "true"} onChange={(e) => set(String(e.target.checked))} />{label(key)}</label>;
             }
             return (
-              <Field key={key} label={label(key)} hint={key.endsWith("_file") ? "The name of a file in the secrets folder of this tenant. The password itself is never entered here." : isList(f) ? "One on each line" : isMap(f) ? "One on each line, as ours = theirs" : undefined}>
+              <Field key={key} label={label(key)} hint={key.endsWith("_file") ? "The name of a credential, or of a file in the secrets folder. The password itself is never entered here." : isList(f) ? "One on each line" : isMap(f) ? "One on each line, as ours = theirs" : undefined}>
                 {(id) => {
                   if (f.enum) return <select id={id} value={value} onChange={(e) => set(e.target.value)}>{f.enum.map((o) => <option key={o}>{o}</option>)}</select>;
                   if (isList(f) || isMap(f)) return <textarea id={id} rows={3} required={required} value={value} onChange={(e) => set(e.target.value)} />;
+                  if (key.endsWith("_file")) return <input id={id} list="known-credentials" spellCheck={false} required={required} value={value} onChange={(e) => set(e.target.value)} />;
                   return <input id={id} type={f.type === "integer" ? "number" : "text"} min={f.minimum} max={f.maximum} required={required} value={value} onChange={(e) => set(e.target.value)} />;
                 }}
               </Field>
@@ -91,6 +138,8 @@ function InputDialog({ input, catalog, onClose }: { input: InputInfo | null; cat
           })}
           <label className="check"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />Read from it</label>
         </fieldset>
+        <datalist id="known-credentials">{credentials.data?.map((c) => <option key={c.name} value={c.name}>{c.description}</option>)}</datalist>
+        {canEdit && <ConnectionTest kind={kind} settings={settings} />}
         <ErrorNote error={save.error ?? remove.error} />
         {canEdit && (
           <div className="actions">

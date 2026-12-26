@@ -39,7 +39,7 @@ days of business events.
 | `analyst@example.com` | analyst | Alerts, cases, logs, hunting, assets, and asking for response actions |
 | `admin@example.com` | admin | Also rules, sources, inputs, approvals, users, roles, tenants and the audit log |
 
-All three use the password `orisoc-demo`. These are public credentials: the API refuses to start with
+All three use the password `orisoc-demo-password`. These are public credentials: the API refuses to start with
 them when `APP_ENV=production`.
 
 `python3 scripts/smoke_test.py` checks the running stack from the outside.

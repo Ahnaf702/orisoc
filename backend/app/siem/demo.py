@@ -52,15 +52,22 @@ PAGES = ["/", "/products", "/cart", "/login", "/api/orders", "/static/app.js", "
 AGENTS = ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0)",
           "Mozilla/5.0 (X11; Linux x86_64)"]  # fmt: skip
 
+
+def _source(name: str, integration: str, parser: str, *senders: str) -> SourceInput:
+    """Devices send syslog. The others deliver over HTTPS."""
+    return SourceInput(name=name, transport="syslog" if senders else "http", parser=parser,
+                       senders=list(senders), integration=integration)  # fmt: skip
+
+
 SOURCES = (
-    SourceInput(name="Linux servers", transport="syslog", parser="auto", senders=["10.0.1.0/24"]),
-    SourceInput(name="HQ firewall", transport="syslog", parser="fortigate", senders=["10.0.0.1"]),
-    SourceInput(name="Edge firewall", transport="syslog", parser="cisco", senders=["10.0.0.2"]),
-    SourceInput(name="Core switch", transport="http", parser="flow"),
-    SourceInput(name="Windows domain", transport="http", parser="windows"),
-    SourceInput(name="AWS CloudTrail", transport="http", parser="aws_cloudtrail"),
-    SourceInput(name="Entra ID", transport="http", parser="microsoft_cloud"),
-    SourceInput(name="Endpoint protection", transport="syslog", parser="cef", senders=["10.0.0.9"]),
+    _source("Linux servers", "canonical-ubuntu-server", "auto", "10.0.1.0/24"),
+    _source("HQ firewall", "fortinet-fortigate", "fortigate", "10.0.0.1"),
+    _source("Edge firewall", "cisco-asa-and-firepower-threat-defense", "cisco", "10.0.0.2"),
+    _source("Core switch", "any-netflow-v5-v9-and-ipfix-exporters", "flow"),
+    _source("Windows domain", "microsoft-active-directory", "windows"),
+    _source("AWS CloudTrail", "amazon-aws-cloudtrail", "aws_cloudtrail"),
+    _source("Entra ID", "microsoft-entra-id-sign-ins", "microsoft_cloud"),
+    _source("Endpoint protection", "", "cef", "10.0.0.9"),
 )
 INDICATORS = (
     (COMMAND_SERVER, 90, "Demo: command and control server"),

@@ -11,6 +11,7 @@ import { Coverage } from "./Coverage";
 
 const KINDS: Record<Logic["type"], string> = {
   threshold: "Number of events", sequence: "Steps in order", first_seen: "Seen for the first time",
+  absence: "Something is missing",
 };
 const NEW_LOGIC: Record<Logic["type"], Logic> = {
   threshold: { type: "threshold", query: "", group_by: ["src_ip"], metric: "count", field: "", threshold: 10, window_minutes: 5 },
@@ -19,6 +20,7 @@ const NEW_LOGIC: Record<Logic["type"], Logic> = {
     steps: [{ query: "", by: "src_ip", count: 5 }, { query: "", by: "src_ip", count: 1 }],
   },
   first_seen: { type: "first_seen", query: "", field: "src_country", group_by: "user", history_days: 14 },
+  absence: { type: "absence", query: "", by: "host", expected: "", expected_by: "", direction: "after", window_minutes: 30 },
 };
 const NEW_RULE: RuleInput = {
   name: "", description: "", severity: "medium", is_enabled: true, logic: NEW_LOGIC.threshold, mitre: [],
@@ -36,6 +38,9 @@ export function describe(logic: Logic): string {
   }
   if (logic.type === "sequence") {
     return `${logic.steps.length} steps in this order within ${logic.window_minutes} minutes`;
+  }
+  if (logic.type === "absence") {
+    return `An event that nothing ${logic.direction === "after" ? "follows" : "comes before"} within ${logic.window_minutes} minutes for the same ${logic.by}`;
   }
   return `A value of ${logic.field}${logic.group_by ? ` that is new for this ${logic.group_by}` : ""}, compared with ${logic.history_days} days`;
 }
@@ -122,6 +127,29 @@ function LogicFields({ logic, fields, onChange }: { logic: Logic; fields: string
       </>
     );
   }
+  if (logic.type === "absence") {
+    return (
+      <>
+        {query(logic.query, (value) => onChange({ ...logic, query: value }), "When this happens")}
+        <div className="form-row">
+          <Field label="And this is missing">
+            {(id) => (
+              <select id={id} value={logic.direction} onChange={(e) => onChange({ ...logic, direction: e.target.value as "after" | "before" })}>
+                <option value="after">After it</option>
+                <option value="before">Before it</option>
+              </select>
+            )}
+          </Field>
+          <Field label="Within, minutes">{(id) => <input id={id} type="number" min={1} max={1440} required value={logic.window_minutes} onChange={(e) => onChange({ ...logic, window_minutes: Number(e.target.value) })} />}</Field>
+        </div>
+        {query(logic.expected, (value) => onChange({ ...logic, expected: value }), "The missing event")}
+        <div className="form-row">
+          <Field label="For the same value in">{(id) => <FieldSelect id={id} value={logic.by} fields={fields} onChange={(by) => onChange({ ...logic, by })} />}</Field>
+          <Field label="In the missing event it is in">{(id) => <FieldSelect id={id} value={logic.expected_by} fields={fields} empty="The same field" onChange={(expected_by) => onChange({ ...logic, expected_by })} />}</Field>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       {query(logic.query, (value) => onChange({ ...logic, query: value }))}
@@ -190,7 +218,12 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
   const remove = useMutation({ mutationFn: () => api.delete(`/detections/${rule?.id ?? ""}`), onSuccess: done });
   return (
     <Dialog side title={rule ? rule.name : "New rule"} onClose={onClose}>
-      {rule?.code && <p className="hint">{rule.code}{rule.sources.length > 0 && `. Needs logs of ${rule.sources.join(", ")}.`}</p>}
+      {rule && (
+        <p className="hint">
+          {rule.code && `${rule.code}. `}{rule.sources.length > 0 && `Needs logs of ${rule.sources.join(", ")}. `}
+          {rule.required_fields.length > 0 && `Reads the fields ${rule.required_fields.join(", ")}.`}
+        </p>
+      )}
       <form onSubmit={(event: FormEvent) => {
         event.preventDefault();
         save.mutate();

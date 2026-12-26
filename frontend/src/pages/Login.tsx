@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import { api } from "../api";
-import { ErrorNote, Field } from "../components/ui";
+import { ErrorNote, Field, Mark } from "../components/ui";
 import { setSession } from "../session";
 import type { Session } from "../types";
 
@@ -21,8 +21,8 @@ export function Login() {
   return (
     <main className="login">
       <form onSubmit={submit}>
-        <h1>OriSOC</h1>
-        <p>Sign in to see alerts, logs and business events.</p>
+        <h1 className="login-brand"><Mark />OriSOC</h1>
+        <p>AI-Powered Security Operations Center</p>
         <Field label="Email">
           {(id) => (
             <input id={id} type="email" autoComplete="username" required value={email}

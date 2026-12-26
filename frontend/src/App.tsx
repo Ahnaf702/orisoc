@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
-import { ErrorNote, Loading, PageBoundary } from "./components/ui";
+import { ErrorNote, Loading, Mark, PageBoundary } from "./components/ui";
 import { openTenant } from "./api";
 import { Login } from "./pages/Login";
 import { applyTheme, savedTheme } from "./theme";
@@ -30,23 +30,32 @@ const Network = lazy(() => import("./pages/security/Network"));
 const Inventory = lazy(() => import("./pages/security/Inventory"));
 const AssetDetail = lazy(() => import("./pages/security/AssetDetail"));
 const Response = lazy(() => import("./pages/security/Response"));
+const SocAssistant = lazy(() => import("./pages/security/SocAssistant"));
+const Integrations = lazy(() => import("./pages/security/Integrations"));
+const Chains = lazy(() => import("./pages/security/Chains"));
+const ChainPage = lazy(() => import("./pages/security/Chains").then((m) => ({ default: m.ChainPage })));
+const AiSettings = lazy(() => import("./pages/AiSettings"));
 
 const PAGES = [
   { path: "/security", label: "Overview", group: "Watch", needs: "soc:read", page: SecurityOverview },
   { path: "/live", label: "Live events", group: "Watch", needs: "logs:read", page: Live },
   { path: "/alerts", label: "Alerts", group: "Watch", needs: "alerts:read", page: Alerts },
   { path: "/cases", label: "Cases", group: "Watch", needs: "cases:read", page: Cases },
+  { path: "/chains", label: "Attack chains", group: "Watch", needs: "alerts:read", page: Chains },
+  { path: "/assistant", label: "Assistant", group: "Investigate", needs: "assistant:use", page: SocAssistant },
   { path: "/logs", label: "Logs", group: "Investigate", needs: "logs:read", page: Logs },
   { path: "/hunting", label: "Hunting", group: "Investigate", needs: "logs:read", page: Hunting },
   { path: "/behavior", label: "Behavior", group: "Investigate", needs: "behavior:read", page: Behavior },
   { path: "/network", label: "Network", group: "Investigate", needs: "logs:read", page: Network },
-  { path: "/ask", label: "Ask", group: "Investigate", needs: "assistant:use", page: Assistant },
+  { path: "/ask", label: "Questions as SQL", group: "Analytics", needs: "assistant:use", page: Assistant },
   { path: "/detections", label: "Detections", group: "Protect", needs: "detections:read", page: Detections },
   { path: "/intel", label: "Threat intelligence", group: "Protect", needs: "intel:read", page: Intel },
   { path: "/response", label: "Response", group: "Protect", needs: "response:read", page: Response },
   { path: "/inventory", label: "Assets", group: "Protect", needs: "assets:read", page: Inventory },
+  { path: "/integrations", label: "Integrations", group: "Manage", needs: "sources:read", page: Integrations },
   { path: "/sources", label: "Log sources", group: "Manage", needs: "sources:read", page: Sources },
   { path: "/report", label: "Reports", group: "Manage", needs: "soc:read", page: Reports },
+  { path: "/ai-settings", label: "AI settings", group: "Manage", needs: "ai:manage", page: AiSettings },
   { path: "/admin", label: "Admin", group: "Manage", needs: "users:manage", page: Admin },
   { path: "/dashboard", label: "Dashboard", group: "Analytics", needs: "dashboards:read", page: Dashboard },
   { path: "/events", label: "Events", group: "Analytics", needs: "events:read", page: Explorer },
@@ -55,18 +64,10 @@ const PAGES = [
 const GROUPS = ["Watch", "Investigate", "Protect", "Manage", "Analytics"];
 const DETAILS = [
   { path: "/alerts/:id", needs: "alerts:read", page: AlertDetail },
+  { path: "/chains/:id", needs: "alerts:read", page: ChainPage },
   { path: "/cases/:id", needs: "cases:read", page: CaseDetail },
   { path: "/inventory/:id", needs: "assets:read", page: AssetDetail },
 ];
-
-/** Four rays, one longer: a star that is also a needle pointing the way. */
-function Star() {
-  return (
-    <svg className="star" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 0.5L14 9.6L21.5 12L14 14.4L12 23.5L10 14.4L2.5 12L10 9.6Z" />
-    </svg>
-  );
-}
 
 export function App() {
   const session = useSessionQuery();
@@ -103,7 +104,7 @@ export function App() {
     <SessionContext.Provider value={session.data}>
       <div className="shell">
         <nav className="rail" aria-label="Main">
-          <span className="brand"><Star />OriSOC</span>
+          <span className="brand"><Mark />OriSOC</span>
           {tenants.length > 1 && (
             <select className="tenant" aria-label="Tenant" value={tenant || session.data.tenant?.slug} onChange={(e) => change(e.target.value)}>
               {tenants.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}

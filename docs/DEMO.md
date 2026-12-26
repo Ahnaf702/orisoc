@@ -18,7 +18,7 @@ need `curl` and `jq`.
 ```sh
 SIEM=http://127.0.0.1:8080
 token() { curl -s "$SIEM/api/v1/auth/token" -H 'Content-Type: application/json' \
-  -d "{\"email\": \"$1@example.com\", \"password\": \"orisoc-demo\"}" | jq -r .access_token; }
+  -d "{\"email\": \"$1@example.com\", \"password\": \"orisoc-demo-password\"}" | jq -r .access_token; }
 ANALYST=$(token analyst); ADMIN=$(token admin)
 api() { curl -s -H "Authorization: Bearer $ANALYST" -H 'Content-Type: application/json' "$@"; }
 ATTACKER=203.0.113.$((RANDOM % 200 + 50)); HOST=demo-$RANDOM

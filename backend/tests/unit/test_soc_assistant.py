@@ -163,7 +163,9 @@ class Model:
         self.replies = [r if isinstance(r, str) else json.dumps(r) for r in replies]
         self.sent: list[str] = []
 
-    def complete(self, system: str, messages: list[dict[str, str]], *, as_json: bool) -> str:
+    def complete(
+        self, system: str, messages: list[dict[str, str]], *, as_json: bool, max_tokens: int = 0
+    ) -> str:
         self.sent.append(messages[0]["content"])
         return self.replies.pop(0)
 

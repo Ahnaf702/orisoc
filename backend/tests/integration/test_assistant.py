@@ -260,7 +260,7 @@ def test_limits_stop_requests_and_rules_go_on(
 
 def test_policy_input_is_checked() -> None:
     for wrong in ({"patterns": ["(a"]}, {"patterns": ["x*"]}, {"hidden_fields": ["nope"]}):
-        with pytest.raises(ValueError, match="valid expression|matches nothing|not a field"):
+        with pytest.raises(ValueError, match=r"valid expression|matches nothing|not a field"):
             AiPolicyInput(**wrong)  # type: ignore[arg-type]
 
 

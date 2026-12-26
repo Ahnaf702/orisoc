@@ -60,7 +60,7 @@ outside.
 ```sh
 export CLICKHOUSE_RW_PASSWORD=rw CLICKHOUSE_RO_PASSWORD=ro CLICKHOUSE_AI_PASSWORD=ai CLICKHOUSE_INGEST_PASSWORD=in
 export POSTGRES_APP_PASSWORD=app
-export JWT_SECRET=local-development-secret-0123456789 SEED_DEMO_USERS=true DEMO_PASSWORD=orisoc-demo
+export JWT_SECRET=local-development-secret-0123456789 SEED_DEMO_USERS=true DEMO_PASSWORD=orisoc-demo-password
 export SPOOL_DIR=/tmp/spool SYSLOG_HOST=127.0.0.1
 python -m app.cli.migrate && python -m app.cli.seed demo-telemetry soc-demo
 uvicorn app.main:create_app --factory --reload

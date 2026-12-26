@@ -5,16 +5,35 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Context, require
 from app.siem import rulebook
-from app.siem.detections import GROUPABLE, Rule, RuleInput, RuleVersion
+from app.siem.detections import (
+    GROUPABLE,
+    Rule,
+    RuleInput,
+    RuleVersion,
+    in_words,
+    required_fields,
+)
 
 router = APIRouter(prefix="/detections", tags=["detections"])
 Reader = Annotated[Context, Depends(require("detections:read"))]
 Writer = Annotated[Context, Depends(require("detections:write"))]
 
 
+class RuleInfo(Rule):
+    """A rule, what it waits for in words, and the fields that a log source has to fill."""
+
+    words: str
+    required_fields: list[str]
+
+
 @router.get("")
-def list_rules(context: Reader) -> list[Rule]:
-    return context.services.rules.all()
+def list_rules(context: Reader) -> list[RuleInfo]:
+    return [
+        RuleInfo(
+            **r.model_dump(), words=in_words(r.logic), required_fields=required_fields(r.logic)
+        )
+        for r in context.services.rules.all()
+    ]
 
 
 @router.get("/fields")

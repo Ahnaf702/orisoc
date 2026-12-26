@@ -1,6 +1,6 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../../api";
 import { DataTable } from "../../components/charts";
@@ -14,8 +14,10 @@ import {
   around, evidenceRange, fieldQuery, STATUS_LABELS, STATUSES,
   type Activity, type Alert, type AlertDetail as Detail, type AlertStatus, type IntelResult, type LogPage, type Rule, type Summary,
 } from "../../security";
+import type { Chain } from "../../ops";
 import { useCan } from "../../session";
 import type { Case } from "../../soc";
+import { Stages } from "./Chains";
 import { NewCaseDialog } from "./Cases";
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -175,6 +177,9 @@ export default function AlertDetail() {
     queryFn: () => api.get<Case | null>(`/cases/by-alert/${encodeURIComponent(id)}`),
   });
   const rules = useQuery({ queryKey: ["rules"], queryFn: () => api.get<Rule[]>("/detections"), enabled: useCan("detections:read") });
+  const chain = useQuery({ queryKey: ["chains", "of", id], queryFn: () => api.get<Chain | null>(`/chains/by-alert/${encodeURIComponent(id)}`) });
+  const canAsk = useCan("assistant:use");
+  const go = useNavigate();
   const summarize = useMutation({ mutationFn: () => api.post(`/alerts/${id}/summary`), onSuccess: reload });
   const enrich = useMutation({ mutationFn: () => api.post(`/alerts/${id}/enrich`), onSuccess: reload });
 
@@ -194,6 +199,7 @@ export default function AlertDetail() {
       <header className="page-head">
         <h1>{alert.title}</h1>
         <div className="actions">
+          {canAsk && <button type="button" onClick={() => go(`/assistant?alert=${alert.id}`)}>Ask the assistant</button>}
           <ActionButton alertId={alert.id} suggested={target} />
           {canCases && !inCase.data && <button type="button" className="primary" onClick={() => setOpening(true)}>Open a case</button>}
           {inCase.data && <Link to={`/cases/${inCase.data.id}`}>Case #{inCase.data.number}</Link>}
@@ -207,6 +213,12 @@ export default function AlertDetail() {
         <span>{formatDateTime(alert.first_seen)} to {formatDateTime(alert.last_seen)} UTC</span>
         {alert.mitre.length > 0 && <Techniques ids={alert.mitre} />}
       </p>
+      {chain.data && (
+        <Panel title={<>Part of an <Link to={`/chains/${chain.data.id}`}>attack chain</Link></>} actions={<Score value={chain.data.score} />}>
+          <Stages chain={chain.data} />
+          <p className="hint">{counted(chain.data.alert_ids.length, "alert")} share a user, a computer or an address, and follow each other through these tactics.</p>
+        </Panel>
+      )}
       <div className="with-side">
         <div className="stack">
           <Panel title="Why this was raised">

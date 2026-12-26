@@ -88,7 +88,7 @@ docker compose up -d --build --wait
 python3 scripts/smoke_test.py            # checks everything from the outside
 ```
 
-Open <http://127.0.0.1:8080> and sign in as `analyst@example.com` with `orisoc-demo`. To delete everything
+Open <http://127.0.0.1:8080> and sign in as `analyst@example.com` with `orisoc-demo-password`. To delete everything
 again: `docker compose down --volumes`.
 
 **For real data**, on any system with Docker, change these values in `.env` before the first start:
