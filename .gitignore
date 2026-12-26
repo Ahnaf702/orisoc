@@ -1,6 +1,7 @@
 # Secrets and local settings
 .env
 .env.*
+docker-compose.override.yml
 !.env.example
 *.pem
 *.key

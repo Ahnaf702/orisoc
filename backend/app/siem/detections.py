@@ -189,6 +189,13 @@ def required_fields(logic: Logic) -> list[str]:
 class RuleInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    @field_validator("code", mode="before", check_fields=False)
+    @classmethod
+    def _new_code(cls, value: object) -> object:
+        """Included rules that somebody changed in version 0.3 keep their change, but not the code
+        with the old name."""
+        return value.replace("VGT-", "ORI-", 1) if isinstance(value, str) else value
+
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
     description: str = Field(default="", max_length=1000)
     severity: Severity

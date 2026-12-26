@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.0
+
+The project is now called **OriSOC — AI-Powered Security Operations Center**. It was Vigitara before.
+
+**Added**
+
+- Integrations: a catalog of 466 products of 295 vendors with an honest state for each, 39 presets for vendor APIs,
+  encrypted credentials, connection tests, health, statistics and problems on one page.
+- 103 normalizer profiles on top of 20 parsers, with versions, sample lines and expected results.
+- Inputs: SQL Server, Oracle, CockroachDB, Firebird, ClickHouse and SQLite; SNMP polling (2c and 3); web APIs with
+  OAuth 2, pages, time windows, field mapping, rate limits and retries.
+- Webhooks with signatures, the HTTP event collector, and a script for Windows event logs and WMI.
+- Plugins for parsers and inputs of your own.
+- 196 more detection rules, now 315 with 671 tests. A new kind of rule finds what is missing.
+- Attack chains across alerts, related cases, groups of similar events, and indicators from the text of a report.
+- The AI SOC Assistant: 26 tools that read your data, evidence with event ids, times and sources, and conversations.
+- Several language models with a fallback order, a policy for each tenant, limits, and a log of every request. A
+  model server in Compose for installations that let nothing out.
+- Guides for integrations, onboarding, normalizers, rules, hunting, Docker, the assistant and language models.
+
+**Changed**
+
+- Containers, volumes, folders, commands, databases and accounts have the new name. A playbook moves an installation
+  of 0.3. See [Upgrades](docs/UPGRADING.md#from-03-vigitara) for this and for what still answers to the old name.
+- `.env` has the new secret `CREDENTIALS_KEY`.
+- Rule codes begin with `ORI-`.
+- The page Ask is called "Questions as SQL". The assistant is its own page.
+- The time limit for language models is 60 seconds instead of 30.
+
 ## 0.3.0
 
 The project is now called **Vigitara**. It was Eventscope before.
@@ -27,7 +56,7 @@ The project is now called **Vigitara**. It was Eventscope before.
 
 - PostgreSQL is a second database. `.env` needs `POSTGRES_ADMIN_PASSWORD` and `POSTGRES_APP_PASSWORD`.
 - Volumes, folders, commands and accounts have the new name. The way from 0.2 is in
-  [Upgrades](docs/UPGRADING.md#from-02-eventscope-to-03-vigitara).
+  [Upgrades](docs/UPGRADING.md#from-02-eventscope).
 - The key header `X-Eventscope-Key` is now `X-Vigitara-Key`.
 - Documents have new names, and the Ansible files moved to `playbooks/` and `inventory/`.
 

@@ -17,7 +17,7 @@
 | 1. Look | Open the alert. Its risk shows every reason. Read "Why this was raised" and the events. | Analyst |
 | 2. Decide | Harmless: close it as false positive, with a note. Otherwise select Open a case. | Analyst |
 | 3. Collect | Add related alerts, events, indicators, links and notes to the case. An event is copied with its SHA-256, so it stays after the log has expired. | Analyst |
-| 4. Understand | Select Analyze. Check the observations: each one opens its events. Treat hypotheses as questions. | Analyst |
+| 4. Understand | Look at the related cases and the [attack chain](ANALYST_GUIDE.md#attack-chains). Select Analyze, or [ask the assistant](ASSISTANT_GUIDE.md#work-through-an-incident). Check the observations: each one opens its events. Treat hypotheses as questions. | Analyst |
 | 5. Contain | Request [response actions](#response-actions). Set the status to Contained. | Analyst asks, another person approves |
 | 6. Escalate | Raise the level: tier 1, tier 2, incident management | Analyst |
 | 7. Close | Say what it was (real, false positive, harmless, duplicate) and what was done. The alerts of the case close with it. | Analyst |

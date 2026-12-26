@@ -3,13 +3,14 @@
 ## What a backup holds
 
 One file with everything from both databases, for all tenants: events, alerts, cases, assets, rules, log
-sources with the hashes of their keys, indicators, response actions with their audit chain, users with
+sources with the hashes of their keys, encrypted credentials, attack chains, conversations with the assistant, indicators, response actions with their audit chain, users with
 the hashes of their passwords, and the audit log.
 
 It does not hold:
 
-- the settings file with the secrets, unless you ask for it
-- certificates, and the secrets of inputs
+- the settings file with the secrets, unless you ask for it. **Without its `CREDENTIALS_KEY`, the stored credentials of
+  inputs and language models cannot be opened after a restore on another server, and have to be typed again.**
+- certificates, files in `secrets/`, plugins, and language models in `models/`
 - logs that wait in a collector's spool
 - the figures of Prometheus
 
@@ -79,7 +80,8 @@ the backup and the start of the restore is gone.
    ```
 
    The new server has its own database passwords, and the restore keeps them.
-3. Copy your settings, certificates and the secrets of inputs.
+3. Copy your settings, certificates, the files in `secrets/` and your plugins. Copy the value of `CREDENTIALS_KEY` from
+   the old settings file into the new one, and run `sudo orisoc up -d`.
 4. Point the DNS name to the new server. Agents and log sources keep working with their keys.
 
 ## Try a restore

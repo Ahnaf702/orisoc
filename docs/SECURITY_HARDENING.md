@@ -6,6 +6,7 @@
 - [Log collection](#log-collection)
 - [Response actions](#response-actions)
 - [Threat intelligence](#threat-intelligence)
+- [Credentials](#credentials)
 - [Assistant](#assistant)
 - [Containers and network](#containers-and-network)
 - [Audit](#audit)
@@ -100,9 +101,31 @@ Only the looked-up value is sent, and never one from inside your network. See
 [VirusTotal](THREAT_INTELLIGENCE_GUIDE.md#virustotal). The keys are in the environment of `backend` and `detector`
 only, are never logged, and are not shown in the web app.
 
+## Credentials
+
+Passwords and keys for inputs, webhooks and language models are in PostgreSQL, encrypted with AES-256-GCM. The key,
+`CREDENTIALS_KEY`, is only in the settings file. The name and the tenant are part of the encryption, so a row that is
+copied to another tenant or name cannot be opened. No route of the API returns a value. Whoever has the settings file
+*and* the database can read them, so protect both, and keep backups with `WITH_ENV=1` like a password manager.
+
+Inputs and language models make the server connect to addresses that somebody typed. Only administrators of the first
+tenant can enter them, redirects are not followed, and the address where clouds hand out keys is refused.
+
+A webhook has its key in the address. nginx does not write these addresses to its log. Use a signature where the product
+has one.
+
 ## Assistant
 
-The model's SQL is treated as untrusted input. Independent layers:
+**The assistant** has tools that only read. Each checks the permissions of the person who asks. A language model can name
+a tool and its arguments, which are validated, and it can write text. It cannot write SQL here, change anything, or
+start an action; `tests/unit/test_ai_boundary.py` checks that the code has no way there. Sentences without evidence are
+removed.
+
+**All requests to models** go through one gateway. It applies the policy of the tenant and the limits, removes secrets,
+replaces names, and writes a log that the application can add to but not change. The
+[AI integration guide](AI_INTEGRATION_GUIDE.md) has the details.
+
+**Under Questions as SQL**, the model's SQL is treated as untrusted input. Independent layers:
 
 1. **Guard** (`app/ai/sql_guard.py`). One SELECT, listed tables, columns and functions only. No table
    functions, `SETTINGS`, `FORMAT`, `SELECT *` or lambdas. A row limit is always set. What runs is
@@ -135,12 +158,12 @@ questions is pattern matching and can miss some, so do not type confidential dat
 | Published ports | Only what the [table of ports](DEPLOYMENT_GUIDE.md#ports) lists. By default, everything listens on 127.0.0.1. |
 | Web app | A strict content security policy. Nothing is loaded from other servers. |
 | Versions | Python and npm packages are fixed with hashes. CI checks them, and the two images that this project builds, for known vulnerabilities. |
-| Secrets | In one file for root, never in the image, the database or a log. Inputs name files, not passwords. |
+| Secrets | In one file for root, never in the image or a log. Credentials of inputs are encrypted in the database. |
 
 ## Audit
 
 Sign-ins, denied access, questions with their SQL, exports, opened events, look-ups, imports, response
-actions, and changes to alerts, cases, assets, rules, log sources, inputs, routing, formats, indicators,
+actions, questions to the assistant with the tools and the number of events that it used, and changes to alerts, cases, assets, rules, log sources, inputs, credentials, AI providers and policies, routing, formats, indicators,
 reports, users, roles and tenants. The API account can add records
 but not change or remove them. If a record cannot be written, it goes to the application log at ERROR level
 instead, and the action still succeeds. The database administrator can alter the log; copy it elsewhere if that matters to you.
@@ -150,6 +173,9 @@ instead, and the action still succeeds. The database administrator can alter the
 - Everything runs on one server. Whoever has root there can change or delete the logs. If you need logs
   that nobody can change, send a copy to a second system.
 - There is no second factor and no single sign-on.
+- Plugins in `plugins/` run with the rights of the services. Only root of the server can put files there. Read them first.
+- Replaced names and removed secrets are pattern matching. A name inside a free text can be missed. Turn on event data
+  for hosted models only when that is acceptable.
 - Users are in ClickHouse, which has no unique constraints. Checks such as "this email is new" hold within
   one API process, so create users with one `backend` running at a time.
 - The addresses of block lists contain a secret instead of a password, because firewalls cannot sign in.

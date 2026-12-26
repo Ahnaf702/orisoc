@@ -21,33 +21,53 @@ docker compose up -d --build --wait
 ./scripts/verify.sh
 ```
 
-## From 0.2 (Eventscope)
+## From 0.3 (Vigitara)
 
-With the new name, the project, its volumes and its folders have new names too, so 0.3 does not find the
-data of 0.2 by itself. Move it with a backup:
+The product has a new name, and so have its containers, volumes, folders and commands. OriSOC therefore does not find
+the data of 0.3 by itself. Move it once.
 
-1. On the old version: `sudo eventscope backup`, or `./scripts/backup.sh`. Copy the zip file away.
-2. Stop the old version: `sudo eventscope down`, or `docker compose down`, **without** `--volumes`.
-   Its data stays as a second safety net.
-3. Install 0.3 next to it, with [Ansible](ANSIBLE_DEPLOYMENT.md#fresh-installation) or Compose.
-4. Restore the zip file: `sudo orisoc restore eventscope-....zip`. The migrations then add what is new.
-5. Copy your own settings, for OpenCTI, VirusTotal or a language model.
-6. When everything is there, remove the old volumes and `/opt/eventscope`.
+**With Ansible**, on the same server. The playbook backs up, stops the old version, installs the new one with the same
+settings, passwords and certificates, restores, and checks:
+
+```sh
+cd ~/orisoc/ansible
+ansible-playbook -i inventory/hosts.ini playbooks/migrate-from-vigitara.yml -e confirm=yes
+```
+
+**With Compose only:**
+
+1. In the old folder: `./scripts/backup.sh /mnt/backup`, then `docker compose down`, **without** `--volumes`.
+2. Unpack OriSOC into another folder, and run `./scripts/init-env.sh`.
+3. Copy your own settings from the old `.env`, such as `PUBLIC_URL`, ports, certificates, OpenCTI and the language model.
+   Do not copy the names of databases and accounts. Copy `certs/` and `secrets/`.
+4. `docker compose up -d --build --wait`, then `./scripts/restore.sh /mnt/backup/vigitara-....tar.gpg --yes`.
+   For an encrypted backup, set `BACKUP_PASSPHRASE_FILE`.
+5. `./scripts/verify.sh`
+
+**To go back**, stop OriSOC and start the old version. Its volumes were not changed. Remove them when you are sure:
+`docker volume ls | grep vigitara`.
 
 | Change | What to do |
 |---|---|
-| PostgreSQL is a second database | Nothing. It is created. Plan 1 GB more memory. |
-| New ports 2055, 6343 and 162, all UDP | Only if other programs use them |
-| `ansible/vars.yml` and `inventory.ini` are gone | Put your values into `inventory/group_vars/local.yml`, and the server into `inventory/hosts.ini`. The names start with `orisoc_`. |
-| The intake header `X-Eventscope-Key` is now `X-OriSOC-Key` | Change agents that use it. `Authorization: Bearer` stays the same, and so do the keys. |
-| 119 rules instead of 16 | Rules that you changed stay as they are. Look at the number of alerts for some days. |
-| Backups are `.tar` files, and encrypted with Ansible | Keep the [passphrase](BACKUP_RESTORE.md#the-passphrase). Old zip files can still be restored. |
+| New names: `orisoc`, `/etc/orisoc`, `/opt/orisoc`, `orisoc_*` in Ansible | Change your own scripts and monitoring. Variables that begin with `vigitara_` still work in the inventory. |
+| Metrics begin with `orisoc_` | Change your own dashboards and alarms |
+| Keys of log sources | Nothing. Old keys (`vgt_`) and the header `X-Vigitara-Key` still work. |
+| Signed webhooks for response actions | Both headers are sent, `X-OriSOC-Signature` and the old one. The old one ends with version 0.6. |
+| Codes of rules begin with `ORI-` instead of `VGT-` | Nothing. The rules keep their changes and alerts. |
+| 315 rules instead of 119 | Rules that you changed or turned off stay as they are. Look at the number of alerts for some days. |
+| `CREDENTIALS_KEY` is a new secret | It is created. Copy it into your password manager. |
+| Permissions `ai:manage` and others | Administrators have them. Add them to your own roles where needed. |
+| Hosted language models | They get nothing beyond what `.env` allowed until now. Look at AI settings, Policy. |
 
-This way was tested with a backup of 0.2 with its demo data: all events, users and passwords were there.
+## From 0.2 (Eventscope)
+
+The same way as [with Compose](#from-03-vigitara): back up with the old version, install OriSOC next to it, and restore
+the zip file with `sudo orisoc restore eventscope-....zip`. The migrations add what is new. PostgreSQL is a second
+database since 0.3, so plan 1 GB more memory.
 
 ## From 0.1
 
-Go to 0.2 first, or restore a backup of 0.1 in 0.3 the same way. Only the way through 0.2 was tested.
+Go to 0.2 first, or restore a backup of 0.1 the same way. Only the way through 0.2 was tested.
 
 ## Versions of the databases
 

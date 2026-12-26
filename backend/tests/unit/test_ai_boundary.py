@@ -2,6 +2,7 @@
 know the module that carries actions out."""
 
 import ast
+import re
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[2] / "app"
@@ -47,3 +48,14 @@ def test_only_the_api_for_people_can_request_an_action() -> None:
     paths = modules()
     users = {n for n, p in paths.items() if "app.siem.response" in imports(p, set(paths))}
     assert users == {"app.api.deps", "app.api.response"}
+
+
+def test_only_the_gateway_opens_a_language_model() -> None:
+    """Policy, redaction, limits and the log are in the gateway, so nothing may go around it."""
+    users = {
+        name
+        for name, path in modules().items()
+        if re.search(r"\b(?:open_provider|OpenAICompatibleProvider|AnthropicProvider)\b",
+                     path.read_text(encoding="utf-8"))
+    }  # fmt: skip
+    assert users == {"app.ai.providers", "app.ai.gateway"}

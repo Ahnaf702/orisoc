@@ -46,15 +46,15 @@ commit of your own instead:**
 rm -rf .git
 git init -b main
 git add .
-git commit -m "OriSOC 0.3.0"
+git commit -m "OriSOC 0.4.0"
 ```
 
 On Windows, first run `git config --global core.autocrlf input`, or the shell scripts stop working on Linux.
 
 ## 3. Make sure that no secret is inside
 
-Git ignores `.env`, certificates, `vault.yml`, `local.yml`, and everything in `secrets/`, `import/` and
-`backups/`. Check it before the first upload, and whenever you added files:
+Git ignores `.env`, certificates, `vault.yml`, `local.yml`, and everything in `secrets/`, `import/`,
+`plugins/`, `models/` and `backups/`. Check it before the first upload, and whenever you added files:
 
 ```sh
 git ls-files | grep -E '(^|/)(\.env|vault\.yml|local\.yml)$|\.(pem|key|crt|p12|gpg)$' ; echo "nothing above: good"
@@ -118,7 +118,7 @@ Under Settings:
 
 | Where | What |
 |---|---|
-| General | Description: "Self-hosted AI-powered SOC and SIEM on ClickHouse" |
+| General | Description: "OriSOC — AI-Powered Security Operations Center. Self-hosted SOC and SIEM on ClickHouse." Topics: `siem`, `soc`, `security`, `clickhouse` |
 | Collaborators | Only people who need it |
 | Rules, or Branches | For `main`: require a pull request and the checks `backend`, `frontend`, `deployment` and `compose`. In a private repository this needs GitHub Pro or Team. |
 | Advanced Security | Turn on Dependabot alerts |
@@ -133,12 +133,12 @@ addresses of your company or customers, and think about whether attackers should
 ## 7. Create a release
 
 ```sh
-git tag -a v0.3.0 -m "OriSOC 0.3.0"
-git push origin v0.3.0
-gh release create v0.3.0 --title "OriSOC 0.3.0" --notes-file CHANGELOG.md
+git tag -a v0.4.0 -m "OriSOC 0.4.0"
+git push origin v0.4.0
+gh release create v0.4.0 --title "OriSOC 0.4.0" --notes-file CHANGELOG.md
 ```
 
-A release gives your servers a fixed version: `git clone --branch v0.3.0 ...`.
+A release gives your servers a fixed version: `git clone --branch v0.4.0 ...`.
 
 ## Work on it later
 
@@ -173,6 +173,7 @@ Go on with the [quick start](QUICKSTART.md#2-set-the-domain-and-the-administrato
 
 | Message | What to do |
 |---|---|
+| You uploaded the version with the old name before | `gh repo rename orisoc --repo Ahnaf702/vigitara`, then push into it. The histories fit together, when you did not replace them. |
 | `remote origin already exists` | `git remote set-url origin git@github.com:Ahnaf702/orisoc.git` |
 | `refusing to allow an OAuth App to create or update workflow` | `gh auth refresh --scopes workflow`, then push again |
 | `Permission denied (publickey)` | The key is not in your GitHub account, or belongs to another one: `ssh -T git@github.com` |

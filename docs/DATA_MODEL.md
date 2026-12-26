@@ -56,6 +56,11 @@ can therefore fill them without being allowed to read anything.
 | `assets`, `asset_software`, `asset_vulnerabilities`, `asset_links`, `asset_groups`, `asset_history` | The inventory |
 | `response_actions`, `response_audit`, `blocklist` | Response. `response_audit` is a chain of hashes, and a trigger refuses changes. |
 | `inputs` | Inputs with their settings, position and last error |
+| `credentials` | Encrypted passwords and keys |
+| `integration_log`, `input_tests` | What went wrong, and tests that wait for the service `inputs` |
+| `attack_chains` | Chains with their stages and state |
+| `ai_providers`, `ai_policy`, `ai_log` | Language models, what they may get, and every request. The application can only add to `ai_log`. |
+| `conversations`, `messages` | The assistant |
 | `saved_searches`, `search_history` | Hunting |
 | `report_schedules`, `reports` | Reports, with their PDF and CSV |
 | `roles` | Roles that a tenant defined |

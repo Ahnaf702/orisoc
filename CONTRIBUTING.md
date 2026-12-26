@@ -66,7 +66,7 @@ python -m app.cli.migrate && python -m app.cli.seed demo-telemetry soc-demo
 uvicorn app.main:create_app --factory --reload
 python -m app.siem.collector           # in a second terminal
 python -m app.siem.detector            # in a third; --once runs the rules once
-python -m app.siem.inputs              # in a fourth, only for Kafka, SQL and other inputs
+python -m app.siem.inputs              # in a fourth, for inputs and connection tests
 
 cd ../frontend && npm run dev          # http://localhost:5173, proxies /api
 ```
@@ -80,18 +80,22 @@ write statements that can be repeated (`IF NOT EXISTS`). A new table in PostgreS
 **Metric.** Add it to `METRICS` in `app/services/semantic.py` with an expression for the raw table and
 one for the rollup, and to the `Metric` type. Add it to the rollup agreement test.
 
-**Log format.** Add a class with `@register` in `app/siem/parsers/`. Use `patterns` from
+**Integration.** Add a line to `integrations/catalog.csv`, and a preset to `integrations/presets.yml` when the product has
+an API. Be honest in `support` and `verified`. Run `python -m app.siem.catalog`, and generate the documents.
+
+**Log format.** First try a profile in `normalizers/`, which needs no Python. The
+[normalizer guide](docs/NORMALIZER_GUIDE.md) shows it. For anything else, add a class with `@register` in `app/siem/parsers/`. Use `patterns` from
 `app/siem/patterns.py` instead of `re`, because strangers write the text. The parser with the most exact
 `matches` has to be registered first; `json` and `syslog` are the last. Add its expected result to
 `tests/unit/test_siem_parsers.py`, and a row to `docs/CONNECTOR_CATALOG.md`. Raise its `version` when the same line gives other fields than before.
 
-**Input.** Add a class with `@register` in `app/siem/inputs.py`, with a settings model and `fetch`, a test, and a
+**Input.** Add a class with `@register` in `app/siem/inputs/`, with a settings model and `fetch`, a test, and a
 row to the same document. The form in the web app follows from the settings.
 
 **Field of a security event.** Add it to `FIELDS` in `app/siem/schema.py`, and a column in a new migration.
 
 **Detection rule.** Add it to a file in `rules/`, as the
-[rule catalog](docs/DETECTION_RULE_CATALOG.md#add-a-rule-to-the-library) shows. Existing installations get it at the
+[rule guide](docs/DETECTION_RULE_GUIDE.md#add-a-rule-to-the-library) shows. Existing installations get it at the
 next start.
 
 **Endpoint.** Every route takes `Depends(require("..."))`, and changes write to the audit log. Then run
@@ -103,7 +107,11 @@ next start.
 **Column or function for the assistant.** Edit `app/ai/catalog.py`. The guard, the grants and the
 prompt all follow from it. Run `python -m app.cli.migrate` to update the grants.
 
-**AI provider.** Implement `LLMProvider` in `app/ai/providers.py` and register it in `create_provider`.
+**Tool of the assistant.** Add a method with `@tool` in `app/ai/soc/`, with the permissions that it needs, and a rule in
+`router.py` that chooses it. A tool only reads. Add a question to `tests/unit/test_soc_assistant.py`.
+
+**Interface of a language model.** Add a class in `app/ai/providers.py`, and return it from `open_provider`. Only
+`app/ai/gateway.py` may use it, and a test checks that.
 
 **Dependencies.** Edit `pyproject.toml`, then in `backend/`:
 

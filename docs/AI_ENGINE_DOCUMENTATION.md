@@ -6,7 +6,7 @@ OriSOC uses three kinds of "AI", and says on every screen which one speaks:
 |---|---|---|
 | [Behavior analysis](#behavior-analysis) | Statistics and machine learning over your own events | Nothing. Runs on the server. |
 | [Risk scores](#risk-scores) | Arithmetic with reasons | Nothing |
-| [Assistant](#assistant) | Text: answers, summaries, analyses, reports | Nothing. A language model is optional. |
+| [Assistant](#assistant) | Text: answers, summaries, analyses, reports | Nothing. Language models are optional. |
 
 **None of them can do anything.** Their output is text and numbers for people. No code path leads from it to
 a response action, a rule or a setting, and a test checks that.
@@ -80,9 +80,20 @@ it knows nothing about systems that send no logs.
 
 ## Assistant
 
+The [AI SOC Assistant](ASSISTANT_GUIDE.md) answers questions with tools that read your data. This is how it works inside.
+
+| Step | What happens | Code |
+|---|---|---|
+| Read | Fixed rules find the period, accounts, computers, addresses, ids, tactics and the intent | `app/ai/soc/reading.py` |
+| Choose | A list of rules maps the intent to tools. Only when none fits, a language model may choose from the same tools. | `router.py`, `writer.py` |
+| Collect | Each tool checks the permission of the person, reads, and adds evidence `e1`, `e2` with events, numbers and searches | `tools.py`, `tools_cases.py`, `tools_overview.py` |
+| Write | The tools write facts, hypotheses and advice themselves. A model may word them anew, if the policy allows it. | `writer.py` |
+| Check | A sentence of a model is removed when it names no evidence, or names or numbers that are not in it | `writer.py` |
+
+The same modules also work without a conversation:
+
 | Task | Where |
 |---|---|
-| Ask for numbers in plain English | Ask |
 | Explain an alert | Alert, Write summary |
 | Analyze a case: what happened, what it may mean, what to do | Case, Analyze |
 | Everything about an account, a computer, an address, a file | Hunting, One subject |
@@ -90,15 +101,16 @@ it knows nothing about systems that send no logs.
 | What a technique means, and which rules look for it | Select a technique anywhere |
 | Executive summary | Reports, Executive security report |
 | Investigation report | Case, Write report |
+| Numbers with SQL and a chart | Questions as SQL |
 
-**Without a language model**, fixed rules write all of these texts. Ask then understands common questions
-and variations of them, and says so when it does not. This is also what happens when a model does not answer.
+**Without a language model**, fixed rules write all of these texts. This is also what happens when a model does not
+answer, or answers in the wrong form.
 
-**How a question is answered**
+**Questions as SQL** is the only place where a model writes a query:
 
 1. The provider turns the question into SQL, a question back, or a refusal.
-2. The guard parses the SQL and checks it against a list of tables, columns and functions. What runs is
-   written again from the checked syntax tree.
+2. The guard parses the SQL and checks it against a list of tables, columns and functions. What runs is written again from
+   the checked syntax tree.
 3. The account `orisoc_ai` runs it, read-only, under limits that ClickHouse enforces.
 4. The explanation is written from the result. The page shows the SQL.
 5. Question, SQL and outcome are in the audit log.
@@ -107,26 +119,16 @@ The layers behind this are in [Security](SECURITY_HARDENING.md#assistant).
 
 ## Connect a language model
 
-| Provider | Settings |
-|---|---|
-| A local server, such as Ollama or vLLM | `AI_PROVIDER=openai_compatible`, `AI_BASE_URL=http://host.docker.internal:11434/v1`, `AI_MODEL=...` |
-| OpenAI, Azure OpenAI and other services with `/chat/completions` | `AI_PROVIDER=openai_compatible`, `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL` unless it is OpenAI |
-| Anthropic | `AI_PROVIDER=anthropic`, `AI_API_KEY`, `AI_MODEL` |
-
-A local model keeps everything inside. It has to follow a JSON format, which small models often fail; the
-answer is then written by the fixed rules.
-
-**Status.** The adapters were tested with simulated answers of both interfaces, not with a real model or
-service.
+Under AI settings, or in `.env`. The [AI integration guide](AI_INTEGRATION_GUIDE.md) has the providers, a model on your own
+server, the fallback order, and what was tested.
 
 ## What a provider receives
 
-| Setting | The provider receives |
-|---|---|
-| Default | The question, after removing emails, keys and card-like numbers, and the definitions of the tables that may be read |
-| `AI_SHARE_AGGREGATES=true` | Also up to 50 rows of an aggregated result, to word the answer |
-| `AI_SHARE_ALERT_CONTEXT=true` | Also the evidence behind an alert or case: counts, actions, times, rule names, public addresses. Users, hosts, internal addresses and internal domains are replaced by names such as `user_1`, and put back in the answer. |
-| Never | Log lines, credentials, results that name users, hosts or addresses |
+A model inside the organization gets what an answer needs. A hosted one gets the text of the question, and beyond that
+only what the [policy](AI_INTEGRATION_GUIDE.md#the-policy) allows: totals, summaries of alerts and cases, or fields of
+single events, with other names for users, computers, internal addresses and domains.
+
+Never sent, to any model: original log lines, credentials, settings, passwords, keys and card numbers.
 
 Log text can hold instructions that an attacker wrote for the model. It is marked as untrusted, shortened, and
-can at worst change the wording of a text, next to which the numbers from the database are shown.
+can at worst change the wording of a text, next to which the evidence from the database is shown.

@@ -8,11 +8,14 @@ switches between the dark and the light look.
 | Overview | How bad is it now, and what should I look at first? |
 | Live events | What is coming in this minute? |
 | Alerts, Cases | What was found, and who works on it? |
+| [Attack chains](#attack-chains) | Which alerts belong to one attack? |
 | Logs | Which records match this search? |
 | [Hunting](#hunting) | What did nobody look for yet? |
 | [Behavior](#behavior) | Who does something unusual? |
 | [Network](#network) | Who talks to whom, and how much? |
-| [Ask](#ask) | How many, how often, since when? |
+| [Assistant](#assistant) | Anything of this, asked in plain English |
+| [Questions as SQL](#ask) | How many, how often, since when? |
+| Integrations | Does everything send that should, and what went wrong? |
 | Detections | Which rules exist, and which ATT&CK techniques do they cover? |
 | Threat intelligence | Is this value known? |
 | Response | What was done, and what waits for approval? |
@@ -25,7 +28,7 @@ switches between the dark and the light look.
    the list.
 2. Under **Alerts**, sort by risk, open the first one, set the status to Investigating, and assign it to
    yourself.
-3. Look at **Log sources**. A source that is silent, or many events that were not parsed, means that you
+3. Look at **Integrations**. A source that is silent, or many events that were not understood, means that you
    are missing something.
 
 ## Work on an alert
@@ -49,9 +52,24 @@ model. The note below the text says which. When text and result disagree, trust 
 **More than one alert, or real work to do?** Select Open a case. The
 [incident response guide](INCIDENT_RESPONSE_GUIDE.md#from-alert-to-closed-case) shows the steps from there.
 
+**Not sure what it means?** Select Ask the assistant, and *Investigate this alert and identify related events*.
+
+**From an event to its alerts.** Open an event in Logs: it lists the alerts that it is part of.
+
 **Close it** as Resolved, or as False positive when nothing was wrong. Say why in the note; the next
 person with the same alert will look for it. If a rule is often wrong, ask an administrator to exclude the
 harmless activity.
+
+## Attack chains
+
+![Stages of an attack chain](images/chain.png)
+
+Single alerts often look harmless. **Attack chains** shows alerts that share an account, a computer or an address, in the
+order of ATT&CK tactics: initial access, then new rights, then data that leaves. Open one to see its stages, the values
+that connect them, and its alerts. **Open a case** takes all of them along. When the connection is a coincidence, such as
+two administrators at work, dismiss it.
+
+How chains are found is in the [rule guide](DETECTION_RULE_GUIDE.md#from-alerts-to-attack-chains).
 
 ## Search
 
@@ -87,7 +105,7 @@ Open **Logs**. Terms are joined with *and*.
 ![The connections of one address](images/hunting.png)
 
 Hunting is a search without an alert. Choose a template on the right, such as "Office program started a shell",
-or build a search from fields. Then look at the same events in six ways:
+or build a search from fields. Then look at the same events in different ways:
 
 | View | Shows |
 |---|---|
@@ -96,9 +114,11 @@ or build a search from fields. Then look at the same events in six ways:
 | Connections | Which addresses, users and hosts belong together |
 | Busiest periods | The most events, or different values, within a sliding window: which address had the most failed logons in any ten minutes? |
 | Rare and common | How often each value occurs. Attacks are often among the rare ones. |
+| Similar events | Groups by the pattern of their text, unusual ones first |
 | One subject | Everything about one account, computer, address or indicator, as an analysis |
+| Text of a report | The indicators in a pasted text, and whether you have seen them |
 
-Your last 200 searches are under Recent. Save the good ones, and share them with your colleagues.
+The [threat hunting guide](THREAT_HUNTING_GUIDE.md) has a method and five hunts to begin with. Your last 200 searches are under Recent. Save the good ones, and share them with your colleagues.
 
 ## Behavior
 
@@ -122,20 +142,28 @@ sent out.
 A result is one opinion. An address that is harmless today can have been bad last week, and shared hosting
 serves both.
 
+## Assistant
+
+![An answer with its evidence](images/assistant.png)
+
+Ask in plain English, and get an answer with the events behind it: *Show me all suspicious login activities from the last
+24 hours*. On an alert, a case or an attack chain, **Ask the assistant** begins a conversation about it. The
+[assistant guide](ASSISTANT_GUIDE.md) has the questions that it knows, and how to read an answer.
+
 ## Ask
 
-Type a question in plain English:
+**Questions as SQL** is for numbers and charts:
 
 - `Failed logons by source IP in the last 24 hours`
 - `Blocked connections per hour today`
 - `Alerts by severity in the last 7 days`
 - `Which hosts contacted known indicators?`
 
-Then go on with `and by user?`. If a question is not clear, the assistant asks back. It can only read,
-and it shows the SQL that it ran. It counts and ranks; to see the events themselves, use Logs.
+Then go on with `and by user?`. If a question is not clear, it asks back. It can only read, and it shows the SQL that it
+ran. It counts and ranks; to see the events themselves, use Logs or the assistant.
 
-Without a language model, the built-in translator knows the common questions above and variations of
-them. It says so when it does not understand.
+Without a language model, the built-in translator knows the common questions above and variations of them. It says so
+when it does not understand.
 
 ## Report
 
@@ -149,12 +177,13 @@ was raised to the first change of its status.
 | | Viewer | Analyst | Administrator |
 |---|---|---|---|
 | Overview and report | Totals only | Yes | Yes |
-| Alerts, logs, look-ups, Ask, exports | No | Yes | Yes |
+| Alerts, logs, look-ups, assistant, exports | No | Yes | Yes |
 | Work on cases and assets, ask for response actions | No | Yes | Yes |
 | Read and test rules, see log sources | No | Yes | Yes |
 | Approve live response actions | No | No | Yes |
-| Change rules, log sources, inputs, formats, indicators, report schedules | No | No | Yes |
-| Users, roles, audit log | No | No | Yes |
+| Change rules, log sources, formats, indicators, report schedules | No | No | Yes |
+| Users, roles, audit log, policy for language models | No | No | Yes |
+| Inputs, credentials, connection tests, language model providers | No | No | Only administrators of the first tenant |
 
 Your organization can define roles of its own. The menu shows only the pages that your role may open.
 

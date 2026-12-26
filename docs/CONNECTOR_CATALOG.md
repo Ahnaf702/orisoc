@@ -8,36 +8,40 @@
 - [Add a format of your own](#add-a-format-of-your-own)
 - [Fields](#fields)
 
-**Status in numbers.** 19 built-in formats read about 60 kinds of product, and administrators can add
-more in the web app. There are 11 inputs and 8 ways to deliver logs. The long-term target of the
-project is 300 source types and 200 formats. That needs samples from real devices, so the framework is
-finished and the catalog grows. The words mean:
+This page is about the formats, protocols and inputs. The [vendor catalog](VENDOR_CATALOG.md) lists the products, and
+the [integration guide](INTEGRATION_GUIDE.md) shows how to connect one, with credentials, tests and health.
+
+**In numbers.** 20 built-in parsers and 103 profiles, 12 inputs, 39 presets for APIs, and 9 ways to deliver logs.
+Administrators can add formats in the console, and [plugins](NORMALIZER_GUIDE.md#plugins) add parsers and inputs in
+Python. The words mean:
 
 | Status | Meaning |
 |---|---|
 | Tested | Real software of this kind sent logs, and they were stored correctly |
 | Records | The format works with lines from the vendor's documentation. No real device was available. |
+| Simulated server | The same, and the preset was tested against a server that answers like the product |
 | Forwarder | The same, and another program has to fetch the logs first |
 
 ## Formats
 
 | Source | Understands | Delivery | Status |
 |---|---|---|---|
-| Linux system and authentication logs | Logons, sudo, su, accounts, groups, UFW and iptables, auditd | rsyslog, Fluent Bit | Tested: rsyslog on Ubuntu 22.04 |
-| Windows event log and Sysmon (JSON or XML) | Logons, Kerberos, accounts, groups, services, processes, PowerShell, Sysmon, Defender Antivirus | Fluent Bit, Winlogbeat, NXLog, or XML from Windows Event Collection | Records |
+| Linux system and authentication logs | Logons, sudo, su, accounts, groups, UFW and iptables, auditd | rsyslog, Fluent Bit | Tested: rsyslog on Ubuntu 22.04 and 24.04 |
+| Windows event log and Sysmon (JSON or XML) | Logons, Kerberos, accounts, groups, services, processes, PowerShell, Sysmon, Defender Antivirus | `agents/windows`, Fluent Bit, Winlogbeat, NXLog, or XML from Windows Event Collection | Records |
 | Fortinet FortiGate | Traffic, admin and VPN logons, IPS, antivirus, web filter | Syslog | Records |
 | Palo Alto Networks PAN-OS | Traffic, threat, system, config | Syslog | Records |
 | Cisco ASA, Firepower and IOS | Access lists, connections, logons, VPN, configuration | Syslog | Records |
 | Suricata EVE JSON | Alerts, DNS, HTTP, TLS, flows | Fluent Bit, or syslog with JSON | Records |
 | NetFlow, IPFIX and sFlow | NetFlow 5 and 9, IPFIX, sFlow 5 | UDP 2055 and 6343 | Packets built by the tests |
 | SNMP traps | Versions 1 and 2c. Not version 3. | UDP 162 | Packets built by the tests |
+| SNMP values of a device | Interfaces that go down, restarts, load, values above a limit | The input for SNMP | Tested: net-snmp, versions 2c and 3 |
 | nginx and Apache access logs, nginx error log | Combined format | Syslog, Fluent Bit | Tested: Fluent Bit 5.2.2 |
 | PostgreSQL server log | Logons, errors | Syslog, Fluent Bit | Records |
 | MySQL and MariaDB error log | Logon failures, errors | Syslog, Fluent Bit | Records |
-| AWS CloudTrail | All events | HTTPS | Forwarder |
-| Microsoft Entra ID, Azure, Microsoft 365 and Defender XDR | Sign-ins, directory changes, activity log, unified audit log, alerts | HTTPS | Forwarder |
+| AWS CloudTrail | All events | HTTPS, files | Forwarder |
+| Microsoft Entra ID, Azure, Microsoft 365 and Defender XDR | Sign-ins, directory changes, activity log, unified audit log, alerts | Presets for the Graph API, HTTPS | Simulated server |
 | Google Cloud audit logs | All audit logs | HTTPS | Forwarder |
-| Okta System Log | Logons, account changes | HTTPS | Forwarder |
+| Okta System Log | Logons, account changes | Preset for its API, webhook, HTTPS | Simulated server |
 | Common Event Format (CEF) | Standard fields of CEF | Syslog | Records |
 | Log Event Extended Format (IBM QRadar) | Standard fields of LEEF | Syslog | Records |
 | JSON with common field names (ECS, or this platform's own names) | Fields with known names, also in XML | HTTPS, syslog, inputs | Tested |
@@ -46,19 +50,21 @@ finished and the catalog grows. The words mean:
 Firmware versions differ, so check a new source with the search
 `source_name:"My source" parse_status:failed,partial`.
 
-Every format has a sample line in its code, and `tests/unit/test_siem_parsers.py` holds the expected
-result and the odd shapes that devices send.
+**Profiles** cover single products on top of these parsers, for example Check Point, Juniper, Sophos, SentinelOne,
+CrowdStrike, GitHub, Kubernetes, Oracle or Zeek. The [vendor catalog](VENDOR_CATALOG.md#profiles) lists all of them with
+the origin of their test lines.
 
-### What needs integration work
+Every format has a sample line in its code or profile, and the tests hold the expected result.
+
+### What needs another program
 
 | Source | How |
 |---|---|
-| Cloud services that need a sign-in flow of their own (Microsoft Graph, Okta, GitHub, Google Workspace) | A forwarder such as [Vector](#cloud), or the input "Web API with JSON" when a fixed token is enough |
 | WMI and ETW | Only through an agent on Windows that writes them to the event log or sends JSON. OriSOC does not call Windows itself. |
-| Kubernetes audit log | Arrives as JSON. Map its fields with a format of your own. |
-| Oracle and SQL Server audit tables | An export job, or a forwarder. The SQL input reads PostgreSQL, MySQL and MariaDB. |
-| Other firewalls, EDR and proxy products | CEF or LEEF if they offer it, otherwise a [format of your own](#add-a-format-of-your-own) |
-| OriSOC's own agent | There is none. rsyslog, Fluent Bit, Winlogbeat and NXLog do this job. |
+| Amazon Kinesis, Azure Event Hubs, Google Pub/Sub, RabbitMQ, MQTT | [Vector](#cloud) or another forwarder. Event Hubs also speaks the protocol of Kafka, which was not tested. |
+| SMB and NFS shares | Mount the share on the server, and use the input "Files in a folder" |
+| Serial and field protocols such as Modbus or OPC UA | A sensor such as Zeek or Suricata with its industrial protocols |
+| OriSOC's own agent | For Windows there is a script, `agents/windows/orisoc-agent.ps1`. Elsewhere rsyslog, Fluent Bit, Winlogbeat and NXLog do this job. |
 
 ## How logs arrive
 
@@ -67,6 +73,8 @@ result and the odd shapes that devices send.
 | Syslog, UDP or TCP | port 514 (5514 in the local demo) | The sender's address |
 | Syslog over TLS | port 6514 | The sender's address, optionally a client certificate |
 | HTTPS | `POST /api/v1/logs` | A key for each source |
+| [Webhook](INTEGRATION_GUIDE.md#webhooks) | `POST /api/v1/hooks/KEY` | The key in the address, optionally a signature |
+| [HTTP event collector](INTEGRATION_GUIDE.md#http-event-collector) | `POST /services/collector` | A key for each source |
 | NetFlow and IPFIX | port 2055, UDP | The sender's address |
 | sFlow | port 6343, UDP | The sender's address |
 | SNMP traps | port 162 (5162 in the local demo), UDP | The sender's address |
@@ -98,20 +106,20 @@ above the limit are dropped and counted.
 
 ## Inputs
 
-An input is a source that OriSOC reads by itself. Add one under Log sources, Inputs. Passwords and
-tokens are never typed there: put each into a file under `secrets/TENANT/` (`/etc/orisoc/secrets/` with
-Ansible), and name the file in the input.
+An input is a source that OriSOC reads by itself. Add one under Integrations, or under Log sources, Inputs. Passwords
+and tokens are stored as [credentials](INTEGRATION_GUIDE.md#credentials), and the input names them.
 
 | Input | Delivers | Remembers | Tested with |
 |---|---|---|---|
-| Apache Kafka | Logs | Offsets of its consumer group | Kafka 4.1 |
-| NATS JetStream | Logs | A durable consumer | NATS 2 |
-| SQL database (PostgreSQL, MySQL, MariaDB) | New rows of a table | The highest value of one column | PostgreSQL 18. MySQL not. |
+| SQL database (PostgreSQL, MySQL, SQL Server, Oracle and others) | New rows of a table or view | The highest value of one column | PostgreSQL 18, MariaDB 11.4, CockroachDB 23.1, Firebird 5, ClickHouse 26.8, SQLite. **Not with SQL Server, Oracle and MySQL.** Other databases are not supported. |
 | Elasticsearch and OpenSearch | Documents of an index | Time and id of the last one | A simulated server |
-| Web API with JSON | Entries of a list | Ids it has seen | A simulated server |
-| Files in a folder, for example an NFS mount | New lines, also after rotation | Position in each file | Real files. Not on NFS. |
+| Web API with JSON | Entries of a list, with [pages, sign-in and time windows](INTEGRATION_GUIDE.md#any-rest-api) | Time, page mark and ids | A simulated server |
+| Files in a folder, for example an NFS mount | New lines, also after rotation | Position in each file | Real files. Not on NFS or SMB. |
 | FTP and FTPS | New lines of files | Position in each file | A real FTP server |
 | VMware vCenter and ESXi events | Events | Time and key of the last one | VMware's simulator (vcsim) |
+| SNMP polling (versions 2c and 3) | Changes of interfaces, restarts, load, own values | The values of the last round | net-snmp |
+| Apache Kafka | Logs | Offsets of its consumer group | Kafka 4.1 |
+| NATS JetStream | Logs | A durable consumer | NATS 2 |
 | STIX/TAXII 2.1 collection | Indicators | The time of the last one | A simulated server |
 | Indicator list from a web address | Indicators | Nothing, reads all of it | A simulated server |
 | Asset inventory (CMDB) with a JSON API | Assets | Nothing, reads all of it | A simulated server |
@@ -119,21 +127,26 @@ Ansible), and name the file in the input.
 After a restart, an input goes on where it stopped. A batch that is read twice is stored once. When a
 source does not answer, the input waits longer each time, up to five minutes, and the page shows the error.
 
-**Example, Kafka:**
+**Example, Kafka.** Store the password as the credential `kafka-password`. Then add the input with the brokers
+`kafka1.company.example:9093`, topic `security-logs`, security `SASL_SSL`, user `orisoc`, and that credential.
+**Test the connection** reads a few records without moving the position. The form lists every setting of each input,
+and so does `GET /api/v1/inputs/catalog`.
 
-```sh
-printf %s 'the password' | sudo tee /etc/orisoc/secrets/default/kafka-password > /dev/null
-sudo chgrp 10001 /etc/orisoc/secrets/default/kafka-password
-sudo chmod 0640 /etc/orisoc/secrets/default/kafka-password
+**Example, SQL Server.** Make a view that shows what OriSOC may read, and an account that can read nothing else:
+
+```sql
+CREATE VIEW dbo.orisoc_audit AS
+SELECT event_time, action_id, succeeded, server_principal_name, client_ip, object_name, statement
+FROM sys.fn_get_audit_file('D:\audit\*.sqlaudit', DEFAULT, DEFAULT);
 ```
 
-Then in the web app: brokers `kafka1.company.example:9093`, topic `security-logs`, security `SASL_SSL`,
-user `orisoc`, password file `kafka-password`. The form lists every setting of each input, and
-so does `GET /api/v1/inputs/catalog`.
+Then add the input: engine `mssql`, table `dbo.orisoc_audit`, cursor column `event_time`. The cursor column has to grow
+with every new row; a number that counts up is better than a time. You cannot enter SQL, so nobody can change
+anything in a database through an input.
 
-**Inputs in code.** An input is one class in `backend/app/siem/inputs.py` with a settings model and a
-`fetch` method that returns records and a new position. The framework does the schedule, retries,
-storage, tenants, secrets and the form in the web app.
+**Inputs in code.** An input is one class with a settings model and a `fetch` method that returns records and a new
+position. The framework does the schedule, retries, storage, tenants, credentials, the connection test and the form in
+the web app. The [normalizer guide](NORMALIZER_GUIDE.md#plugins) has an example.
 
 Inputs and formats have a `version`, which the API shows. It goes up when the same data gives
 other fields than before, because rules and saved searches may depend on them.
@@ -173,6 +186,10 @@ To see commands that people run, install auditd with rules for `execve`, and for
    Also turn on "Include command line in process creation events" and "Turn on PowerShell Script Block
    Logging" by group policy. In a domain, set all of this with group policy.
 4. Sysmon adds network connections, DNS queries and file hashes.
+
+**Without another program**: `agents/windows/orisoc-agent.ps1` is a script that reads event logs and WMI and sends them
+over HTTPS. Install it as a scheduled task with `-Install`. It was tested with PowerShell on Linux and invented events,
+**not on Windows**.
 
 Winlogbeat and NXLog work as well, when they post JSON to `/api/v1/logs` with the key.
 
@@ -269,9 +286,7 @@ back-references, and in return cannot hang on hostile input.
 The other kinds are key=value pairs, JSON or XML, and CSV. For CSV, name the columns in their order, with
 the separator of the log between them: `time;user;address;result`.
 
-**In code**: add a class to `backend/app/siem/parsers/` with a `sample`, a `matches` and a `parse`
-method, and the decorator `@register`. Nothing else has to change. The tests require an expected result
-for its sample.
+[How to write a normalizer](NORMALIZER_GUIDE.md) shows profiles and Python code for products that others use as well.
 
 ## Fields
 

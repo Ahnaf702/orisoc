@@ -4,6 +4,7 @@
 - [Components](#components)
 - [How a log becomes an alert](#how-a-log-becomes-an-alert)
 - [How an incident is worked on](#how-an-incident-is-worked-on)
+- [How a question is answered](#how-a-question-is-answered)
 - [Tenants](#tenants)
 - [Storage](#storage)
 - [Technology choices](#technology-choices)
@@ -14,7 +15,7 @@
 
 OriSOC is a set of small services around two databases. ClickHouse holds everything that is written
 once and searched often: events, alerts, indicators, audit records. PostgreSQL holds what people change
-together: cases, assets, response actions, roles, inputs.
+together: cases, assets, response actions, roles, inputs, credentials, attack chains, conversations.
 
 ```mermaid
 flowchart LR
@@ -22,12 +23,13 @@ flowchart LR
     agents["Agents, cloud forwarders,<br/>applications"] -->|"HTTPS, key per source"| nginx
     browser["Browser"] --> nginx["<b>nginx</b><br/>TLS, limits, static files"]
     nginx --> backend
-    pull["Kafka, NATS, SQL, files,<br/>FTP, VMware, web APIs"] --> inputs
+    hooks["Webhooks,<br/>HTTP event collector"] -->|"HTTPS"| nginx
+    pull["Vendor APIs, databases, SNMP,<br/>Kafka, NATS, files, FTP, VMware"] --> inputs
 
     collector["<b>collector</b><br/>parse, normalize, enrich,<br/>route, disk spool"]
     inputs["<b>inputs</b><br/>schedule, positions, retries"]
     backend["<b>backend</b><br/>API, search, cases,<br/>response, assistant"]
-    detector["<b>detector</b><br/>rules, behavior analysis,<br/>intelligence sync, reports"]
+    detector["<b>detector</b><br/>rules, attack chains, behavior,<br/>intelligence sync, reports"]
 
     collector --> ch[("<b>ClickHouse</b><br/>events, alerts,<br/>indicators, audit")]
     inputs --> ch
@@ -41,7 +43,7 @@ flowchart LR
     inputs <-.-> taxii["TAXII, indicator lists, CMDB"]
     detector <-.-> octi["OpenCTI"]
     backend <-.-> vt["VirusTotal, OpenCTI"]
-    backend <-.-> llm["Language model"]
+    backend <-.->|"policy, redaction, log"| llm["Language models,<br/>local or hosted"]
     backend -.->|"signed request,<br/>after approval"| soar["SOAR or EDR"]
     firewall["Firewall"] -.->|"downloads block list"| nginx
     prom["Prometheus, Grafana"] -.-> backend
@@ -59,13 +61,15 @@ add events and read its configuration, nothing else.
 | Component | Service | Code |
 |---|---|---|
 | Core management and API | `backend` | `app/api`, `app/services` |
-| Log collector | `collector`, `inputs` | `app/siem/collector.py`, `flows.py`, `inputs.py` |
+| Log collector | `collector`, `inputs` | `app/siem/collector.py`, `flows.py`, `inputs/`, `plugins.py` |
+| Integration framework | `backend`, `inputs` | `integrations/`, `app/siem/catalog.py`, `integrations.py`, `app/services/credentials.py` |
 | Event router | `collector`, `inputs`, `backend` | `app/siem/routing.py` |
-| Normalization engine | the same | `app/siem/parsers`, `pipeline.py`, `schema.py` |
-| Correlation and detection engine | `detector` | `app/siem/engine.py`, `rulebook.py`, `rules/` |
+| Normalization engine | the same | `normalizers/`, `app/siem/parsers`, `profiles.py`, `custom.py`, `pipeline.py`, `schema.py` |
+| Correlation and detection engine | `detector` | `app/siem/engine.py`, `rulebook.py`, `chains.py`, `rules/` |
 | Behavior analytics (UEBA, machine learning) | `detector` | `app/siem/behavior.py` |
 | Threat intelligence engine | `detector`, `backend` | `app/siem/intel.py`, `retro.py` |
 | Asset and vulnerability management | `backend`, `inputs` | `app/siem/assets.py`, `risk.py` |
+| Hunting | `backend` | `app/siem/hunts.py`, `clusters.py`, `ioc.py` |
 | Network analytics | `backend` | `app/siem/netflow_view.py` |
 | Cases | `backend` | `app/siem/cases.py`, `investigation.py` |
 | Response and automation | `backend` | `app/siem/response.py` |
@@ -73,7 +77,9 @@ add events and read its configuration, nothing else.
 | Authentication and roles | `backend` | `app/services/users.py`, `roles.py`, `app/api/deps.py` |
 | Tenants | all | `app/core/tenants.py`, `app/cli/tenants.py` |
 | Storage and retention | `migrate`, ClickHouse | `clickhouse/`, `postgres/`, `app/cli/migrate.py` |
-| Assistant | `backend` | `app/ai` |
+| Assistant | `backend` | `app/ai/soc/` |
+| Gateway to language models | `backend` | `app/ai/gateway.py`, `providers.py` |
+| Questions as SQL | `backend` | `app/ai/assistant.py`, `sql_guard.py` |
 | Analyst console | nginx | `frontend/` |
 
 They are modules of one Python package that run as five kinds of process. A process
@@ -98,6 +104,7 @@ sequenceDiagram
         H-->>E: groups of events
         E->>E: sliding window, sequence, first seen
         E->>H: alert with severity, risk and ATT&CK
+        E->>E: join alerts into attack chains
     end
     E-->>A: webhook, dashboard
 ```
@@ -143,6 +150,38 @@ flowchart LR
 No arrow leads from the assistant to an action. Its answers are text for people, and the code that starts
 actions does not read them.
 
+## How a question is answered
+
+```mermaid
+sequenceDiagram
+    participant A as Analyst
+    participant S as Assistant
+    participant T as Tools
+    participant G as AI gateway
+    participant M as Language model
+    A->>S: question
+    S->>S: fixed rules read period, names and intent
+    opt the rules do not understand it
+        S->>G: question and list of tools
+        G->>G: policy, limits, redaction, log
+        G->>M: request
+        M-->>S: which tools to use
+    end
+    S->>T: calls, with the permissions of the analyst
+    T-->>S: evidence with event ids, times and sources
+    opt the policy allows it
+        S->>G: evidence, with other names
+        G->>M: request
+        M-->>S: text
+        S->>S: remove sentences without evidence
+    end
+    S-->>A: observed, may mean, next steps, evidence
+```
+
+The tools only read. A model never gets a way to the database, to settings or to actions: it can name a tool from a
+list, and write text. All requests to models go through one gateway, `app/ai/gateway.py`, and a test checks that no
+other module opens one.
+
 ## Tenants
 
 A tenant is an organization with its own events, alerts, users, rules and cases.
@@ -175,7 +214,8 @@ it. `backend/tests/integration` holds the tests that try to get from one tenant 
 | **PostgreSQL** for cases, assets, roles, response | Transactions, unique constraints, row-level security. A second database to back up. |
 | **Python, FastAPI, Pydantic** | One language for the API, parsers, rules and machine learning. The collector reaches about 10,000 events a second per process, which Rust or Go would beat. More collectors can run next to each other. |
 | **scikit-learn**, no PyTorch | The behavior models are statistics and an isolation forest. They run on a CPU in seconds and can say why. A deep network would need labeled data and a GPU for answers that nobody can check. |
-| **Language model as an adapter** | Any server with a `/chat/completions` interface, also a local one, or Anthropic. Without one, fixed rules write the texts. |
+| **Language models as an adapter** | Any server with a `/chat/completions` interface, also a local one, or Anthropic. Without one, fixed rules read questions and write the texts, so nobody is forced to send data anywhere. |
+| **A catalog and profiles in files** | `integrations/` and `normalizers/` can be read, reviewed and tested without Python. Expressions run in RE2, which cannot hang. |
 | **No Redis** | Caches are small and live in each process. Sessions are signed tokens, and revoked ones are in ClickHouse. |
 | **No event bus inside** | The collector's disk spool does what a queue would do here: nothing is lost while the database is away. Kafka and NATS JetStream are supported as [inputs](CONNECTOR_CATALOG.md#inputs), for sites that have one. |
 | **Detection by query, once a minute** | Rules see stored events, so they survive restarts, handle late logs, and can be tested on the past. The price is a delay of up to a minute. |
@@ -204,25 +244,28 @@ available yet.
 
 ```
 ansible/         installation on Ubuntu Server: inventory, playbooks, roles
-agents/          examples for rsyslog, Fluent Bit and Vector
+agents/          examples for rsyslog, Fluent Bit and Vector, and a script for Windows
 backend/
   app/
     api/         HTTP routes and permission checks
-    ai/          assistant: providers, prompts, table catalog, SQL guard
+    ai/          gateway to language models, assistant and its tools, SQL guard
     siem/        collection, parsers, rules, behavior, intelligence, cases, response
     services/    event analytics, users, roles, audit
     core/        settings, databases, tenants, errors, logging
     cli/         migrate, seed, create_admin, tenants
   benchmarks/    repeatable benchmarks
   tests/         unit (no services needed) and integration (real databases)
-  tools/         generates the API reference and the rule catalog
+  tools/         generates the API reference, the rule catalog and the vendor catalog
 clickhouse/      migrations and server settings
-postgres/        migrations
 docs/
 frontend/        React app and nginx configuration
+integrations/    catalog of products, and presets for their APIs
 monitoring/      Prometheus rules with tests, Grafana dashboard
+normalizers/     profiles of log formats with sample lines
+plugins/         your own parsers and inputs in Python
+postgres/        migrations
 rules/           detection rules by topic, ATT&CK techniques
 sample_data/     small files to import
 scripts/         settings, backup, restore, checks, demonstration
-docker-compose.yml and variants for HTTPS, cold storage, remote collectors
+docker-compose.yml and variants for HTTPS, cold storage, remote collectors, a local model
 ```

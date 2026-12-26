@@ -46,6 +46,10 @@ jobs:
         run: mypy
       - name: Detection rules
         run: python -m app.siem.rulebook
+      - name: Normalizer profiles and the integration catalog
+        run: |
+          python -m app.siem.profiles
+          python -m app.siem.catalog
       - name: Generated documents are up to date
         run: python -m tools.generate_docs --check
       - name: Known vulnerabilities in Python packages
@@ -56,10 +60,11 @@ jobs:
           --ignore-vuln CVE-2026-137940
       - name: Start the databases, Kafka, NATS and the vCenter simulator
         working-directory: .
-        run: docker compose -f docker-compose.test.yml --profile inputs up -d --wait
+        run: docker compose -f docker-compose.test.yml --profile inputs --profile databases up -d --wait
       - name: Unit and integration tests
         env:
           TEST_INPUT_SERVERS: "1"
+          TEST_DATABASES: "1"
         run: pytest --cov=app --cov-fail-under=85
       - name: Benchmark still runs
         run: |
@@ -114,6 +119,10 @@ jobs:
           COLD_DIR=/mnt docker compose -f docker-compose.yml -f docker-compose.cold-local.yml config --quiet
           COLD_S3_ENDPOINT=https://s3.example.com/b/ COLD_S3_ACCESS_KEY=a COLD_S3_SECRET_KEY=b \
             docker compose -f docker-compose.yml -f docker-compose.cold-s3.yml config --quiet
+          LOCAL_AI_MODEL=model.gguf \
+            docker compose -f docker-compose.yml -f docker-compose.local-ai.yml config --quiet
+      - name: Script for Windows event logs
+        run: pwsh agents/windows/test-agent.ps1
       - name: Monitoring rules
         run: >-
           docker run --rm -v "$PWD/monitoring:/rules:ro" --entrypoint promtool prom/prometheus:v3.17.0

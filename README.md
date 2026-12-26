@@ -1,24 +1,26 @@
 # OriSOC
 
-**An AI-powered SOC and SIEM that you host yourself.** OriSOC collects logs, brings them into one language,
-finds attacks across all of them, and guides analysts from the alert to the closed case. Every score,
+**AI-Powered Security Operations Center.** A SOC and SIEM that you host yourself. OriSOC collects logs, brings them into
+one language, finds attacks across all of them, and guides analysts from the alert to the closed case. Every score,
 summary and answer shows the events behind it.
-
-*Vigil*, the night watch, and *tara* (তারা), the star that one steers by.
 
 ![The security overview](docs/images/overview.png)
 
 | | |
 |---|---|
-| **Collect** | Syslog, HTTPS, NetFlow, IPFIX, sFlow, SNMP traps, Kafka, NATS, SQL, files, FTP, VMware, web APIs. 19 formats from Linux, Windows, firewalls, databases and clouds, and your own without code. |
-| **Detect** | 119 tested rules with ATT&CK techniques: thresholds, sequences across sources, first-time events. Behavior analysis finds what is unusual for a user, host or address, and says why. |
+| **Connect** | A catalog of 466 products of 295 vendors, which says for each one how far it was tested. Syslog, HTTPS, webhooks, NetFlow, IPFIX, sFlow, SNMP, Kafka, NATS, nine kinds of databases, files, FTP, VMware, and any web API with JSON. Encrypted credentials, connection tests, and one page for the health of all. |
+| **Normalize** | 123 versioned normalizers from Linux, Windows, firewalls, endpoints, identity, databases and clouds, and your own without code |
+| **Detect** | 315 tested rules with ATT&CK techniques: thresholds, sequences across sources, first-time events, and things that did not happen. Behavior analysis finds what is unusual, and says why. Attack chains join alerts into one story. |
 | **Investigate** | Search with its own simple language, hunting workspace, network map, timelines, cases with evidence, assets with their vulnerabilities |
-| **Understand** | An assistant that keeps observations, hypotheses and recommendations apart. It works without a language model, and can use a local one. |
+| **Ask** | An assistant that answers in plain English with evidence: event ids, times and sources. It keeps what was observed apart from what it may mean. It works without a language model, and can use several, local or hosted, under a policy that you set. |
 | **Respond** | Block, isolate, lock and notify. Simulated by default. Real actions need a second person, and a chain of audit records shows every step. |
 | **Operate** | Several tenants, roles, reports, cold storage on S3, encrypted backups, remote collectors, monitoring, Ansible for Ubuntu Server |
 
 The [feature matrix](docs/FEATURE_MATRIX.md) says honestly what is implemented, what is partial, and what was
-only tested with simulated systems.
+only tested with simulated systems. Most commercial products in the catalog were never connected, because no account
+or device was available.
+
+![The assistant with its evidence](docs/images/assistant.png)
 
 ## Try it on your own computer
 
@@ -61,11 +63,12 @@ everything works. The [quick start](docs/QUICKSTART.md) shows each step, and
 | For | Read |
 |---|---|
 | Starting | [Quick start](docs/QUICKSTART.md), [Demonstration](docs/DEMO.md), [Feature matrix](docs/FEATURE_MATRIX.md), [Upload to GitHub](docs/GITHUB_GUIDE.md) |
-| Installing | [Deployment guide](docs/DEPLOYMENT_GUIDE.md), [Ansible](docs/ANSIBLE_DEPLOYMENT.md), [Configuration](docs/CONFIGURATION.md), [Security hardening](docs/SECURITY_HARDENING.md) |
-| Connecting | [Connector catalog](docs/CONNECTOR_CATALOG.md), [Threat intelligence](docs/THREAT_INTELLIGENCE_GUIDE.md), [API](docs/API_DOCUMENTATION.md) |
-| Using | [Guide for analysts](docs/ANALYST_GUIDE.md), [Incident response](docs/INCIDENT_RESPONSE_GUIDE.md), [Detection rules](docs/DETECTION_RULE_CATALOG.md), [AI engine](docs/AI_ENGINE_DOCUMENTATION.md) |
+| Installing | [Deployment guide](docs/DEPLOYMENT_GUIDE.md), [Docker](docs/DOCKER_DEPLOYMENT.md), [Ansible](docs/ANSIBLE_DEPLOYMENT.md), [Configuration](docs/CONFIGURATION.md), [Security hardening](docs/SECURITY_HARDENING.md) |
+| Connecting | [Integration guide](docs/INTEGRATION_GUIDE.md), [Vendor catalog](docs/VENDOR_CATALOG.md), [Formats, protocols and inputs](docs/CONNECTOR_CATALOG.md), [Onboard a log source](docs/LOG_SOURCE_ONBOARDING.md), [Normalizers](docs/NORMALIZER_GUIDE.md), [Threat intelligence](docs/THREAT_INTELLIGENCE_GUIDE.md), [API](docs/API_DOCUMENTATION.md) |
+| Using | [Guide for analysts](docs/ANALYST_GUIDE.md), [Incident response](docs/INCIDENT_RESPONSE_GUIDE.md), [Threat hunting](docs/THREAT_HUNTING_GUIDE.md), [Assistant](docs/ASSISTANT_GUIDE.md) |
+| Detecting | [Detection rule guide](docs/DETECTION_RULE_GUIDE.md), [Rule catalog](docs/DETECTION_RULE_CATALOG.md), [AI engine](docs/AI_ENGINE_DOCUMENTATION.md), [Language models](docs/AI_INTEGRATION_GUIDE.md) |
 | Running | [Guide for administrators](docs/ADMIN_GUIDE.md), [Backup and recovery](docs/BACKUP_RESTORE.md), [Upgrades](docs/UPGRADING.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
-| Building | [System architecture](docs/SYSTEM_ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Benchmark](docs/BENCHMARK.md), [Contributing](CONTRIBUTING.md) |
+| Building | [System architecture](docs/SYSTEM_ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Implementation inventory](docs/IMPLEMENTATION_INVENTORY.md), [Benchmark](docs/BENCHMARK.md), [Contributing](CONTRIBUTING.md) |
 
 Built with Python 3.12, FastAPI, ClickHouse 26.8, PostgreSQL 18, scikit-learn, React, TypeScript, nginx, Docker
 Compose and Ansible. Changes are in the [changelog](CHANGELOG.md).

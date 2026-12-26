@@ -79,88 +79,292 @@ with room for short bursts (`frontend/limits.conf`).
 
 | | Path | Permission | |
 |---|---|---|---|
+| `POST` | `/auth/login` | none | Sign in from the web app. Sets an HttpOnly session cookie. |
+| `POST` | `/auth/token` | none | Sign in from a script. Send the token as `Authorization: Bearer <token>`. |
+| `GET` | `/auth/me` | signed in | Me |
+| `POST` | `/auth/logout` | signed in | Logout |
 
 ### Logs
 
 | | Path | Permission | |
 |---|---|---|---|
+| `POST` | `/logs` | none | Send logs with the key of an HTTP source, as `Authorization: Bearer ori_...` or in `X-OriSOC-Key`. The body is JSON, one JSON object per line, or plain log lines. gzip is accepted. Records that cannot be parsed are stored as they are. |
+| `POST` | `/logs/search` | `logs:read` | Search |
+| `POST` | `/logs/values` | `logs:read` | The most common values of one field. |
+| `POST` | `/logs/export` | `exports:read` | Export |
+| `GET` | `/logs/fields` | `logs:read` | Fields |
+| `GET` | `/logs/{event_id}/alerts` | `alerts:read` | The alerts that this event is evidence for. |
+| `GET` | `/logs/{event_id}` | `logs:read` | Get event |
 
 ### Alerts
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/alerts` | `alerts:read` | List alerts |
+| `GET` | `/alerts/people` | `alerts:read` | Users who can work on alerts, for the assignee menu. |
+| `GET` | `/alerts/{alert_id}` | `alerts:read` | Get alert |
+| `PATCH` | `/alerts/{alert_id}` | `alerts:write` | Update alert |
+| `POST` | `/alerts/{alert_id}/enrich` | `alerts:write` | Look up the addresses, domains and hashes of this alert. |
+| `POST` | `/alerts/{alert_id}/summary` | `alerts:write` | Write a summary, together with the queries and results that it is based on. |
 
-### Detection rules
+### Attack chains
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/chains` | `alerts:read` | List chains |
+| `GET` | `/chains/by-alert/{alert_id}` | `alerts:read` | Chain of alert |
+| `GET` | `/chains/{chain_id}` | `alerts:read` | Get chain |
+| `PATCH` | `/chains/{chain_id}` | `alerts:write` | A closed chain stays closed: its alerts do not become a new one. |
+| `POST` | `/chains/{chain_id}/case` | `cases:write` | Opens a case with the alerts of the chain that are in no case yet. |
 
 ### Cases
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/cases` | `cases:read` | List cases |
+| `POST` | `/cases` | `cases:write` | Create case |
+| `GET` | `/cases/by-alert/{alert_id}` | `cases:read` | Case of alert |
+| `GET` | `/cases/{case_id}` | `cases:read` | Get case |
+| `PATCH` | `/cases/{case_id}` | `cases:write` | Update case |
+| `GET` | `/cases/{case_id}/related` | `cases:read` | Other cases with the same people, computers, addresses or indicators, and why. |
+| `POST` | `/cases/{case_id}/alerts` | `cases:write` | Add alerts |
+| `DELETE` | `/cases/{case_id}/alerts/{alert_id}` | `cases:write` | Remove alert |
+| `POST` | `/cases/{case_id}/analysis` | `assistant:use` | Observations with the ids of events, and apart from them hypotheses and next steps. |
+| `POST` | `/cases/{case_id}/report` | `exports:read` | The investigation report of a case, as PDF and CSV under Reports. |
+| `POST` | `/cases/{case_id}/evidence` | `cases:write` | Add evidence |
+
+### Detection rules
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/detections` | `detections:read` | List rules |
+| `GET` | `/detections/fields` | `detections:read` | Groupable fields |
+| `GET` | `/detections/coverage` | `detections:read` | ATT&CK techniques per tactic, with the number of enabled rules that look for each. |
+| `GET` | `/detections/{rule_id}/history` | `detections:read` | Rule history |
+| `POST` | `/detections` | `detections:write` | Create rule |
+| `POST` | `/detections/test` | `detections:read` | What the rule would have found in the last hours. Creates no alerts. |
+| `PUT` | `/detections/{rule_id}` | `detections:write` | Update rule |
+| `DELETE` | `/detections/{rule_id}` | `detections:write` | Delete rule |
 
 ### Hunting
 
 | | Path | Permission | |
 |---|---|---|---|
+| `POST` | `/hunts/clusters` | `logs:read` | Groups similar events, the most suspicious groups first, each with its reasons. |
+| `POST` | `/hunts/extract` | `logs:read` | Addresses, domains, hashes, mail addresses and vulnerabilities in a text, such as a report. Values that were written as hxxp://bad[.]example are read too. |
+| `GET` | `/hunts/templates` | `logs:read` | Templates |
+| `GET` | `/hunts/saved` | `logs:read` | Saved |
+| `POST` | `/hunts/saved` | `logs:read` | Save |
+| `PUT` | `/hunts/saved/{search_id}` | `logs:read` | Update |
+| `DELETE` | `/hunts/saved/{search_id}` | `logs:read` | Delete |
+| `GET` | `/hunts/history` | `logs:read` | History |
+| `POST` | `/hunts/history` | `logs:read` | Remember |
+| `DELETE` | `/hunts/history` | `logs:read` | Forget |
+| `POST` | `/hunts/windows` | `logs:read` | The busiest rolling window for each value, for example the most failed logons in ten minutes for each address. |
+| `POST` | `/hunts/statistics` | `logs:read` | Statistics |
+| `POST` | `/hunts/correlate` | `logs:read` | Correlate |
+| `POST` | `/hunts/timeline` | `logs:read` | Timeline |
+| `POST` | `/hunts/analyze` | `assistant:use` | What is known about an account, a computer, an address or an indicator. |
+| `GET` | `/hunts/techniques/{technique_id}` | `logs:read` | What a technique means, and what this installation does about it. |
 
 ### Behavior
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/behavior/entities` | `behavior:read` | Users, hosts and addresses with the highest risk, and why. |
+| `GET` | `/behavior/anomalies` | `behavior:read` | Anomalies |
+| `GET` | `/behavior/profile` | `behavior:read` | What this entity did on each day, next to what was found unusual. |
+| `POST` | `/behavior/analyze` | `detections:write` | Run the analysis now instead of waiting for the next hour. |
 
 ### Network
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/network/overview` | `logs:read` | Network |
+| `GET` | `/network/relations` | `logs:read` | Relations |
 
 ### Threat intelligence
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/intel/status` | `intel:read` | Status |
+| `POST` | `/intel/lookup` | `intel:read` | POST, so that the value does not end up in the logs of a proxy. |
+| `GET` | `/intel/indicators` | `intel:read` | Indicators |
+| `POST` | `/intel/indicators` | `intel:write` | Add indicators |
+| `POST` | `/intel/indicators/import` | `intel:write` | Import indicators |
+| `DELETE` | `/intel/indicators` | `intel:write` | Remove indicator |
+| `POST` | `/intel/opencti/sync` | `intel:write` | Fetch new indicators now. The detector also does this on its own schedule. |
 
 ### Assets and vulnerabilities
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/assets` | `assets:read` | List assets |
+| `GET` | `/assets/posture` | `assets:read` | Posture |
+| `GET` | `/assets/groups` | `assets:read` | List groups |
+| `PUT` | `/assets/groups/{name}` | `assets:write` | Save group |
+| `DELETE` | `/assets/groups/{name}` | `assets:write` | Delete group |
+| `POST` | `/assets/import` | `assets:write` | The body is CSV with a header line, or a JSON list, for example an export of a CMDB. |
+| `POST` | `/assets/import-vulnerabilities` | `assets:write` | Columns: asset (name or address), cve, title, cvss, exploited. |
+| `POST` | `/assets/discover` | `assets:write` | Discover |
+| `POST` | `/assets` | `assets:write` | Create asset |
+| `GET` | `/assets/{asset_id}` | `assets:read` | Get asset |
+| `PUT` | `/assets/{asset_id}` | `assets:write` | Update asset |
+| `DELETE` | `/assets/{asset_id}` | `assets:write` | Delete asset |
+| `PUT` | `/assets/{asset_id}/software` | `assets:write` | Set software |
+| `PATCH` | `/assets/{asset_id}/vulnerabilities/{cve}` | `assets:write` | Set vulnerability |
+| `POST` | `/assets/{asset_id}/dependencies` | `assets:write` | Link |
+| `DELETE` | `/assets/{asset_id}/dependencies/{depends_on}` | `assets:write` | Unlink |
 
 ### Response
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/response/catalog` | `response:read` | Which actions exist, and which of them can really be carried out here. |
+| `GET` | `/response/actions` | `response:read` | List actions |
+| `POST` | `/response/actions` | `response:request` | Request action |
+| `GET` | `/response/actions/{action_id}` | `response:read` | Get action |
+| `POST` | `/response/actions/{action_id}/decision` | `response:approve` | Decide |
+| `POST` | `/response/actions/{action_id}/undo` | `response:request` | Undo |
+| `GET` | `/response/audit` | `audit:read` | Check that nobody changed the records of response actions. |
+| `GET` | `/response/blocklists` | `response:approve` | The addresses that a firewall or proxy downloads. They contain a secret. |
+| `GET` | `/blocklists/{tenant}/{token}/{kind}.txt` | none | One entry per line, as firewalls read external block lists. |
 
 ### Overview and services
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/soc/overview` | `soc:read` | Overview |
+| `GET` | `/soc/report` | `soc:read` | Report |
+| `GET` | `/soc/services` | `sources:read` | Services |
 
 ### Reports
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/reports` | `reports:read` | Recent |
+| `POST` | `/reports` | `exports:read` | Create |
+| `GET` | `/reports/schedules` | `reports:read` | Schedules |
+| `PUT` | `/reports/schedules` | `reports:write` | Save schedule |
+| `DELETE` | `/reports/schedules/{schedule_id}` | `reports:write` | Delete schedule |
+| `GET` | `/reports/{report_id}.{form}` | `reports:read` | Download |
+| `DELETE` | `/reports/{report_id}` | `reports:write` | Delete |
 
 ### Assistant
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/assistant/info` | `assistant:use` | Which model answers, what may leave the platform, and what the assistant can use. |
+| `POST` | `/assistant/ask` | `assistant:use` | One question about events, orders or logs, answered with a checked SQL query. |
+| `GET` | `/assistant/conversations` | `assistant:use` | Your own conversations, the latest first. They hold no messages here. |
+| `POST` | `/assistant/conversations` | `assistant:use` | Start conversation |
+| `GET` | `/assistant/conversations/{conversation_id}` | `assistant:use` | Read conversation |
+| `DELETE` | `/assistant/conversations/{conversation_id}` | `assistant:use` | Delete conversation |
+| `POST` | `/assistant/conversations/{conversation_id}/messages` | `assistant:use` | The answer is written in the background. Read the conversation until its last message has the status done, or give a time to wait. |
+
+### Language models
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/ai/providers` | `ai:manage` | In the order in which they are asked. One without an id is from the server settings. |
+| `POST` | `/ai/providers` | `ai:manage` | Add provider |
+| `PUT` | `/ai/providers/{provider_id}` | `ai:manage` | Change provider |
+| `DELETE` | `/ai/providers/{provider_id}` | `ai:manage` | Delete provider |
+| `POST` | `/ai/providers/test` | `ai:manage` | Asks a provider one short question without any data. |
+| `GET` | `/ai/policy` | `ai:manage` | Read policy |
+| `PUT` | `/ai/policy` | `ai:manage` | Change policy |
+| `GET` | `/ai/log` | `ai:manage` | Every request to a language model. The texts are in the single entry. |
+| `GET` | `/ai/log/{entry_id}` | `ai:manage` | What was sent and what came back, exactly as it left the platform. |
+| `GET` | `/ai/usage` | `ai:manage` | Read usage |
+
+### Integrations and credentials
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/integrations` | `sources:read` | Every configured log source and input, with its state and numbers. |
+| `GET` | `/integrations/overview` | `sources:read` | Overview |
+| `GET` | `/integrations/problems` | `sources:read` | What went wrong while collecting. The same problem within an hour is one entry. |
+| `GET` | `/integrations/catalog` | `sources:read` | List catalog |
+| `GET` | `/integrations/normalizers` | `sources:read` | Every normalizer with its version and sample lines. |
+| `GET` | `/integrations/catalog/{entry_id}` | `sources:read` | An entry with everything that is needed to connect it. |
+| `POST` | `/integrations/presets/{preset_id}/settings` | `sources:read` | The settings of an input for these answers. Nothing is stored or contacted. |
+| `GET` | `/credentials` | `sources:read` | Names and users of the credentials. No API returns a value. |
+| `PUT` | `/credentials/{name}` | `sources:write` | Save credential |
+| `DELETE` | `/credentials/{name}` | `sources:write` | Delete credential |
 
 ### Log sources and formats
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/sources` | `sources:read` | List sources |
+| `GET` | `/sources/unassigned` | `sources:read` | Unassigned |
+| `POST` | `/sources` | `sources:write` | The key of an HTTP source is in this answer only. It is stored as a hash. |
+| `PUT` | `/sources/{source_id}` | `sources:write` | Update source |
+| `POST` | `/sources/{source_id}/key` | `sources:write` | A new key. The old one stops working within seconds. |
+| `DELETE` | `/sources/{source_id}` | `sources:write` | Stored events stay until their retention period ends. |
+| `GET` | `/parsers` | `sources:read` | List parsers |
+| `GET` | `/parsers/custom` | `sources:read` | List custom |
+| `GET` | `/parsers/fields` | `sources:read` | Parser fields |
+| `POST` | `/parsers/custom` | `sources:write` | Create custom |
+| `PUT` | `/parsers/custom/{name}` | `sources:write` | Update custom |
+| `DELETE` | `/parsers/custom/{name}` | `sources:write` | Delete custom |
+| `POST` | `/parsers/test` | `sources:read` | Parse sample lines without storing them. Pass a definition to try one before saving. |
+| `POST` | `/hooks/{key}` | none | For products that can only call an address. The key of an HTTP source is a part of it, so treat the whole address as a secret. The source can also ask for a signature. |
+| `GET` | `/hooks/{key}` | none | Some products check an address before they use it. |
 
 ### Inputs and routing
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/inputs/catalog` | `sources:read` | Catalog |
+| `GET` | `/inputs` | `sources:read` | List inputs |
+| `POST` | `/inputs` | `tenants:manage` | Create input |
+| `POST` | `/inputs/test` | `tenants:manage` | Connects once with these settings and reads a few records. Nothing is stored. The service "inputs" does it, because only it can reach the credentials and networks of the real input. |
+| `GET` | `/inputs/tests/{test_id}` | `tenants:manage` | Test result |
+| `PUT` | `/inputs/{input_id}` | `tenants:manage` | Update input |
+| `DELETE` | `/inputs/{input_id}` | `tenants:manage` | Delete input |
+| `GET` | `/routing` | `sources:read` | List rules |
+| `POST` | `/routing` | `sources:write` | Create rule |
+| `PUT` | `/routing/{rule_id}` | `sources:write` | Update rule |
+| `DELETE` | `/routing/{rule_id}` | `sources:write` | Delete rule |
 
 ### Administration
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/users` | `users:manage` | List users |
+| `POST` | `/users` | `users:manage` | Create user |
+| `PATCH` | `/users/{user_id}` | `users:manage` | Update user |
+| `GET` | `/roles` | `users:manage` | List roles |
+| `PUT` | `/roles/{name}` | `users:manage` | Save role |
+| `DELETE` | `/roles/{name}` | `users:manage` | Delete role |
+| `GET` | `/tenants` | `tenants:manage` | List tenants |
+| `POST` | `/tenants` | `tenants:manage` | The tenant is pending until the migration job has created its databases. |
+| `PUT` | `/tenants/{slug}` | `tenants:manage` | Update tenant |
+| `GET` | `/audit` | `audit:read` | Audit log |
 
 ### Event analytics
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/meta` | `dashboards:read` | Metrics, dimensions and current filter values, for building menus. |
+| `GET` | `/dashboard/overview` | `dashboards:read` | Overview |
+| `GET` | `/dashboard/timeseries` | `dashboards:read` | Timeseries |
+| `GET` | `/dashboard/breakdown` | `dashboards:read` | Breakdown |
+| `GET` | `/views` | `dashboards:read` | List views |
+| `POST` | `/views` | `views:write` | Create view |
+| `PUT` | `/views/{view_id}` | `views:write` | Update view |
+| `DELETE` | `/views/{view_id}` | `views:write` | Delete view |
+| `POST` | `/events/search` | `events:read` | POST, because filters can hold user ids that should not end up in URLs and logs. |
+| `POST` | `/events/export` | `exports:read` | Export |
+| `GET` | `/events/{event_id}` | `events:read` | Get event |
+| `POST` | `/ingest/events` | `ingest:write` | Send events as JSON. Repeat a request with the same Idempotency-Key to retry safely. |
+| `POST` | `/ingest/files` | `ingest:write` | Import a .json, .ndjson, .jsonl or .csv file. The same file is only imported once. |
+| `GET` | `/ingest/batches` | `ingest:write` | List batches |
+| `GET` | `/ingest/batches/{batch_id}` | `ingest:write` | Get batch |
+| `GET` | `/ingest/batches/{batch_id}/rejects.csv` | `ingest:write` | Rejected records |
+| `GET` | `/schemas` | `schemas:read` | List schemas |
+| `POST` | `/schemas` | `schemas:write` | Create schema |
+| `PUT` | `/schemas/{event_name}` | `schemas:write` | New events use the change at once. Stored events keep their retention period unless apply_retention_to_existing is true. Shortening it deletes the events that are too old. |
+| `GET` | `/datasets` | `schemas:read` | List datasets |
+| `POST` | `/datasets/{name}/load` | `schemas:write` | Load dataset |

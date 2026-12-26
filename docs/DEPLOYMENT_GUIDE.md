@@ -14,7 +14,7 @@
 
 | You want | Use |
 |---|---|
-| To try it on a laptop | [Docker Compose](#with-docker-compose), with demo data |
+| To try it on a laptop | [Docker Compose](DOCKER_DEPLOYMENT.md), with demo data |
 | A server for your logs | [Ansible](ANSIBLE_DEPLOYMENT.md) on Ubuntu Server 22.04 or 24.04 |
 | To collect at several sites, or handle more than one server can | [Option B](#option-b-several-servers) |
 
@@ -30,7 +30,7 @@
 
 **These are estimates, not measurements.** They assume 150 bytes per event on disk, twice what the
 [benchmark](BENCHMARK.md) needed for its regular data. What was measured on 2 cores and 8 GB is one
-collector with 10,000 events a second for half a minute, and 119 rules over 5 million stored events. Read
+collector with 10,000 events a second for half a minute, and RULES_MEASURED. Read
 your own size after some days:
 
 ```sh
@@ -79,47 +79,7 @@ start at boot.
 
 ### With Docker Compose
 
-You need Docker with Compose 2.20 or newer.
-
-```sh
-git clone https://github.com/YOUR-ACCOUNT/orisoc.git && cd orisoc
-./scripts/init-env.sh                    # creates .env with random secrets
-docker compose up -d --build --wait
-python3 scripts/smoke_test.py            # checks everything from the outside
-```
-
-Open <http://127.0.0.1:8080> and sign in as `analyst@example.com` with `orisoc-demo-password`. To delete everything
-again: `docker compose down --volumes`.
-
-**For real data**, on any system with Docker, change these values in `.env` before the first start:
-
-```sh
-APP_ENV=production
-COOKIE_SECURE=true
-SEED_DEMO_USERS=false
-SEED_SAMPLE_DATA=false
-COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml
-PUBLIC_URL=https://siem.company.example
-HTTP_BIND=0.0.0.0
-HTTP_PORT=80
-SYSLOG_BIND=0.0.0.0
-SYSLOG_PORT=514
-SNMP_TRAP_PORT=162
-SYSLOG_TLS_CERT=/certs/server.crt
-SYSLOG_TLS_KEY=/certs/server.key
-```
-
-Put `server.crt` (with the chain) and `server.key` into `certs/`, readable for the group 10001:
-
-```sh
-sudo chgrp 10001 certs/server.crt certs/server.key && sudo chmod 640 certs/server.crt certs/server.key
-docker compose up -d --build --wait
-docker compose run --rm -it backend python -m app.cli.create_admin you@company.example "Your Name"
-./scripts/verify.sh
-```
-
-You then take care of the firewall, the backup job and `net.core.rmem_max` (33554432, against lost UDP
-messages) yourself.
+Follow [the Docker guide](DOCKER_DEPLOYMENT.md), for a trial with demo data or for a server that you look after yourself.
 
 ## Option B: several servers
 

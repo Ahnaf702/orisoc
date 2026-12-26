@@ -1,6 +1,7 @@
 # Feature matrix
 
-What works, what works partly, and what is planned. Version 0.3.0.
+What works, what works partly, and what is planned. Version 0.4.0. How this differs from the version before is in the
+[implementation inventory](IMPLEMENTATION_INVENTORY.md).
 
 | Status | Meaning |
 |---|---|
@@ -10,25 +11,41 @@ What works, what works partly, and what is planned. Version 0.3.0.
 
 "Simulated" means that a stand-in written for the tests answered, and not the real product.
 
+## Integrations
+
+| Feature | Status | Remark |
+|---|---|---|
+| Catalog with search and filters by vendor, category, protocol, format and state | Implemented | 466 entries of 295 vendors: 29 tested, 173 limited, 263 generic, 1 planned. See the [vendor catalog](VENDOR_CATALOG.md). |
+| Presets for vendor APIs | Partial | 39, all against simulated servers. No vendor account was available. |
+| Encrypted credentials | Implemented | |
+| Connection test, turn on and off, statistics, problems, last success | Implemented | |
+| Universal web API input: sign-in, pages, time windows, mapping, limits, retries, validation | Implemented | No Kerberos, no client certificates |
+| Webhooks with signatures | Implemented | Simulated senders |
+| HTTP event collector | Implemented | Without acknowledgements |
+| Plugins for parsers and inputs | Implemented | |
+
 ## Collection
 
 | Feature | Status | Remark |
 |---|---|---|
 | Syslog over UDP, TCP, TLS | Implemented | |
 | HTTPS intake with a key per source | Implemented | |
-| JSON, XML, CSV, CEF, LEEF, key=value, plain text | Implemented | |
+| JSON, XML, CSV, CEF, LEEF, key=value, expressions, SQL rows, plain text | Implemented | |
 | NetFlow 5 and 9, IPFIX, sFlow 5 | Implemented | With packets built by the tests, not from a real router |
-| SNMP traps | Partial | Versions 1 and 2c. No version 3, and no polling. |
+| SNMP traps | Partial | Versions 1 and 2c. No version 3. |
+| SNMP polling | Implemented | Versions 2c and 3, with net-snmp |
 | Kafka, NATS JetStream | Implemented | Real servers |
-| SQL databases | Partial | PostgreSQL tested, MySQL and MariaDB not. No Oracle or SQL Server. |
+| PostgreSQL, MariaDB, CockroachDB, Firebird, ClickHouse, SQLite | Implemented | Real servers |
+| MySQL, SQL Server, Oracle | Partial | Built, never connected to a server |
 | Files, NFS, FTP | Implemented | A mounted folder and a real FTP server. NFS itself not tested. |
 | Elasticsearch, OpenSearch | Partial | Simulated |
 | VMware vCenter and ESXi | Partial | VMware's simulator |
-| Windows event log, Windows Event Collection | Partial | Through Fluent Bit, Winlogbeat or NXLog. Not run on Windows. |
-| WMI, ETW | Planned | Needs an agent of its own on Windows |
-| AWS, Azure, Microsoft 365, Google Cloud, Okta | Partial | Formats with documented records. A forwarder has to fetch the logs. No account was available. |
-| 300 source types, 200 formats | Partial | 19 formats for about 60 kinds of product, 11 inputs, and formats of your own |
-| Parsing, normalization, time zones, raw events | Implemented | |
+| Windows event log, Windows Event Collection, WMI | Partial | A script, or Fluent Bit, Winlogbeat, NXLog. Not run on Windows. |
+| ETW | Planned | |
+| AWS, Azure, Microsoft 365, Google Cloud, Okta | Partial | Documented records and simulated servers |
+| Data diodes | Partial | [Described](INTEGRATION_GUIDE.md#where-a-data-diode-is-in-between), not tested |
+| 300 source types, 200 normalizers | Partial | 123 normalizers: 20 parsers and 103 profiles. The lines of 5 profiles come from running products, the others from documentation. |
+| Versioned normalizers, own formats, normalization, time zones, raw events | Implemented | |
 | Filter, tag, combine, forward, retention per source | Implemented | |
 | Deduplication, backpressure, retry, disk spool | Implemented | |
 
@@ -36,11 +53,13 @@ What works, what works partly, and what is planned. Version 0.3.0.
 
 | Feature | Status | Remark |
 |---|---|---|
-| Threshold, signature, sequence, first-seen rules across sources | Implemented | Once a minute, not within a second |
+| Threshold, signature, sequence, first-seen and state-based rules across sources | Implemented | Once a minute, not within a second |
 | Late and historical events | Implemented | |
-| Rule library with id, logic, ATT&CK, guidance and tests | Implemented | |
-| 800 rules | Partial | 119 rules with 248 tests |
+| Rule library with id, logic, fields, ATT&CK, guidance and tests | Implemented | |
+| 800 rules | Partial | 315 rules with 671 tests |
 | Validation, versions, coverage report | Implemented | |
+| Attack chains, related cases | Implemented | |
+| Groups of similar events | Implemented | By the pattern of the text, without machine learning |
 | Statistical baselines, first-time and peer analysis (UEBA) | Implemented | |
 | Risk and confidence scores with reasons | Implemented | |
 | Learning from the decisions of analysts | Planned | |
@@ -62,11 +81,15 @@ What works, what works partly, and what is planned. Version 0.3.0.
 
 | Feature | Status | Remark |
 |---|---|---|
-| Questions in plain English | Partial | Fixed rules know common questions. More with a language model. |
-| Alert, case, account, asset and indicator analysis | Implemented | |
-| Observations with event ids, apart from hypotheses | Implemented | |
-| Investigation and executive reports | Implemented | |
-| Language model, local or hosted | Partial | Simulated answers of both interfaces. No real model was connected. |
+| Questions in plain English, with evidence: event ids, times, sources | Implemented | English. Fixed rules know the usual questions of a SOC. |
+| Search, alerts, cases, timelines, affected systems, techniques, indicators, users, assets, hunting, rules, posture, briefings | Implemented | 26 tools |
+| Facts apart from hypotheses, check of what a model writes | Implemented | |
+| Several language models, fallback, own settings for each | Implemented | |
+| OpenAI-compatible servers | Partial | llama.cpp with a small model, and simulated errors. No hosted service. |
+| Anthropic | Partial | Simulated |
+| Quality of the answers of large models | Partial | Not measured |
+| Policy per tenant, replaced names, limits, log of requests | Implemented | |
+| Model on the same server, without the internet | Implemented | `docker-compose.local-ai.yml` |
 
 ## Threat intelligence
 
@@ -113,16 +136,16 @@ What works, what works partly, and what is planned. Version 0.3.0.
 
 ## Milestones
 
+The milestones of the enhancement request for this version:
+
 | Milestone | Status |
 |---|---|
-| 1. Architecture and foundation | Implemented |
-| 2. Core SIEM | Implemented |
-| 3. SOC workspace | Implemented |
-| 4. AI and advanced detection | Implemented |
-| 5. Threat intelligence and integrations | Partial: adapters are built, real services are untested |
-| 6. Enterprise features | Partial: tenants, cold storage and remote collectors yes, database clusters no |
-| 7. Ubuntu and Ansible | Implemented |
-| 8. Testing and release | Implemented, except the first run of the pipeline on GitHub |
+| 1. Platform audit and product name | Implemented |
+| 2. Universal integration framework | Implemented |
+| 3. Advanced detection and correlation | Implemented, with 315 of the 800 rules that are the long-term target |
+| 4. AI-assisted SOC | Implemented. Hosted models were not tested. |
+| 5. Unified SOC workspace | Implemented |
+| 6. Documentation, testing and release | Implemented, except the first run of the pipeline on GitHub |
 
-**Next steps**, in this order: single sign-on with a second factor; one real device of each kind and its
-sample logs; replicated databases; more rules and formats; Sigma import.
+**Next steps**, in this order: real devices and accounts for the most used integrations; single sign-on with a second
+factor; more rules and normalizers; replicated databases; Sigma import.

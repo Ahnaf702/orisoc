@@ -36,7 +36,14 @@ In the commands below, use `docker compose` instead of `sudo orisoc` if you inst
 
 | Symptom | Cause and fix |
 |---|---|
-| "There is no file ... in the folder secrets/default" | Put the password into that file. User 10001 has to be able to read it: `sudo chgrp 10001 FILE && sudo chmod 640 FILE`. |
+| "There is no credential named ..." | Store it under Integrations, Credentials, in the same tenant. Or use a file: put the password into that file. User 10001 has to be able to read it: `sudo chgrp 10001 FILE && sudo chmod 640 FILE`. |
+| "The stored credential cannot be opened" | `CREDENTIALS_KEY` in the settings file is not the one that encrypted it. Bring the old value back, or store the credential again. |
+| The connection test runs into a timeout | The service `inputs` does the test. Look at `sudo orisoc ps inputs`, then at the firewall between this server and the other one. |
+| Web API: 401 or 403 | The key has expired, or misses a permission. The catalog entry names the ones that are needed. |
+| Web API: 429 | Lower "Requests in a minute". The input waits as long as the server asks, and goes on. |
+| Web API: works, but events are missing | `items` points to another list, or `time_field` is not the time that the filter uses. Test the connection, and compare. |
+| Webhook: 401 | The signature does not match. Check the name of the header and the credential. Some products sign with a prefix such as `sha256=`, which is accepted. |
+| SNMP: no answer | Version, community or user. Try `snmpwalk` from the server. Devices often accept only listed addresses. |
 | Kafka: no answer | The brokers announce names (`advertised.listeners`) that this server cannot resolve |
 | SQL: nothing new arrives | The column that grows has to be larger in every new row, such as an id. A changed row is not read again. |
 | Files: nothing is read | The folder is below `import/TENANT/` (`/var/lib/orisoc/import/` with Ansible), and the pattern is `*.log` by default |
@@ -55,6 +62,8 @@ In the commands below, use `docker compose` instead of `sudo orisoc` if you inst
 
 | Symptom | Cause and fix |
 |---|---|
+| A rule never fires | Look at the fields that it needs, on the page of the rule. Search for events where they are filled. |
+| No attack chains | They need three tactics from three rules within 48 hours, for the same account, computer or address |
 | No alerts at all | Is the detector running? Is the rule on? Use "Test on the last 24 hours". |
 | The test finds something, but there is no alert | The events are older than `DETECTION_BACKFILL_HOURS`, or an alert of the same group is closed and nothing new has happened since |
 | A rule shows "Problem" | Point at it to read why. Often it takes too long: search for fewer events, or raise `DASHBOARD_MAX_EXECUTION_SECONDS`. |
@@ -70,7 +79,12 @@ In the commands below, use `docker compose` instead of `sudo orisoc` if you inst
 | OpenCTI syncs, but few indicators appear | Only plain STIX patterns with a score of at least `OPENCTI_MIN_SCORE` are used |
 | "The limit per minute is reached" | The free VirusTotal key allows 4 a minute |
 | "This is an internal value" | Private addresses and internal names are not sent out, on purpose |
-| The assistant does not understand a question | The built-in translator knows a limited set. Use the examples, or [connect a model](AI_ENGINE_DOCUMENTATION.md#connect-a-language-model). |
+| The assistant does not understand a question | Name the account, computer or address and the time. Use the [examples](ASSISTANT_GUIDE.md#what-to-ask), or [connect a model](AI_INTEGRATION_GUIDE.md). |
+| The assistant finds nothing, although there are events | Open the evidence: is the period right, is the name spelled as in the logs? "No user or computer named ... was seen" means that it left the word out. |
+| Answers are written by fixed rules, although a model is connected | The note below the answer says why: the policy, a limit, or an error. AI settings, Log shows the request. |
+| The test of a provider fails | Address without `/chat/completions`, exact model name, a valid key. A server on this computer is `host.docker.internal`, not `localhost`. |
+| "Paused" next to a provider | It failed, and is asked again after a minute |
+| A local model answers after minutes | It runs on the processor. Use a smaller model or a graphics card, and raise the seconds of the provider. |
 
 ## Installation and start
 

@@ -38,6 +38,7 @@ Admin, Roles shows the three built-in roles, and roles of your own. Useful examp
 | Auditor | `soc:read`, `reports:read`, `audit:read` |
 | Rule author | `logs:read`, `alerts:read`, `detections:read`, `detections:write` |
 | Script that opens tickets | `alerts:read` |
+| Data protection officer | `ai:manage`, `audit:read` |
 
 You cannot create a role with more rights than your own.
 
@@ -54,6 +55,19 @@ sources, alerts, users, rules and cases.
 
 To delete a tenant with everything in it:
 `sudo orisoc run --rm migrate python -m app.cli.tenants remove NAME --delete-all-data`.
+
+## Integrations
+
+**Integrations** shows everything that sends or is read, with its health, statistics and problems, and the catalog to
+connect more. The [integration guide](INTEGRATION_GUIDE.md) explains it, with [credentials](INTEGRATION_GUIDE.md#credentials)
+and [what to do about a problem](INTEGRATION_GUIDE.md#health-and-problems). Inputs, connection tests and forwarding
+need an administrator of the platform, because they make the server connect to other addresses.
+
+## Language models
+
+None is needed. **AI settings** holds the providers, the policy for what may leave the platform, and a log of every
+request. The [AI integration guide](AI_INTEGRATION_GUIDE.md) shows the steps. Decide the policy together with whoever
+answers for data protection, before you add a hosted model.
 
 ## Log sources
 
@@ -102,7 +116,7 @@ sudo orisoc logs --since 1h detector | grep ERROR
 | `collector` | Syslog is lost, except from senders that wait and retry, such as rsyslog over TCP or TLS |
 | `detector` | No new alerts. It catches up to 24 hours after a restart. |
 | `backend` | No web app and no HTTPS intake. Agents wait and retry. |
-| `inputs` | Kafka, SQL and the others are not read. They go on where they stopped. |
+| `inputs` | Kafka, SQL and the others are not read, and connections cannot be tested. They go on where they stopped. |
 | `postgres` | No cases, assets or response. Logs are still stored. |
 | `clickhouse` | Web app down. Syslog waits in the spool, up to `SPOOL_MAX_BYTES`. |
 
@@ -122,4 +136,4 @@ records but not change them.
 | Day | Look at silent sources, failing inputs and rules, and actions that wait for approval |
 | Week | Check that the backup ran: `systemctl status orisoc-backup` |
 | Month | `sudo apt upgrade`, and [upgrade](UPGRADING.md) OriSOC. Review accounts. |
-| Three months | Restore a backup on a test machine. Review the rules with the analysts. |
+| Three months | Look at the log of AI requests, if a hosted model is used. Restore a backup on a test machine. Review the rules with the analysts. |
