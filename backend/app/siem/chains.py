@@ -173,7 +173,10 @@ def describe(group: Group, stages: Sequence[Stage]) -> tuple[str, dict[str, list
          (("host", "computer"), ("user", "user"), ("address", "address")) if entities.get(kind)),
         "several computers",
     )  # fmt: skip
-    title = f"{stages[0].title} to {stages[-1].title.lower()} around {lead}"
+    # Named after how far it got, and not after the alert that happened to be the last.
+    order = list(tactics())
+    reached = sorted(stages, key=lambda s: order.index(s.tactic))
+    title = f"{reached[0].title} to {reached[-1].title.lower()} around {lead}"
     return title, dict(entities)
 
 

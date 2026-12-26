@@ -1,3 +1,4 @@
+import { counted } from "./format";
 import type { Interval, TimeRange } from "./types";
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "informational"] as const;
@@ -307,6 +308,9 @@ export function evidenceRange(evidence: { start: string; end: string }): TimeRan
     end: new Date(Date.parse(evidence.end) + 1).toISOString(),
   };
 }
+
+/** An attack chain names searches without counting them, and has 0 there. */
+export const evidenceLabel = (e: { label: string; count: number }) => (e.count > 0 ? `${e.label}, ${counted(e.count, "event")}` : e.label);
 
 export function around(iso: string, hours: number): TimeRange {
   const time = Date.parse(iso);

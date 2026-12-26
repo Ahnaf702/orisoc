@@ -8,7 +8,7 @@ import { App } from "./App";
 import { describe as describeRule } from "./pages/security/Detections";
 import { fromLines, mapFromLines, mapToLines, toLines } from "./pages/security/Parsers";
 import { allDays } from "./pages/security/Report";
-import { ago, duration, evidenceRange, fieldQuery, foldSeries, logLink, quote } from "./security";
+import { ago, duration, evidenceLabel, evidenceRange, fieldQuery, foldSeries, logLink, quote } from "./security";
 
 type Reply = { status?: number; body: unknown };
 const calls: { path: string; method: string; body: string }[] = [];
@@ -85,6 +85,11 @@ describe("search text", () => {
     expect(fieldQuery("user", "x y", true)).toBe('-user:"x y"');
     expect(logLink("a b", { start: "s", end: "e" })).toBe("/logs?q=a+b&start=s&end=e");
   });
+  it("does not count what was not counted", () => {
+    expect(evidenceLabel({ label: "Events", count: 1 })).toBe("Events, 1 event");
+    expect(evidenceLabel({ label: "Everything about web01", count: 0 })).toBe("Everything about web01");
+  });
+
   it("includes the last event of the evidence", () => {
     expect(evidenceRange({ start: "2026-12-25T10:00:00Z", end: "2026-12-25T10:05:00.250Z" }).end)
       .toBe("2026-12-25T10:05:00.251Z");

@@ -257,7 +257,7 @@ class Investigator:
         if any({t[:5] for t in a.mitre} >= {"T1110", "T1078"} for a in alerts):
             result.append(
                 "Somebody may have guessed the password, and may be using the account now. What "
-                "the account did after the logon would show whether."
+                "the account did after the logon would show it."
             )
         shared = _shared(alerts)
         if shared and len(alerts) > 1:
@@ -271,7 +271,7 @@ class Investigator:
                 "users on new computers would confirm it."
             )
         if "exfiltration" in stages:
-            result.append("Data may have left the network. The destinations would show whether.")
+            result.append("Data may have left the network. The destinations would show it.")
         if alerts and not result:
             result.append("A harmless cause is possible. The rule lists the usual ones.")
         return result

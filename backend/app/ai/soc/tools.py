@@ -273,7 +273,7 @@ class EventTools(Base):
                      f"{_time(at)}.", ref)  # fmt: skip
             run.hypothesis(
                 f"The password of {user} may have been guessed from {source}. What the account did "
-                "after the logon would show whether.", ref)  # fmt: skip
+                "after the logon would show it.", ref)  # fmt: skip
             run.advise(f"Ask {user} about the logon, and look at what the account did afterwards.")
         known = self.events("Logons that match threat intelligence",
                             f"action:logon threat_indicator:*{scope}", period)  # fmt: skip

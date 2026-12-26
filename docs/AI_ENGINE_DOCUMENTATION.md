@@ -22,9 +22,9 @@ a response action, a rule or a setting, and a test checks that.
 
 | Label | Meaning |
 |---|---|
-| **Observations** | Counted in the database. Each one names events by id and time, and opens them. |
-| **Hypotheses** | What it may mean. Nobody has checked them. |
-| **Recommendations** | What a person could do next |
+| **Observed** | Counted in the database. Each one names events by id and time, and opens them. |
+| **May mean** | What it may mean. Nobody has checked them. |
+| **Next steps to consider** | What a person could do next |
 | **Limits** | What the analysis could not see |
 
 When a language model writes, an observation without an existing event id is thrown away. The

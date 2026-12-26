@@ -11,7 +11,7 @@ import { ActionButton, Reasons, Score } from "../../components/soc";
 import { ErrorNote, Loading, Panel } from "../../components/ui";
 import { counted, formatDateTime, formatNumber } from "../../format";
 import {
-  around, evidenceRange, fieldQuery, STATUS_LABELS, STATUSES,
+  around, evidenceLabel, evidenceRange, fieldQuery, STATUS_LABELS, STATUSES,
   type Activity, type Alert, type AlertDetail as Detail, type AlertStatus, type IntelResult, type LogPage, type Rule, type Summary,
 } from "../../security";
 import type { Chain } from "../../ops";
@@ -85,7 +85,7 @@ function Evidence({ alert }: { alert: Alert }) {
         <div className="tabs inset" role="group" aria-label="Step">
           {alert.evidence.map((e, i) => (
             <button key={e.label} type="button" aria-pressed={i === step} onClick={() => setStep(i)}>
-              {e.label}, {counted(e.count, "event")}
+              {evidenceLabel(e)}
             </button>
           ))}
         </div>

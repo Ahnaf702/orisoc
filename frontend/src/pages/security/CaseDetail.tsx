@@ -7,7 +7,7 @@ import { SeverityMark, Techniques } from "../../components/security";
 import { ActionButton, ActionState, AnalysisView, DownloadButton, PersonSelect, Score, Times } from "../../components/soc";
 import { Empty, ErrorNote, Field, Loading, Panel } from "../../components/ui";
 import { counted, formatDateTime } from "../../format";
-import { evidenceRange, logLink, SEVERITIES, type Severity } from "../../security";
+import { evidenceLabel, evidenceRange, logLink, SEVERITIES, type Severity } from "../../security";
 import type { RelatedCase } from "../../ops";
 import { useCan } from "../../session";
 import {
@@ -244,7 +244,7 @@ export default function CaseDetail() {
             {alerts.length === 0 ? <Empty>This case has no alerts.</Empty> : (
               <ul className="bullets">
                 {alerts.flatMap((a) => a.evidence.map((e) => (
-                  <li key={a.id + e.label}><Link to={logLink(e.query, evidenceRange(e))}>{a.title}, {counted(e.count, "event")}</Link></li>
+                  <li key={a.id + e.label}><Link to={logLink(e.query, evidenceRange(e))}>{a.title}</Link>{" "}<span className="hint">{evidenceLabel(e)}</span></li>
                 )))}
               </ul>
             )}
