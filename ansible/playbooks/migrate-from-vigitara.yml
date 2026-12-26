@@ -7,7 +7,8 @@
 #
 # Logs that arrive in between are lost when they come by UDP; other senders wait and try again.
 # Nothing of Vigitara is deleted: its volumes stay until you remove them. To go back, run
-# "orisoc down" and "vigitara up -d".
+# "orisoc down" and "vigitara up -d". If a step fails before OriSOC runs, correct the cause and
+# start this playbook again; it goes on from there.
 - name: Move the data and settings of Vigitara
   hosts: orisoc
   become: true
@@ -16,7 +17,7 @@
     - name: Look for both installations
       ansible.builtin.stat:
         path: "{{ item }}"
-      loop: [/opt/vigitara/current, /etc/vigitara/vigitara.env, /etc/orisoc/orisoc.env]
+      loop: [/opt/vigitara/current, /etc/vigitara/vigitara.env, /opt/orisoc/current]
       register: orisoc_found
     - name: Check that there is something to move, and that nothing is overwritten
       ansible.builtin.assert:
@@ -27,6 +28,24 @@
         fail_msg: >-
           Vigitara has to be installed in /opt/vigitara, OriSOC must not be installed yet, and you have
           to add -e confirm=yes, because Vigitara is stopped during the change.
+        quiet: true
+    - name: Measure the data and the free space
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          docker volume ls -q --filter name=^vigitara_ | sed 's#^#/var/lib/docker/volumes/#'
+          | xargs -r du -scm | tail -n 1 | cut -f 1;
+          df --output=avail -BM /var/lib/docker | tail -n 1 | tr -dc '0-9'
+        executable: /bin/bash
+      register: orisoc_room
+      changed_when: false
+    - name: Check that a backup and a second copy of the data fit on the disk
+      ansible.builtin.assert:
+        that: (orisoc_room.stdout_lines[1] | int) > (orisoc_room.stdout_lines[0] | int) * 2 + 5000
+        fail_msg: >-
+          The data of Vigitara has {{ orisoc_room.stdout_lines[0] }} MB, and only
+          {{ orisoc_room.stdout_lines[1] }} MB are free. The change needs twice the size of the data
+          and 5 GB more. Nothing was changed.
         quiet: true
 
     - name: Start the databases of Vigitara, in case they are stopped
@@ -58,6 +77,15 @@
     - name: Stop its containers, and keep the volumes
       ansible.builtin.command: /usr/local/bin/vigitara down
       changed_when: true
+
+    # The number stays the same, and with it the rights of all files.
+    - name: Give the service account the new name
+      ansible.builtin.shell:
+        cmd: >-
+          if getent group vigitara > /dev/null; then groupmod --new-name orisoc vigitara; fi &&
+          if getent passwd vigitara > /dev/null; then usermod --login orisoc vigitara; echo renamed; fi
+      register: orisoc_account
+      changed_when: "'renamed' in orisoc_account.stdout"
 
     - name: Create the folders of OriSOC
       ansible.builtin.file:

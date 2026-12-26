@@ -34,6 +34,9 @@ cd ~/orisoc/ansible
 ansible-playbook -i inventory/hosts.ini playbooks/migrate-from-vigitara.yml -e confirm=yes
 ```
 
+If you installed 0.3 with `install.sh` on the server itself, unpack OriSOC next to it, copy your `local.yml` into
+`ansible/inventory/group_vars/`, and run `sudo ./install.sh playbooks/migrate-from-vigitara.yml -e confirm=yes`.
+
 **With Compose only:**
 
 1. In the old folder: `./scripts/backup.sh /mnt/backup`, then `docker compose down`, **without** `--volumes`.

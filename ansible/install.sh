@@ -2,7 +2,8 @@
 # Install or upgrade OriSOC on this Ubuntu server.
 #
 #   nano inventory/group_vars/all.yml     # change the values
-#   sudo ./install.sh                # further arguments go to ansible-playbook
+#   sudo ./install.sh                     # further arguments go to ansible-playbook
+#   sudo ./install.sh playbooks/NAME.yml  # another playbook, for a server without Ansible
 #
 # Ansible itself goes into the folder .venv here, because the version in Ubuntu 22.04 is too old.
 set -eu
@@ -17,4 +18,8 @@ if [ ! -x .venv/bin/ansible-playbook ]; then
     python3 -m venv .venv
     .venv/bin/pip install --quiet "ansible-core>=2.17,<3"
 fi
-.venv/bin/ansible-playbook -i inventory/hosts.ini playbooks/install.yml "$@"
+case "${1:-}" in
+    playbooks/*.yml) ;;
+    *) set -- playbooks/install.yml "$@" ;;
+esac
+.venv/bin/ansible-playbook -i inventory/hosts.ini "$@"

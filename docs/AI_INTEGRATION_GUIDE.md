@@ -94,6 +94,15 @@ docker compose up -d
 docker compose logs -f llm        # wait for "server is listening"
 ```
 
+With Ansible, put the model into a folder on the server, and add this to `local.yml`:
+
+```yaml
+orisoc_compose_files: [docker-compose.local-ai.yml]
+orisoc_settings:
+  LOCAL_AI_MODEL: qwen2.5-7b-instruct-q4_k_m.gguf
+  LOCAL_AI_DIR: /srv/models
+```
+
 Then add the provider: OpenAI-compatible, `http://llm:8080/v1`, any model name, no credential, **Runs inside the
 organization**, 300 seconds.
 

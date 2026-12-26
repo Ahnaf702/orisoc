@@ -9,7 +9,7 @@
 
 - name: Check the memory
   ansible.builtin.assert:
-    that: ansible_facts.memtotal_mb >= orisoc_minimum_memory_mb
+    that: ansible_facts.memtotal_mb >= orisoc_minimum_memory_mb | int
     fail_msg: >-
       This server has {{ ansible_facts.memtotal_mb }} MB of memory. OriSOC needs 4 GB to
       start, and 8 GB or more for real use.
@@ -28,7 +28,7 @@
 
 - name: Check the free space
   ansible.builtin.assert:
-    that: (orisoc_space.stdout_lines | last | trim | replace('G', '') | int) >= orisoc_minimum_disk_gb
+    that: (orisoc_space.stdout_lines | last | trim | replace('G', '') | int) >= orisoc_minimum_disk_gb | int
     fail_msg: /var/lib has less than {{ orisoc_minimum_disk_gb }} GB of free space.
     quiet: true
   when: not orisoc_installed.stat.exists

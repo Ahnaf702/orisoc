@@ -76,6 +76,7 @@ Run them in the folder `ansible`. Add `--ask-become-pass` when sudo asks for a p
 | Upgrade, with backup and rollback | `ansible-playbook -i inventory/hosts.ini playbooks/upgrade.yml` | Less than a minute |
 | Back up now | `ansible-playbook -i inventory/hosts.ini playbooks/backup.yml -e backup_to=/mnt/safe` | None |
 | Restore | `ansible-playbook -i inventory/hosts.ini playbooks/restore.yml -e backup_file=FILE -e confirm=yes` | While it restores. Syslog waits on disk. |
+| Move an installation of 0.3 (Vigitara) | `ansible-playbook -i inventory/hosts.ini playbooks/migrate-from-vigitara.yml -e confirm=yes` | [Some minutes](UPGRADING.md#from-03-vigitara) |
 | Install collectors on other servers | `ansible-playbook -i inventory/hosts.ini playbooks/collectors.yml` | |
 | Let Ubuntu servers send their logs | `ansible-playbook -i inventory/hosts.ini playbooks/forward-logs.yml -e forwarder_server=siem.company.example` | |
 
@@ -108,7 +109,7 @@ sudo orisoc restore FILE
 
 | Folder on the server | Holds |
 |---|---|
-| `/etc/orisoc` | Settings, certificates, secrets of inputs, backup passphrase |
+| `/etc/orisoc` | Settings, certificates, secrets of inputs, plugins, backup passphrase |
 | `/opt/orisoc` | The last three releases. `current` points to the one that runs. |
 | `/var/backups/orisoc` | Backups |
 | `/var/lib/docker/volumes` | The databases |

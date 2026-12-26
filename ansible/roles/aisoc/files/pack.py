@@ -1,6 +1,6 @@
 """Pack the parts of a checkout that a server needs. Runs on the machine that runs Ansible.
 
-Prints {"name": "0.3.0-3f2a9c1b", "path": "/tmp/.../orisoc.tar.gz"}. The name depends only on
+Prints {"name": "0.4.0-3f2a9c1b", "path": "/tmp/.../orisoc.tar.gz"}. The name depends only on
 the content. Local settings, secrets and build results are left out.
 """
 
@@ -14,10 +14,11 @@ import tempfile
 from pathlib import Path
 
 # Documents are not part of it: a changed text would otherwise restart every service.
-PARTS = ("backend", "clickhouse", "postgres", "rules", "frontend", "scripts", "monitoring",
+PARTS = ("backend", "clickhouse", "postgres", "rules", "normalizers", "integrations", "frontend",
+         "scripts", "monitoring",
          "docker-compose.yml", "docker-compose.tls.yml", "docker-compose.cold-s3.yml",
          "docker-compose.cold-local.yml", "docker-compose.remote.yml",
-         "docker-compose.collector.yml", ".dockerignore", ".env.example", "LICENSE")  # fmt: skip
+         "docker-compose.collector.yml", "docker-compose.local-ai.yml", ".dockerignore", ".env.example", "LICENSE")  # fmt: skip
 SKIP = {"node_modules", "dist", "__pycache__", ".venv", "venv", ".pytest_cache", ".mypy_cache",
         ".ruff_cache", ".coverage", "htmlcov", ".env", ".DS_Store", "tests",
         "benchmarks", "README.md"}  # fmt: skip
