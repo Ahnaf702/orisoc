@@ -31,7 +31,8 @@ export POSTGRES_PORT=15432 POSTGRES_ADMIN_USER=orisoc_owner POSTGRES_ADMIN_PASSW
 ```sh
 ruff check . && ruff format --check . && mypy
 python -m app.siem.rulebook             # every rule and its tests
-python -m tools.generate_docs --check   # API reference and rule catalog are up to date
+python -m app.siem.profiles && python -m app.siem.catalog
+python -m tools.generate_docs --check   # API reference, rule and vendor catalog
 pytest tests/unit                      # no services needed
 pytest                                 # also integration tests, in their own databases
 
@@ -50,6 +51,8 @@ VMware's simulator need more containers:
 ```sh
 docker compose -f docker-compose.test.yml --profile inputs up -d --wait
 TEST_INPUT_SERVERS=1 pytest tests/integration/test_queues.py
+docker compose -f docker-compose.test.yml --profile databases up -d --wait      # MariaDB, CockroachDB, Firebird, SNMP
+TEST_DATABASES=1 pytest tests/integration/test_databases.py
 ```
 
 `python3 scripts/smoke_test.py` and `python3 scripts/demo_incident.py` check a running Compose stack from the

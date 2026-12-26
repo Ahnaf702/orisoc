@@ -1,7 +1,7 @@
 # Feature matrix
 
 What works, what works partly, and what is planned. Version 0.4.0. How this differs from the version before is in the
-[implementation inventory](IMPLEMENTATION_INVENTORY.md).
+[implementation inventory](IMPLEMENTATION_INVENTORY.md), and what was run in the [test report](TEST_REPORT.md).
 
 | Status | Meaning |
 |---|---|

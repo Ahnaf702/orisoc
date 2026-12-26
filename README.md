@@ -68,7 +68,7 @@ everything works. The [quick start](docs/QUICKSTART.md) shows each step, and
 | Using | [Guide for analysts](docs/ANALYST_GUIDE.md), [Incident response](docs/INCIDENT_RESPONSE_GUIDE.md), [Threat hunting](docs/THREAT_HUNTING_GUIDE.md), [Assistant](docs/ASSISTANT_GUIDE.md) |
 | Detecting | [Detection rule guide](docs/DETECTION_RULE_GUIDE.md), [Rule catalog](docs/DETECTION_RULE_CATALOG.md), [AI engine](docs/AI_ENGINE_DOCUMENTATION.md), [Language models](docs/AI_INTEGRATION_GUIDE.md) |
 | Running | [Guide for administrators](docs/ADMIN_GUIDE.md), [Backup and recovery](docs/BACKUP_RESTORE.md), [Upgrades](docs/UPGRADING.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
-| Building | [System architecture](docs/SYSTEM_ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Implementation inventory](docs/IMPLEMENTATION_INVENTORY.md), [Benchmark](docs/BENCHMARK.md), [Contributing](CONTRIBUTING.md) |
+| Building | [System architecture](docs/SYSTEM_ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Implementation inventory](docs/IMPLEMENTATION_INVENTORY.md), [Test report](docs/TEST_REPORT.md), [Benchmark](docs/BENCHMARK.md), [Contributing](CONTRIBUTING.md) |
 
 Built with Python 3.12, FastAPI, ClickHouse 26.8, PostgreSQL 18, scikit-learn, React, TypeScript, nginx, Docker
 Compose and Ansible. Changes are in the [changelog](CHANGELOG.md).
