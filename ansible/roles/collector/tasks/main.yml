@@ -1,49 +1,49 @@
 - name: Check the settings
   ansible.builtin.assert:
-    that: vigitara_central | length > 0
-    fail_msg: Add the central server to the group "vigitara" of the inventory.
+    that: orisoc_central | length > 0
+    fail_msg: Add the central server to the group "orisoc" of the inventory.
     quiet: true
 
 - name: Read the account for collectors from the central server
-  ansible.builtin.command: grep ^CLICKHOUSE_INGEST_PASSWORD= {{ vigitara_config }}/vigitara.env
-  delegate_to: "{{ vigitara_central }}"
-  register: vigitara_ingest
+  ansible.builtin.command: grep ^CLICKHOUSE_INGEST_PASSWORD= {{ orisoc_config }}/orisoc.env
+  delegate_to: "{{ orisoc_central }}"
+  register: orisoc_ingest
   changed_when: false
   check_mode: false
   no_log: true
 
 - name: Read the certificate of the central server
   ansible.builtin.slurp:
-    src: "{{ vigitara_config }}/certs/server.crt"
-  delegate_to: "{{ vigitara_central }}"
-  register: vigitara_central_cert
-  when: vigitara_central_ca | length == 0
+    src: "{{ orisoc_config }}/certs/server.crt"
+  delegate_to: "{{ orisoc_central }}"
+  register: orisoc_central_cert
+  when: orisoc_central_ca | length == 0
 
 - name: Save the certificate that the collector trusts
   ansible.builtin.copy:
-    content: "{{ lookup('file', vigitara_central_ca) if vigitara_central_ca else vigitara_central_cert.content | b64decode }}"
-    dest: "{{ vigitara_config }}/certs/ca.crt"
+    content: "{{ lookup('file', orisoc_central_ca) if orisoc_central_ca else orisoc_central_cert.content | b64decode }}"
+    dest: "{{ orisoc_config }}/certs/ca.crt"
     owner: root
-    group: vigitara
+    group: orisoc
     mode: "0640"
-  register: vigitara_ca
+  register: orisoc_ca
 
 - name: Pack this checkout
   ansible.builtin.command:
     argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/../aisoc/files/pack.py", "{{ role_path }}/../../.."]
   delegate_to: localhost
   become: false
-  register: vigitara_package
+  register: orisoc_package
   changed_when: false
   check_mode: false
 
 - name: Set the release name
   ansible.builtin.set_fact:
-    vigitara_release: "{{ vigitara_home }}/releases/{{ (vigitara_package.stdout | from_json).name }}"
+    orisoc_release: "{{ orisoc_home }}/releases/{{ (orisoc_package.stdout | from_json).name }}"
 
 - name: Create the release folder
   ansible.builtin.file:
-    path: "{{ vigitara_release }}"
+    path: "{{ orisoc_release }}"
     state: directory
     owner: root
     group: root
@@ -51,15 +51,15 @@
 
 - name: Unpack the release
   ansible.builtin.unarchive:
-    src: "{{ (vigitara_package.stdout | from_json).path }}"
-    dest: "{{ vigitara_release }}"
-    creates: "{{ vigitara_release }}/docker-compose.collector.yml"
+    src: "{{ (orisoc_package.stdout | from_json).path }}"
+    dest: "{{ orisoc_release }}"
+    creates: "{{ orisoc_release }}/docker-compose.collector.yml"
     owner: root
     group: root
 
 - name: Remove the package from this machine
   ansible.builtin.file:
-    path: "{{ (vigitara_package.stdout | from_json).path | dirname }}"
+    path: "{{ (orisoc_package.stdout | from_json).path | dirname }}"
     state: absent
   delegate_to: localhost
   become: false
@@ -67,46 +67,46 @@
 
 - name: Write the settings
   ansible.builtin.copy:
-    dest: "{{ vigitara_config }}/collector.env"
+    dest: "{{ orisoc_config }}/collector.env"
     content: |
       # Written by Ansible
-      VIGITARA_VERSION={{ vigitara_release | basename }}
-      CLICKHOUSE_HOST={{ hostvars[vigitara_central].vigitara_domain | default(vigitara_domain) }}
-      CLICKHOUSE_TLS_PORT={{ vigitara_clickhouse_port }}
+      ORISOC_VERSION={{ orisoc_release | basename }}
+      CLICKHOUSE_HOST={{ hostvars[orisoc_central].orisoc_domain | default(orisoc_domain) }}
+      CLICKHOUSE_TLS_PORT={{ orisoc_clickhouse_port }}
       CLICKHOUSE_CA_FILE=/certs/ca.crt
-      {{ vigitara_ingest.stdout }}
+      {{ orisoc_ingest.stdout }}
       COLLECTOR_NAME={{ ansible_facts.hostname }}
-      CERTS_DIR={{ vigitara_config }}/certs
-      SYSLOG_PORT={{ vigitara_syslog_port }}
-      SYSLOG_TLS_PORT={{ vigitara_syslog_tls_port }}
-      FLOW_PORT={{ vigitara_flow_port }}
-      SFLOW_PORT={{ vigitara_sflow_port }}
-      SNMP_TRAP_PORT={{ vigitara_snmp_trap_port }}
+      CERTS_DIR={{ orisoc_config }}/certs
+      SYSLOG_PORT={{ orisoc_syslog_port }}
+      SYSLOG_TLS_PORT={{ orisoc_syslog_tls_port }}
+      FLOW_PORT={{ orisoc_flow_port }}
+      SFLOW_PORT={{ orisoc_sflow_port }}
+      SNMP_TRAP_PORT={{ orisoc_snmp_trap_port }}
     owner: root
     group: root
     mode: "0600"
   no_log: true
 
 - name: Look for the image of this release
-  ansible.builtin.command: docker image inspect vigitara-backend:{{ vigitara_release | basename }}
-  register: vigitara_image
+  ansible.builtin.command: docker image inspect orisoc-backend:{{ orisoc_release | basename }}
+  register: orisoc_image
   changed_when: false
   failed_when: false
   check_mode: false
 
 - name: Build the image
   ansible.builtin.command:
-    argv: "{{ ['docker', 'compose', '--env-file', vigitara_config ~ '/collector.env', '-f', 'docker-compose.collector.yml', 'build'] + vigitara_build_args }}"
-    chdir: "{{ vigitara_release }}"
+    argv: "{{ ['docker', 'compose', '--env-file', orisoc_config ~ '/collector.env', '-f', 'docker-compose.collector.yml', 'build'] + orisoc_build_args }}"
+    chdir: "{{ orisoc_release }}"
   changed_when: true
-  when: vigitara_image.rc != 0
+  when: orisoc_image.rc != 0
 
 - name: Start the collector
   ansible.builtin.command:
-    argv: [docker, compose, --env-file, "{{ vigitara_config }}/collector.env", -f, docker-compose.collector.yml, up, -d, --wait]
-    chdir: "{{ vigitara_release }}"
-  register: vigitara_collector_up
-  changed_when: vigitara_collector_up.stderr is search("Recreated|Created")
+    argv: [docker, compose, --env-file, "{{ orisoc_config }}/collector.env", -f, docker-compose.collector.yml, up, -d, --wait]
+    chdir: "{{ orisoc_release }}"
+  register: orisoc_collector_up
+  changed_when: orisoc_collector_up.stderr is search("Recreated|Created")
 
 - name: Check that the collector reaches the central server
   ansible.builtin.command:
@@ -114,7 +114,7 @@
       - docker
       - compose
       - --env-file
-      - "{{ vigitara_config }}/collector.env"
+      - "{{ orisoc_config }}/collector.env"
       - -f
       - docker-compose.collector.yml
       - exec
@@ -127,21 +127,21 @@
         urllib.request.urlopen(
         "https://" + os.environ["CLICKHOUSE_HOST"] + ":" + os.environ["CLICKHOUSE_PORT"] + "/ping",
         timeout=10, context=ssl.create_default_context(cafile="/certs/ca.crt"))
-    chdir: "{{ vigitara_release }}"
-  register: vigitara_reaches
+    chdir: "{{ orisoc_release }}"
+  register: orisoc_reaches
   changed_when: false
   failed_when: false
   retries: 5
   delay: 3
-  until: vigitara_reaches.rc == 0
+  until: orisoc_reaches.rc == 0
   when: not ansible_check_mode
 
 - name: Stop when it does not
   ansible.builtin.assert:
-    that: vigitara_reaches.rc == 0
+    that: orisoc_reaches.rc == 0
     quiet: true
     fail_msg: >-
       The collector runs and keeps logs on its disk, but cannot reach the central server:
-      {{ vigitara_reaches.stderr_lines | default(['no answer'], true) | last }}.
-      Check the name in DNS, vigitara_collector_networks on the central server, and the certificate.
+      {{ orisoc_reaches.stderr_lines | default(['no answer'], true) | last }}.
+      Check the name in DNS, orisoc_collector_networks on the central server, and the certificate.
   when: not ansible_check_mode

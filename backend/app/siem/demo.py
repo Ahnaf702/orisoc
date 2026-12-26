@@ -314,7 +314,7 @@ class SocDemo:
             t,
             "10.0.0.9",
             (
-                f"<134>{self._bsd(t)} ksc01 CEF:0|KasperskyLab|SecurityCenter|14.2|GNRL_EV_VIRUS_FOUND|"
+                f"<134>{self._bsd(t)} av01 CEF:0|Example|Endpoint Security|14.2|VIRUS_FOUND|"
                 f"Malicious object detected|8|rt={int(t.timestamp() * 1000)} dhost=ws-021 "
                 r"suser=CORP\\rahim fname=C:\\Users\\rahim\\Downloads\\invoice.exe act=Quarantined "
                 "fileHash=44d88612fea8a8f36de82e1278abb02f"

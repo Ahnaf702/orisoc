@@ -37,11 +37,11 @@ def tenants(
         assert reply.status_code == 201
         assert reply.json()["status"] == "pending"
         # A tenant without databases cannot be opened.
-        denied = client.get("/api/v1/sources", headers={**as_admin, "X-Vigitara-Tenant": slug})
+        denied = client.get("/api/v1/sources", headers={**as_admin, "X-OriSOC-Tenant": slug})
         assert denied.status_code == 403
         provision(admin, admin_settings, slug)
         services.platform.tenants.activate(slug)
-        inside = {**as_admin, "X-Vigitara-Tenant": slug}
+        inside = {**as_admin, "X-OriSOC-Tenant": slug}
         user = {"email": f"boss@{slug}.example", "display_name": "Boss", "role": "admin",
                 "password": PASSWORD}  # fmt: skip
         assert client.post("/api/v1/users", json=user, headers=inside).status_code == 201
@@ -64,7 +64,7 @@ def acme_event(client: TestClient, tenants: dict[str, dict[str, str]]) -> dict[s
     source = {"name": "Acme web", "transport": "http", "parser": "auto"}
     created = client.post("/api/v1/sources", json=source, headers=tenants["acme"]).json()
     key = created["key"]
-    assert key.startswith("vgt_acme.")
+    assert key.startswith("ori_acme.")
     line = f"<38>1 - web1 sshd 1 - - Failed password for {SECRET} from 203.0.113.9 port 22 ssh2"
     sent = client.post("/api/v1/logs", content=line, headers={"Authorization": f"Bearer {key}"})
     assert sent.status_code == 200, sent.text
@@ -114,7 +114,7 @@ def test_a_tenant_administrator_cannot_open_another_tenant(
     client: TestClient, tenants: dict[str, dict[str, str]], path: str
 ) -> None:
     for slug in ("acme", "default", "nobody"):
-        reply = client.get(path, headers={**tenants["globex"], "X-Vigitara-Tenant": slug})
+        reply = client.get(path, headers={**tenants["globex"], "X-OriSOC-Tenant": slug})
         assert reply.status_code == 403
     assert client.get("/api/v1/tenants", headers=tenants["globex"]).status_code == 403
 
@@ -156,7 +156,7 @@ def test_the_assistant_only_reads_its_tenant(
 def test_platform_administrators_leave_a_trace(
     client: TestClient, tenants: dict[str, dict[str, str]], as_admin: dict[str, str]
 ) -> None:
-    inside = {**as_admin, "X-Vigitara-Tenant": "acme"}
+    inside = {**as_admin, "X-OriSOC-Tenant": "acme"}
     source = {"name": "Added by the platform", "transport": "http"}
     assert client.post("/api/v1/sources", json=source, headers=inside).status_code == 201
     entries = client.get("/api/v1/audit", headers=tenants["acme"]).json()["entries"]

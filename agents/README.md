@@ -1,11 +1,11 @@
 # Agent configurations
 
-Examples that send logs to Vigitara. Replace `siem.company.example` and the key, which you get
+Examples that send logs to OriSOC. Replace `siem.company.example` and the key, which you get
 when you add a log source with the type HTTPS under Log sources.
 
 | File | Sends | Checked with |
 |---|---|---|
-| `rsyslog/60-vigitara.conf` | Linux system logs, syslog over TLS | rsyslog 8.2112 (Ubuntu 22.04) |
+| `rsyslog/60-orisoc.conf` | Linux system logs, syslog over TLS | rsyslog 8.2112 (Ubuntu 22.04) |
 | `fluent-bit/linux.yaml` | Linux journal, nginx access logs, HTTPS | Fluent Bit 5.2.2 |
 | `fluent-bit/windows.yaml` | Windows event logs, Sysmon, Defender, HTTPS | Not run on Windows. Fluent Bit 5.2.2 on Linux sent a record in the format of this input |
 | `vector/aws-cloudtrail.yaml` | AWS CloudTrail files from S3, through SQS | Vector 0.64.0: syntax, and the output with CloudTrail records from a file. Not with AWS |

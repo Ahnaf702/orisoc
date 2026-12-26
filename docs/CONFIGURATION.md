@@ -4,7 +4,7 @@ Settings are environment variables. `.env.example` lists all of them with commen
 
 | Installation | Where to change them |
 |---|---|
-| Ansible | `vigitara_settings` in `inventory/group_vars/local.yml`, and secrets under `vigitara_secret_settings` in `vault.yml`. Then run `playbooks/configure.yml`. Values that you do not list there can also be changed in `/etc/vigitara/vigitara.env`, followed by `sudo vigitara up -d`. |
+| Ansible | `orisoc_settings` in `inventory/group_vars/local.yml`, and secrets under `orisoc_secret_settings` in `vault.yml`. Then run `playbooks/configure.yml`. Values that you do not list there can also be changed in `/etc/orisoc/orisoc.env`, followed by `sudo orisoc up -d`. |
 | Compose | `.env`, then `docker compose up -d` |
 
 Log sources, inputs, routing, rules, formats, indicators, assets, users, roles and tenants are not settings.
@@ -38,7 +38,7 @@ They are changed in the web app and stored in the databases.
 | `AI_MAX_EXECUTION_SECONDS`, `AI_MAX_ROWS_TO_READ`, `AI_MAX_MEMORY_BYTES`, `AI_MAX_RESULT_ROWS`, `AI_MAX_QUERIES_PER_HOUR` | 10, 50 million, 1 GB, 1000, 2000 | Limits for the assistant |
 
 | `CLICKHOUSE_BIND`, `CLICKHOUSE_TLS_PORT` | empty, 8443 | With `docker-compose.remote.yml`: the internal address and port for [remote collectors](DEPLOYMENT_GUIDE.md#remote-collectors-with-ansible) |
-| `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | vigitara_owner, random | Used by migrations, backup and restore only |
+| `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | orisoc_owner, random | Used by migrations, backup and restore only |
 | `POSTGRES_APP_PASSWORD` | random | The account of the services |
 | `POSTGRES_MEMORY` | 1g | Memory limit of the container |
 

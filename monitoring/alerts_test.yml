@@ -4,10 +4,10 @@ evaluation_interval: 1m
 tests:
   - interval: 1m
     input_series:
-      - {series: 'vigitara_service_up{service="collector", instance="c1"}', values: '1 1 0x10'}
-      - {series: 'vigitara_clickhouse_disk_bytes{disk="default", kind="free"}', values: '10x20'}
-      - {series: 'vigitara_clickhouse_disk_bytes{disk="default", kind="total"}', values: '100x20'}
-      - {series: 'vigitara_service_figure{service="collector", instance="c1", figure="dropped"}', values: '0x5 40x15'}
+      - {series: 'orisoc_service_up{service="collector", instance="c1"}', values: '1 1 0x10'}
+      - {series: 'orisoc_clickhouse_disk_bytes{disk="default", kind="free"}', values: '10x20'}
+      - {series: 'orisoc_clickhouse_disk_bytes{disk="default", kind="total"}', values: '100x20'}
+      - {series: 'orisoc_service_figure{service="collector", instance="c1", figure="dropped"}', values: '0x5 40x15'}
     alert_rule_test:
       - {eval_time: 3m, alertname: ServiceDown, exp_alerts: []}
       - eval_time: 6m

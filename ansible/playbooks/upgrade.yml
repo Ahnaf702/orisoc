@@ -3,8 +3,8 @@
 #   git pull
 #   ansible-playbook -i inventory/hosts.ini playbooks/upgrade.yml
 # Database migrations only add things, so the earlier version works with the newer tables.
-- name: Upgrade Vigitara
-  hosts: vigitara
+- name: Upgrade OriSOC
+  hosts: orisoc
   become: true
   gather_facts: true
   pre_tasks:
@@ -12,18 +12,18 @@
       ansible.builtin.import_tasks: tasks/settings.yml
     - name: Look for the version that runs now
       ansible.builtin.stat:
-        path: /opt/vigitara/current
-      register: vigitara_running
+        path: /opt/orisoc/current
+      register: orisoc_running
     - name: Check that there is something to upgrade
       ansible.builtin.assert:
-        that: vigitara_running.stat.exists
-        fail_msg: Vigitara is not installed here. Run playbooks/install.yml.
+        that: orisoc_running.stat.exists
+        fail_msg: OriSOC is not installed here. Run playbooks/install.yml.
         quiet: true
   tasks:
     - name: Back up
-      ansible.builtin.command: /usr/local/bin/vigitara backup
+      ansible.builtin.command: /usr/local/bin/orisoc backup
       changed_when: true
-      when: vigitara_upgrade_backup | default(true)
+      when: orisoc_upgrade_backup | default(true)
     - name: Upgrade, or go back
       block:
         - name: Add settings that are new
@@ -33,21 +33,21 @@
         - name: Deploy
           ansible.builtin.include_tasks: tasks/deploy.yml
         - name: Check the new version
-          ansible.builtin.command: /usr/local/bin/vigitara verify
+          ansible.builtin.command: /usr/local/bin/orisoc verify
           changed_when: false
       rescue:
         - name: Point to the version that ran before
           ansible.builtin.file:
-            src: "{{ vigitara_running.stat.lnk_source }}"
-            dest: /opt/vigitara/current
+            src: "{{ orisoc_running.stat.lnk_source }}"
+            dest: /opt/orisoc/current
             state: link
             force: true
         - name: Start it again
-          ansible.builtin.command: /usr/local/bin/vigitara up -d --remove-orphans
+          ansible.builtin.command: /usr/local/bin/orisoc up -d --remove-orphans
           changed_when: true
         - name: Say what happened
           ansible.builtin.fail:
             msg: >-
               The upgrade failed in "{{ ansible_failed_task.name }}". The version
-              {{ vigitara_running.stat.lnk_source | basename }} runs again.
+              {{ orisoc_running.stat.lnk_source | basename }} runs again.
               {{ ansible_failed_result.stderr | default(ansible_failed_result.msg | default('')) }}

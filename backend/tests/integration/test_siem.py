@@ -217,7 +217,7 @@ def http_source(client: TestClient, as_admin: Headers, services: Services) -> di
 
 def test_http_intake(client: TestClient, as_admin: Headers, http_source: dict[str, Any]) -> None:
     key = http_source["key"]
-    assert key.startswith("vgt_default.")
+    assert key.startswith("ori_default.")
     assert key not in json.dumps(client.get(f"{API}/sources", headers=as_admin).json())
     now = datetime.now(UTC).isoformat()
     records = [{"timestamp": now, "message": "login failed", "event": "logon", "outcome": "failure",
@@ -233,7 +233,7 @@ def test_http_intake(client: TestClient, as_admin: Headers, http_source: dict[st
         assert response.json() == {"received": 3, "parsed": 3, "partial": 0, "unparsed": 0}
     page = search(client, as_admin, "source_name:CRM user:intake*")
     assert page["total"] == 3, "the repeated request is stored once"
-    plain = client.post(f"{API}/logs", content="just a line", headers={"X-Vigitara-Key": key})
+    plain = client.post(f"{API}/logs", content="just a line", headers={"X-OriSOC-Key": key})
     assert plain.json()["received"] == 1
 
 
@@ -241,8 +241,8 @@ def test_http_intake_refuses(client: TestClient, http_source: dict[str, Any]) ->
     good = {"Authorization": f"Bearer {http_source['key']}"}
     for headers in (
         {},
-        {"Authorization": "Bearer vgt_default." + "0" * 40},
-        {"X-Vigitara-Key": "x"},
+        {"Authorization": "Bearer ori_default." + "0" * 40},
+        {"X-OriSOC-Key": "x"},
     ):
         assert client.post(f"{API}/logs", content=b"x", headers=headers).status_code == 401
     assert client.post(f"{API}/logs", content=b"", headers=good).status_code == 400
@@ -265,7 +265,7 @@ def test_a_rotated_or_disabled_key_stops_working(
 
     def send(key: str) -> int:
         services.pipeline.refresh(force=True)
-        return client.post(f"{API}/logs", content=b"x", headers={"X-Vigitara-Key": key}).status_code
+        return client.post(f"{API}/logs", content=b"x", headers={"X-OriSOC-Key": key}).status_code
 
     assert send(created["key"]) == 200
     new_key = client.post(f"{url}/key", headers=as_admin).json()["key"]
@@ -378,7 +378,7 @@ def failed_logons(
                     "outcome": "failure", "user": "victim", "src_ip": address, "message": "no"})
         for i in range(count)
     ]  # fmt: skip
-    response = client.post(f"{API}/logs", content="\n".join(lines), headers={"X-Vigitara-Key": key})
+    response = client.post(f"{API}/logs", content="\n".join(lines), headers={"X-OriSOC-Key": key})
     assert response.json()["received"] == count
 
 
@@ -784,7 +784,7 @@ def test_custom_parser_life_cycle(
     created = client.post(f"{API}/sources", headers=as_admin,
                           json={"name": "Doors", "transport": "http", "parser": "door"}).json()  # fmt: skip
     services.pipeline.refresh(force=True)
-    sent = client.post(f"{API}/logs", content=line, headers={"X-Vigitara-Key": created["key"]})
+    sent = client.post(f"{API}/logs", content=line, headers={"X-OriSOC-Key": created["key"]})
     assert sent.json()["parsed"] == 1
     [row] = search(client, as_admin, "source_type:door")["rows"]
     assert (row["user"], row["host"]) == ("bob", "gate7")
@@ -827,7 +827,7 @@ def test_changes_are_in_the_audit_log(client: TestClient, as_admin: Headers) -> 
         "intel.import",
     ):
         assert action in rows.text
-    assert "vgt_" not in rows.text, "keys are never written to the log"
+    assert "ori_" not in rows.text, "keys are never written to the log"
 
 
 def test_retention_can_be_applied_to_stored_events(

@@ -1,21 +1,21 @@
 - name: Look for an earlier run
   ansible.builtin.stat:
-    path: "{{ vigitara_config }}/.admin-created"
-  register: vigitara_admin_done
+    path: "{{ orisoc_config }}/.admin-created"
+  register: orisoc_admin_done
 
 - name: Create a random password
   ansible.builtin.command: openssl rand -base64 24
-  register: vigitara_random_password
+  register: orisoc_random_password
   changed_when: true
   no_log: true
   when:
-    - not vigitara_admin_done.stat.exists
-    - vigitara_admin_password | length == 0
+    - not orisoc_admin_done.stat.exists
+    - orisoc_admin_password | length == 0
 
 - name: Create the account
   ansible.builtin.command:
     argv:
-      - /usr/local/bin/vigitara
+      - /usr/local/bin/orisoc
       - run
       - --rm
       - -T
@@ -23,40 +23,40 @@
       - python
       - -m
       - app.cli.create_admin
-      - "{{ vigitara_admin_email }}"
-      - "{{ vigitara_admin_name }}"
+      - "{{ orisoc_admin_email }}"
+      - "{{ orisoc_admin_name }}"
       - --if-missing
-    stdin: "{{ vigitara_admin_password or vigitara_random_password.stdout }}"
-  register: vigitara_admin
-  changed_when: "'Created' in vigitara_admin.stdout"
+    stdin: "{{ orisoc_admin_password or orisoc_random_password.stdout }}"
+  register: orisoc_admin
+  changed_when: "'Created' in orisoc_admin.stdout"
   no_log: true
-  when: not vigitara_admin_done.stat.exists
+  when: not orisoc_admin_done.stat.exists
 
 - name: Save the random password on the server
   ansible.builtin.copy:
-    dest: "{{ vigitara_config }}/admin-password"
-    content: "{{ vigitara_random_password.stdout }}\n"
+    dest: "{{ orisoc_config }}/admin-password"
+    content: "{{ orisoc_random_password.stdout }}\n"
     owner: root
     group: root
     mode: "0600"
   no_log: true
   when:
-    - vigitara_random_password.stdout is defined
-    - vigitara_admin.stdout is defined
-    - "'Created' in vigitara_admin.stdout"
+    - orisoc_random_password.stdout is defined
+    - orisoc_admin.stdout is defined
+    - "'Created' in orisoc_admin.stdout"
 
 - name: Remember that the account exists
   ansible.builtin.copy:
-    dest: "{{ vigitara_config }}/.admin-created"
-    content: "{{ vigitara_admin_email }}\n"
+    dest: "{{ orisoc_config }}/.admin-created"
+    content: "{{ orisoc_admin_email }}\n"
     owner: root
     group: root
     mode: "0644"
-  when: not vigitara_admin_done.stat.exists
+  when: not orisoc_admin_done.stat.exists
 
 - name: Say where the password is
   ansible.builtin.debug:
     msg: >-
-      Sign in at https://{{ vigitara_domain }} as {{ vigitara_admin_email }}. The password is in
-      {{ vigitara_config }}/admin-password on the server. Change it, then delete the file.
-  when: vigitara_random_password.stdout is defined
+      Sign in at https://{{ orisoc_domain }} as {{ orisoc_admin_email }}. The password is in
+      {{ orisoc_config }}/admin-password on the server. Change it, then delete the file.
+  when: orisoc_random_password.stdout is defined

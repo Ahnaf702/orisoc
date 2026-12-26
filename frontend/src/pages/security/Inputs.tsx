@@ -111,7 +111,7 @@ export function Inputs() {
   const titles = Object.fromEntries((catalog.data ?? []).map((c) => [c.kind, c.title]));
   return (
     <Panel title="Inputs" className="flush" actions={canEdit && <button type="button" onClick={() => setOpen("new")}>Add input</button>}>
-      <p className="hint inset">Places that Vigitara reads by itself: queues, databases, files, web APIs, threat feeds and inventories.</p>
+      <p className="hint inset">Places that OriSOC reads by itself: queues, databases, files, web APIs, threat feeds and inventories.</p>
       <ErrorNote error={inputs.error ?? catalog.error} />
       {inputs.isPending && <Loading />}
       {inputs.data?.length === 0 && <Empty>No inputs yet.{!canEdit && " An administrator of the platform can add them."}</Empty>}

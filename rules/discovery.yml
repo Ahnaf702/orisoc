@@ -3,7 +3,7 @@ defaults:
   sources: [windows, linux]
   event: {category: process, action: process_start, outcome: success, host: ws-021, user: alice, source_type: windows}
 rules:
-  - id: VGT-DISC-001
+  - id: ORI-DISC-001
     name: Many discovery commands in a short time
     severity: high
     confidence: 70
@@ -19,7 +19,7 @@ rules:
         - [{process: whoami.exe}, {after: 10, process: net.exe}, {after: 10, process: nltest.exe}, {after: 10, process: ipconfig.exe}, {after: 10, process: systeminfo.exe}]
       quiet:
         - [{process: ipconfig.exe, repeat: 20, every: 5}]
-  - id: VGT-DISC-002
+  - id: ORI-DISC-002
     name: Query for domain administrators
     severity: high
     confidence: 80
@@ -35,7 +35,7 @@ rules:
         - [{process: net.exe, command_line: 'net group "Domain Admins" /domain'}]
       quiet:
         - [{process: net.exe, command_line: 'net use Z: \\srv\share'}]
-  - id: VGT-DISC-003
+  - id: ORI-DISC-003
     name: Port scan
     severity: medium
     confidence: 70
@@ -52,7 +52,7 @@ rules:
         - [{action: connection_denied, src_ip: 10.0.5.20, repeat: 25, every: 2, vary: dst_port}]
       quiet:
         - [{action: connection_denied, src_ip: 10.0.5.20, dst_port: 445, repeat: 90, every: 2}]
-  - id: VGT-DISC-004
+  - id: ORI-DISC-004
     name: Internal network sweep
     severity: high
     confidence: 70
@@ -69,7 +69,7 @@ rules:
         - [{category: network, direction: internal, src_ip: 10.0.5.20, repeat: 100, every: 2, vary: dst_ip}]
       quiet:
         - [{category: network, direction: internal, src_ip: 10.0.5.20, dst_ip: 10.0.1.1, repeat: 300, every: 1}]
-  - id: VGT-DISC-005
+  - id: ORI-DISC-005
     name: Scan of many ports in network flows
     severity: medium
     confidence: 70

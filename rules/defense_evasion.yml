@@ -3,7 +3,7 @@ defaults:
   sources: [windows]
   event: {category: process, action: process_start, outcome: success, host: ws-021, user: alice, source_type: windows}
 rules:
-  - id: VGT-EVAS-001
+  - id: ORI-EVAS-001
     name: Log deleted or logging turned off
     severity: critical
     confidence: 85
@@ -19,7 +19,7 @@ rules:
         - [{action: log_cleared}]
       quiet:
         - [{action: logging_disabled, outcome: failure}]
-  - id: VGT-EVAS-002
+  - id: ORI-EVAS-002
     name: Event log cleared from the command line
     severity: critical
     confidence: 90
@@ -34,7 +34,7 @@ rules:
         - [{process: wevtutil.exe, command_line: "wevtutil.exe cl Security"}]
       quiet:
         - [{process: wevtutil.exe, command_line: wevtutil qe Security}]
-  - id: VGT-EVAS-003
+  - id: ORI-EVAS-003
     name: Antivirus turned off or weakened
     severity: high
     confidence: 80
@@ -49,7 +49,7 @@ rules:
         - [{process: powershell.exe, command_line: Set-MpPreference -DisableRealtimeMonitoring $true}]
       quiet:
         - [{process: powershell.exe, command_line: Get-MpPreference}]
-  - id: VGT-EVAS-004
+  - id: ORI-EVAS-004
     name: Real-time protection turned off
     severity: high
     confidence: 80
@@ -64,7 +64,7 @@ rules:
         - [{event_code: "5001", action: config_changed}]
       quiet:
         - [{event_code: "5007", action: config_changed}]
-  - id: VGT-EVAS-005
+  - id: ORI-EVAS-005
     name: Windows firewall turned off
     severity: medium
     confidence: 70
@@ -79,7 +79,7 @@ rules:
         - [{process: netsh.exe, command_line: netsh advfirewall set allprofiles state off}]
       quiet:
         - [{process: netsh.exe, command_line: netsh advfirewall show allprofiles}]
-  - id: VGT-EVAS-006
+  - id: ORI-EVAS-006
     name: Security service stopped on Linux
     severity: high
     confidence: 70
@@ -95,7 +95,7 @@ rules:
         - [{source_type: linux, action: privilege_use, command_line: /usr/bin/systemctl stop rsyslog}]
       quiet:
         - [{source_type: linux, action: privilege_use, command_line: /usr/bin/systemctl restart rsyslog}]
-  - id: VGT-EVAS-007
+  - id: ORI-EVAS-007
     name: Shell history removed
     severity: medium
     confidence: 70
@@ -111,7 +111,7 @@ rules:
         - [{source_type: linux, command_line: rm -f /root/.bash_history}]
       quiet:
         - [{source_type: linux, command_line: rm -f /tmp/a}]
-  - id: VGT-EVAS-008
+  - id: ORI-EVAS-008
     name: Attack tool named in a command
     severity: critical
     confidence: 85
@@ -127,7 +127,7 @@ rules:
         - [{process: a.exe, command_line: 'C:\t\SharpHound.exe -c All'}]
       quiet:
         - [{process: a.exe, command_line: a.exe --all}]
-  - id: VGT-EVAS-009
+  - id: ORI-EVAS-009
     name: User account control bypassed
     severity: high
     confidence: 80

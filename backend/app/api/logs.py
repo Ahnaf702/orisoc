@@ -84,13 +84,14 @@ async def intake(
     request: Request,
     control: ServicesDep,
     authorization: Annotated[str, Header()] = "",
-    x_vigitara_key: Annotated[str, Header()] = "",
+    x_orisoc_key: Annotated[str, Header()] = "",
+    x_vigitara_key: Annotated[str, Header(include_in_schema=False)] = "",
     idempotency_key: Annotated[str | None, Header(max_length=200)] = None,
 ) -> IntakeResult:
-    """Send logs with the key of an HTTP source, as `Authorization: Bearer vgt_...` or in
-    `X-Vigitara-Key`. The body is JSON, one JSON object per line, or plain log lines. gzip is
+    """Send logs with the key of an HTTP source, as `Authorization: Bearer ori_...` or in
+    `X-OriSOC-Key`. The body is JSON, one JSON object per line, or plain log lines. gzip is
     accepted. Records that cannot be parsed are stored as they are."""
-    key = x_vigitara_key or authorization.removeprefix("Bearer ").strip()
+    key = x_orisoc_key or x_vigitara_key or authorization.removeprefix("Bearer ").strip()
     # The key is checked before the body is read, so strangers cannot use up memory.
     services = await run_in_threadpool(control.platform.for_key, key)
     source = await run_in_threadpool(services.pipeline.source_for_key, key)

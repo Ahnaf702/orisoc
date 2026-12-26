@@ -3,7 +3,7 @@ defaults:
   sources: [linux, windows, microsoft_cloud, okta, aws_cloudtrail, fortigate]
   event: {category: authentication, action: logon, outcome: failure, user: alice, src_ip: 203.0.113.9, host: web-01}
 rules:
-  - id: VGT-AUTH-001
+  - id: ORI-AUTH-001
     name: Brute force from one address
     severity: medium
     confidence: 65
@@ -19,7 +19,7 @@ rules:
       quiet:
         - [{repeat: 9, every: 20}]
         - [{repeat: 12, every: 120}]
-  - id: VGT-AUTH-002
+  - id: ORI-AUTH-002
     name: Password spray
     severity: high
     confidence: 75
@@ -34,7 +34,7 @@ rules:
         - [{repeat: 8, every: 30, vary: user}]
       quiet:
         - [{repeat: 30, every: 10}]
-  - id: VGT-AUTH-003
+  - id: ORI-AUTH-003
     name: Successful logon after brute force
     severity: critical
     confidence: 85
@@ -52,7 +52,7 @@ rules:
       quiet:
         - [{outcome: success}, {after: 30, repeat: 5, every: 10}]
         - [{repeat: 4, every: 10}, {after: 30, outcome: success}]
-  - id: VGT-AUTH-004
+  - id: ORI-AUTH-004
     name: Privileged command soon after remote logon failures
     severity: high
     confidence: 70
@@ -68,7 +68,7 @@ rules:
         - [{repeat: 3, every: 10}, {after: 20, outcome: success}, {after: 60, action: privilege_use, outcome: success, source_type: linux}]
       quiet:
         - [{repeat: 3, every: 10}, {after: 20, outcome: success}]
-  - id: VGT-AUTH-005
+  - id: ORI-AUTH-005
     name: Sign-in from a new country
     severity: medium
     confidence: 50
@@ -86,7 +86,7 @@ rules:
       quiet:
         - [{days_ago: 3, outcome: success, src_country: BD}, {outcome: success, src_country: BD}]
         - [{outcome: success, src_country: NL}]
-  - id: VGT-AUTH-006
+  - id: ORI-AUTH-006
     name: Many account lockouts
     severity: medium
     confidence: 70
@@ -102,7 +102,7 @@ rules:
         - [{action: account_locked, repeat: 5, every: 60, vary: target_user}]
       quiet:
         - [{action: account_locked, target_user: bob, repeat: 9, every: 30}]
-  - id: VGT-AUTH-007
+  - id: ORI-AUTH-007
     name: Distributed password guessing against one account
     severity: high
     confidence: 75
@@ -117,7 +117,7 @@ rules:
         - [{repeat: 6, every: 60, vary: src_ip}]
       quiet:
         - [{repeat: 20, every: 20}]
-  - id: VGT-AUTH-008
+  - id: ORI-AUTH-008
     name: Successful logon after password spray
     severity: critical
     confidence: 80
@@ -132,7 +132,7 @@ rules:
         - [{repeat: 20, every: 60, vary: user}, {after: 120, outcome: success, user: bob}]
       quiet:
         - [{repeat: 20, every: 60, vary: user}, {after: 120, outcome: success, src_ip: 10.0.0.8}]
-  - id: VGT-AUTH-009
+  - id: ORI-AUTH-009
     name: Direct root logon over SSH
     severity: medium
     confidence: 70
@@ -149,7 +149,7 @@ rules:
       quiet:
         - [{source_type: linux, outcome: success, user: root, direction: internal}]
         - [{source_type: linux, user: root, direction: inbound}]
-  - id: VGT-AUTH-010
+  - id: ORI-AUTH-010
     name: Remote desktop logon from the internet
     severity: high
     confidence: 80
@@ -166,7 +166,7 @@ rules:
       quiet:
         - [{source_type: windows, outcome: success, src_ip: 10.0.5.20, fields: {LogonType: "10"}}]
         - [{source_type: windows, outcome: success, fields: {LogonType: "3"}}]
-  - id: VGT-AUTH-011
+  - id: ORI-AUTH-011
     name: Password sent in clear text over the network
     severity: medium
     confidence: 75
@@ -183,7 +183,7 @@ rules:
         - [{source_type: windows, outcome: success, fields: {LogonType: "8"}}]
       quiet:
         - [{source_type: windows, outcome: success, fields: {LogonType: "2"}}]
-  - id: VGT-AUTH-012
+  - id: ORI-AUTH-012
     name: Kerberos password guessing
     severity: high
     confidence: 70
@@ -199,7 +199,7 @@ rules:
         - [{source_type: windows, event_code: "4771", repeat: 10, every: 5, vary: user}]
       quiet:
         - [{source_type: windows, event_code: "4771", repeat: 40, every: 5}]
-  - id: VGT-AUTH-013
+  - id: ORI-AUTH-013
     name: Risky cloud sign-in
     severity: high
     confidence: 70
@@ -215,7 +215,7 @@ rules:
         - [{source_type: microsoft_cloud, outcome: success, severity: high}]
       quiet:
         - [{source_type: microsoft_cloud, outcome: success, severity: low}]
-  - id: VGT-AUTH-014
+  - id: ORI-AUTH-014
     name: Repeated push requests for a second factor
     severity: high
     confidence: 65
@@ -231,7 +231,7 @@ rules:
         - [{source_type: okta, repeat: 8, every: 20}, {after: 20, source_type: okta, outcome: success}]
       quiet:
         - [{source_type: okta, repeat: 7, every: 20}, {after: 20, source_type: okta, outcome: success}]
-  - id: VGT-AUTH-015
+  - id: ORI-AUTH-015
     name: Many logons to different computers
     severity: medium
     confidence: 60
@@ -248,7 +248,7 @@ rules:
         - [{source_type: windows, outcome: success, repeat: 15, every: 10, vary: host}]
       quiet:
         - [{source_type: windows, outcome: success, repeat: 60, every: 5}]
-  - id: VGT-AUTH-016
+  - id: ORI-AUTH-016
     name: Logon with a disabled or expired account
     severity: medium
     confidence: 65
@@ -264,7 +264,7 @@ rules:
         - [{source_type: windows, fields: {SubStatus: "0xC0000072"}, repeat: 3, every: 60}]
       quiet:
         - [{source_type: windows, fields: {SubStatus: "0xC000006A"}, repeat: 9, every: 60}]
-  - id: VGT-AUTH-017
+  - id: ORI-AUTH-017
     name: Network device logon failures
     severity: medium
     confidence: 65

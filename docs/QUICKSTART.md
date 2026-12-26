@@ -1,7 +1,7 @@
 # Quick start on a fresh Ubuntu server
 
 From an empty Ubuntu Server 22.04 or 24.04 to the first alert. The installation itself takes about
-five minutes, mostly for downloads. To try Vigitara on a laptop instead, use
+five minutes, mostly for downloads. To try OriSOC on a laptop instead, use
 [Docker Compose](DEPLOYMENT_GUIDE.md#with-docker-compose).
 
 ## Before you start
@@ -13,7 +13,7 @@ five minutes, mostly for downloads. To try Vigitara on a laptop instead, use
 ## 1. Get the code
 
 ```sh
-git clone https://github.com/YOUR-ACCOUNT/vigitara.git ~/vigitara
+git clone https://github.com/YOUR-ACCOUNT/orisoc.git ~/orisoc
 ```
 
 For a private repository, GitHub asks for a [deploy key or token](GITHUB_GUIDE.md#use-the-private-repository-on-a-server).
@@ -22,14 +22,14 @@ You can also copy the folder to the server.
 ## 2. Set the domain and the administrator
 
 ```sh
-cd ~/vigitara/ansible
+cd ~/orisoc/ansible
 nano inventory/group_vars/local.yml
 ```
 
 ```yaml
-vigitara_domain: siem.company.example
-vigitara_admin_email: you@company.example
-vigitara_syslog_networks: [10.0.0.0/8, 192.168.0.0/16]    # only these can send logs
+orisoc_domain: siem.company.example
+orisoc_admin_email: you@company.example
+orisoc_syslog_networks: [10.0.0.0/8, 192.168.0.0/16]    # only these can send logs
 ```
 
 ## 3. Install
@@ -39,12 +39,12 @@ sudo ./install.sh
 ```
 
 At the end you see the checks, and "Everything works". Run them again at any time with
-`sudo vigitara verify`.
+`sudo orisoc verify`.
 
 ## 4. Sign in
 
 ```sh
-sudo cat /etc/vigitara/admin-password
+sudo cat /etc/orisoc/admin-password
 ```
 
 Open `https://siem.company.example`. The browser warns about the certificate, because it is

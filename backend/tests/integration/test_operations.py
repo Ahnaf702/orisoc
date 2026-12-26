@@ -375,7 +375,7 @@ def test_webhook_is_signed_and_failures_are_visible(services: Services) -> None:
                                               adapter="webhook"), "ann")  # fmt: skip
         assert response.decide(action.id, True, "bob").status == expected
     signature = hmac.new(b"s3cret", seen[0].content, hashlib.sha256).hexdigest()
-    assert seen[0].headers["X-Vigitara-Signature"] == f"sha256={signature}"
+    assert seen[0].headers["X-OriSOC-Signature"] == f"sha256={signature}"
     assert json.loads(seen[0].content)["approved_by"] == "bob"
 
 
@@ -504,7 +504,7 @@ def test_rules_keep_their_history(
     rule = next(
         r
         for r in client.get(f"{API}/detections", headers=as_admin).json()
-        if r["code"] == "VGT-DISC-003"
+        if r["code"] == "ORI-DISC-003"
     )
     fields = ("name", "description", "severity", "is_enabled", "logic", "mitre", "suppress_minutes", "response",
               "confidence", "sources", "false_positives", "investigation", "code")  # fmt: skip
@@ -688,11 +688,11 @@ def test_metrics_and_posture(client: TestClient, as_analyst: Headers, services: 
     assert posture["score"] == 100 + sum(r["points"] for r in posture["reasons"]) < 100
     assert "203.0.113.44" in {a["name"] for a in view["attackers"]}
     text = client.get("/metrics").text
-    assert 'vigitara_http_requests_total{method="GET",route="/soc/overview",status="200"}' in text
-    assert "vigitara_databases_up 1.0" in text
+    assert 'orisoc_http_requests_total{method="GET",route="/soc/overview",status="200"}' in text
+    assert "orisoc_databases_up 1.0" in text
     for severity, number in view["open_alerts"].items():
-        assert f'vigitara_open_alerts{{severity="{severity}",tenant="default"}} {number}.0' in text
-    assert "vigitara_clickhouse_disk_bytes" in text
+        assert f'orisoc_open_alerts{{severity="{severity}",tenant="default"}} {number}.0' in text
+    assert "orisoc_clickhouse_disk_bytes" in text
     assert "10.4" not in text, "no addresses in figures"
 
 
@@ -830,7 +830,7 @@ def test_sql_input_reads_each_row_once(
 ) -> None:
     from app.cli.migrate import connect_postgres
 
-    with connect_postgres(admin_settings.model_copy(update={"postgres_db": "vigitara"})) as c:
+    with connect_postgres(admin_settings.model_copy(update={"postgres_db": "orisoc"})) as c:
         c.execute("DROP TABLE IF EXISTS login_audit")
         c.execute(
             "CREATE TABLE login_audit (id serial, at timestamptz DEFAULT now(), username text, message text)"
@@ -842,7 +842,7 @@ def test_sql_input_reads_each_row_once(
         admin_settings.postgres_admin_password.get_secret_value()
     )
     runner = make("sql", engine="postgresql", host=admin_settings.postgres_host, port=admin_settings.postgres_port,
-                  database="vigitara", username=admin_settings.postgres_admin_user, password_file="db",
+                  database="orisoc", username=admin_settings.postgres_admin_user, password_file="db",
                   table="login_audit", cursor_column="id", use_tls=False, batch=10)  # fmt: skip
     while runner.step():
         pass

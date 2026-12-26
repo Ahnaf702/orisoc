@@ -1,8 +1,8 @@
 # Connector catalog
 
-- [Formats](#formats): what Vigitara understands
+- [Formats](#formats): what OriSOC understands
 - [How logs arrive](#how-logs-arrive): syslog, HTTPS, flows, traps
-- [Inputs](#inputs): sources that Vigitara reads itself, such as Kafka, SQL or VMware
+- [Inputs](#inputs): sources that OriSOC reads itself, such as Kafka, SQL or VMware
 - [Connect a source](#connect-a-source): Linux, Windows, firewalls, cloud, applications
 - [Routing](#routing): drop, tag, combine or forward events
 - [Add a format of your own](#add-a-format-of-your-own)
@@ -38,7 +38,7 @@ finished and the catalog grows. The words mean:
 | Microsoft Entra ID, Azure, Microsoft 365 and Defender XDR | Sign-ins, directory changes, activity log, unified audit log, alerts | HTTPS | Forwarder |
 | Google Cloud audit logs | All audit logs | HTTPS | Forwarder |
 | Okta System Log | Logons, account changes | HTTPS | Forwarder |
-| Common Event Format (Kaspersky, Trend Micro, Check Point and others) | Standard fields of CEF | Syslog | Records |
+| Common Event Format (CEF) | Standard fields of CEF | Syslog | Records |
 | Log Event Extended Format (IBM QRadar) | Standard fields of LEEF | Syslog | Records |
 | JSON with common field names (ECS, or this platform's own names) | Fields with known names, also in XML | HTTPS, syslog, inputs | Tested |
 | Any other syslog message | Time, host, program and text. No user or address. | Syslog | Tested: rsyslog |
@@ -54,11 +54,11 @@ result and the odd shapes that devices send.
 | Source | How |
 |---|---|
 | Cloud services that need a sign-in flow of their own (Microsoft Graph, Okta, GitHub, Google Workspace) | A forwarder such as [Vector](#cloud), or the input "Web API with JSON" when a fixed token is enough |
-| WMI and ETW | Only through an agent on Windows that writes them to the event log or sends JSON. Vigitara does not call Windows itself. |
+| WMI and ETW | Only through an agent on Windows that writes them to the event log or sends JSON. OriSOC does not call Windows itself. |
 | Kubernetes audit log | Arrives as JSON. Map its fields with a format of your own. |
 | Oracle and SQL Server audit tables | An export job, or a forwarder. The SQL input reads PostgreSQL, MySQL and MariaDB. |
 | Other firewalls, EDR and proxy products | CEF or LEEF if they offer it, otherwise a [format of your own](#add-a-format-of-your-own) |
-| Vigitara's own agent | There is none. rsyslog, Fluent Bit, Winlogbeat and NXLog do this job. |
+| OriSOC's own agent | There is none. rsyslog, Fluent Bit, Winlogbeat and NXLog do this job. |
 
 ## How logs arrive
 
@@ -70,7 +70,7 @@ result and the odd shapes that devices send.
 | NetFlow and IPFIX | port 2055, UDP | The sender's address |
 | sFlow | port 6343, UDP | The sender's address |
 | SNMP traps | port 162 (5162 in the local demo), UDP | The sender's address |
-| [Inputs](#inputs) | Vigitara connects to the source | The input itself |
+| [Inputs](#inputs) | OriSOC connects to the source | The input itself |
 
 UDP loses messages when the network is busy, and nobody notices. Prefer TLS, then TCP.
 
@@ -98,8 +98,8 @@ above the limit are dropped and counted.
 
 ## Inputs
 
-An input is a source that Vigitara reads by itself. Add one under Log sources, Inputs. Passwords and
-tokens are never typed there: put each into a file under `secrets/TENANT/` (`/etc/vigitara/secrets/` with
+An input is a source that OriSOC reads by itself. Add one under Log sources, Inputs. Passwords and
+tokens are never typed there: put each into a file under `secrets/TENANT/` (`/etc/orisoc/secrets/` with
 Ansible), and name the file in the input.
 
 | Input | Delivers | Remembers | Tested with |
@@ -122,13 +122,13 @@ source does not answer, the input waits longer each time, up to five minutes, an
 **Example, Kafka:**
 
 ```sh
-printf %s 'the password' | sudo tee /etc/vigitara/secrets/default/kafka-password > /dev/null
-sudo chgrp 10001 /etc/vigitara/secrets/default/kafka-password
-sudo chmod 0640 /etc/vigitara/secrets/default/kafka-password
+printf %s 'the password' | sudo tee /etc/orisoc/secrets/default/kafka-password > /dev/null
+sudo chgrp 10001 /etc/orisoc/secrets/default/kafka-password
+sudo chmod 0640 /etc/orisoc/secrets/default/kafka-password
 ```
 
 Then in the web app: brokers `kafka1.company.example:9093`, topic `security-logs`, security `SASL_SSL`,
-user `vigitara`, password file `kafka-password`. The form lists every setting of each input, and
+user `orisoc`, password file `kafka-password`. The form lists every setting of each input, and
 so does `GET /api/v1/inputs/catalog`.
 
 **Inputs in code.** An input is one class in `backend/app/siem/inputs.py` with a settings model and a
@@ -146,13 +146,13 @@ With Ansible, for many servers. The logs are encrypted and wait on disk while th
 
 ```sh
 # The server's certificate, or the CA that signed it
-scp siem.company.example:/etc/vigitara/certs/server.crt files/siem-ca.crt
+scp siem.company.example:/etc/orisoc/certs/server.crt files/siem-ca.crt
 
 ansible-playbook forward-logs.yml -i inventory.ini \
   -e forwarder_server=siem.company.example -e forwarder_ca_cert=files/siem-ca.crt
 ```
 
-By hand: copy `agents/rsyslog/60-vigitara.conf` to `/etc/rsyslog.d/`, install `rsyslog-gnutls`, change
+By hand: copy `agents/rsyslog/60-orisoc.conf` to `/etc/rsyslog.d/`, install `rsyslog-gnutls`, change
 the server name and restart rsyslog.
 
 To see commands that people run, install auditd with rules for `execve`, and forward its log.
@@ -204,13 +204,6 @@ logging host inside 10.0.0.50           login on-failure log
 
 Palo Alto Networks: create a syslog server profile with the BSD format, and a log forwarding profile
 for traffic and threat logs. Leave the custom log format empty.
-
-### Kaspersky Security Center
-
-Security Center exports its events to a SIEM: in the properties of the Administration Server, under
-Event export, choose the CEF format and enter the address, port 514 and TCP. Mark the event types for
-export in the policies. The menu differs between versions. Add the server as a syslog source with the
-format CEF. This setup was not tested with a real Security Center.
 
 ### Cloud
 

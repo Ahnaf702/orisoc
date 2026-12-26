@@ -1,6 +1,6 @@
 {
- "uid": "vigitara",
- "title": "Vigitara platform",
+ "uid": "orisoc",
+ "title": "OriSOC platform",
  "schemaVersion": 41,
  "editable": false,
  "refresh": "30s",
@@ -10,7 +10,7 @@
  },
  "timezone": "utc",
  "tags": [
-  "vigitara"
+  "orisoc"
  ],
  "panels": [
   {
@@ -19,7 +19,7 @@
    "type": "stat",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 0,
@@ -37,7 +37,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "vigitara_service_up",
+     "expr": "orisoc_service_up",
      "legendFormat": "{{service}} {{instance}}"
     }
    ],
@@ -57,7 +57,7 @@
    "type": "stat",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 12,
@@ -75,7 +75,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (severity) (vigitara_open_alerts)",
+     "expr": "sum by (severity) (orisoc_open_alerts)",
      "legendFormat": "{{severity}}"
     }
    ],
@@ -95,7 +95,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 0,
@@ -113,7 +113,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "vigitara_events_last_5_minutes / 300",
+     "expr": "orisoc_events_last_5_minutes / 300",
      "legendFormat": "{{tenant}}"
     }
    ]
@@ -124,7 +124,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 8,
@@ -142,7 +142,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "vigitara_event_delay_seconds",
+     "expr": "orisoc_event_delay_seconds",
      "legendFormat": "{{tenant}}"
     }
    ]
@@ -153,7 +153,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 16,
@@ -171,7 +171,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "vigitara_service_figure{service=\"collector\",figure=\"spooled_batches\"}",
+     "expr": "orisoc_service_figure{service=\"collector\",figure=\"spooled_batches\"}",
      "legendFormat": "{{instance}}"
     }
    ]
@@ -182,7 +182,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 0,
@@ -200,7 +200,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "increase(vigitara_service_figure{service=\"collector\",figure=~\"dropped|over_limit|packets_refused\"}[5m])",
+     "expr": "increase(orisoc_service_figure{service=\"collector\",figure=~\"dropped|over_limit|packets_refused\"}[5m])",
      "legendFormat": "{{instance}} {{figure}}"
     }
    ]
@@ -211,7 +211,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 8,
@@ -229,7 +229,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "vigitara_service_figure{service=\"detector\",figure=\"run_seconds\"}",
+     "expr": "orisoc_service_figure{service=\"detector\",figure=\"run_seconds\"}",
      "legendFormat": "{{instance}}"
     }
    ]
@@ -240,7 +240,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 16,
@@ -258,17 +258,17 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "vigitara_inputs_failing",
+     "expr": "orisoc_inputs_failing",
      "legendFormat": "inputs {{tenant}}"
     },
     {
      "refId": "B",
-     "expr": "vigitara_rules_failing",
+     "expr": "orisoc_rules_failing",
      "legendFormat": "rules {{tenant}}"
     },
     {
      "refId": "C",
-     "expr": "vigitara_response_actions_waiting",
+     "expr": "orisoc_response_actions_waiting",
      "legendFormat": "actions that wait {{tenant}}"
     }
    ]
@@ -279,7 +279,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 0,
@@ -297,7 +297,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (status) (rate(vigitara_http_requests_total[5m]))",
+     "expr": "sum by (status) (rate(orisoc_http_requests_total[5m]))",
      "legendFormat": "{{status}}"
     }
    ]
@@ -308,7 +308,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 8,
@@ -326,7 +326,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(vigitara_http_request_seconds_bucket[5m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(orisoc_http_request_seconds_bucket[5m])))",
      "legendFormat": "95%"
     }
    ]
@@ -337,7 +337,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 16,
@@ -355,7 +355,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "1 - vigitara_clickhouse_disk_bytes{kind=\"free\"} / ignoring(kind) vigitara_clickhouse_disk_bytes{kind=\"total\"}",
+     "expr": "1 - orisoc_clickhouse_disk_bytes{kind=\"free\"} / ignoring(kind) orisoc_clickhouse_disk_bytes{kind=\"total\"}",
      "legendFormat": "{{disk}}"
     }
    ]
@@ -366,7 +366,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 0,
@@ -395,7 +395,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 8,
@@ -424,7 +424,7 @@
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
-    "uid": "vigitara"
+    "uid": "orisoc"
    },
    "gridPos": {
     "x": 16,

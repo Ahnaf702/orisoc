@@ -1,22 +1,22 @@
 # Troubleshooting
 
-Start with `sudo vigitara verify`, or `./scripts/verify.sh` without Ansible. It names the part that does
+Start with `sudo orisoc verify`, or `./scripts/verify.sh` without Ansible. It names the part that does
 not work. Logs are JSON, one object per line:
 
 ```sh
-sudo vigitara logs --since 30m collector | grep -E 'ERROR|WARNING'
+sudo orisoc logs --since 30m collector | grep -E 'ERROR|WARNING'
 ```
 
 Error messages in the web app have a `request_id`. Search for it in the log of `backend`.
 
-In the commands below, use `docker compose` instead of `sudo vigitara` if you installed without Ansible.
+In the commands below, use `docker compose` instead of `sudo orisoc` if you installed without Ansible.
 
 ## Logs do not arrive
 
 1. **Does the server receive them?** `sudo tcpdump -ni any port 514 or port 6514`. If nothing appears,
    look at the device, routing and firewalls in between.
-2. **Does the network rule let them in?** `sudo iptables -vL VIGITARA -n`. If the DROP lines count up,
-   add the sender's network to `vigitara_syslog_networks`.
+2. **Does the network rule let them in?** `sudo iptables -vL ORISOC -n`. If the DROP lines count up,
+   add the sender's network to `orisoc_syslog_networks`.
 3. **Does the collector see them?** Log sources, Services shows events a second. Unknown senders lists new
    addresses.
 4. **Is the time wrong?** Search a longer period. A device whose clock is more than one hour ahead gets the
@@ -39,7 +39,7 @@ In the commands below, use `docker compose` instead of `sudo vigitara` if you in
 | "There is no file ... in the folder secrets/default" | Put the password into that file. User 10001 has to be able to read it: `sudo chgrp 10001 FILE && sudo chmod 640 FILE`. |
 | Kafka: no answer | The brokers announce names (`advertised.listeners`) that this server cannot resolve |
 | SQL: nothing new arrives | The column that grows has to be larger in every new row, such as an id. A changed row is not read again. |
-| Files: nothing is read | The folder is below `import/TENANT/` (`/var/lib/vigitara/import/` with Ansible), and the pattern is `*.log` by default |
+| Files: nothing is read | The folder is below `import/TENANT/` (`/var/lib/orisoc/import/` with Ansible), and the pattern is `*.log` by default |
 | TAXII: 401 or 403 | The secret file holds the whole header value, for example `Basic dXNlcjpwdw==` |
 
 ## Response
@@ -59,7 +59,7 @@ In the commands below, use `docker compose` instead of `sudo vigitara` if you in
 | The test finds something, but there is no alert | The events are older than `DETECTION_BACKFILL_HOURS`, or an alert of the same group is closed and nothing new has happened since |
 | A rule shows "Problem" | Point at it to read why. Often it takes too long: search for fewer events, or raise `DASHBOARD_MAX_EXECUTION_SECONDS`. |
 | Too many alerts | Exclude harmless activity in the rule, for example `-src_ip:10.0.0.7`, or raise its number |
-| No notifications | `sudo vigitara logs detector \| grep webhook`. The severity has to be at least `ALERT_WEBHOOK_MIN_SEVERITY`. |
+| No notifications | `sudo orisoc logs detector \| grep webhook`. The severity has to be at least `ALERT_WEBHOOK_MIN_SEVERITY`. |
 
 ## Threat intelligence and assistant
 
@@ -88,11 +88,11 @@ In the commands below, use `docker compose` instead of `sudo vigitara` if you in
 | "Too many failed sign-ins" | Wait five minutes, or `LOGIN_WINDOW_SECONDS` |
 | "Too many requests" from many people at once | They share one address. Raise the limits in `frontend/limits.conf`. |
 | Collector: "cannot reach the central server" | The message ends with the reason: the name is not in DNS, the firewall of the central server does not list the collector, or the certificate has another name |
-| You changed `vigitara_domain`, and the self-signed certificate has the old name | Remove `/etc/vigitara/certs/server.crt` and `server.key`, and run `playbooks/configure.yml` |
+| You changed `orisoc_domain`, and the self-signed certificate has the old name | Remove `/etc/orisoc/certs/server.crt` and `server.key`, and run `playbooks/configure.yml` |
 | Ansible: "This server is not prepared" | Run `playbooks/install.yml` before `deploy.yml` |
-| An upgrade says that the earlier version runs again | The message names the step that failed. Look at `sudo vigitara logs --since 15m`. |
-| A tenant stays "pending" | `sudo vigitara run --rm migrate` creates its databases |
-| Grafana refuses the password | `GRAFANA_ADMIN_PASSWORD` only works on the first start. Reset it: `sudo vigitara exec grafana grafana cli admin reset-admin-password NEW`. |
+| An upgrade says that the earlier version runs again | The message names the step that failed. Look at `sudo orisoc logs --since 15m`. |
+| A tenant stays "pending" | `sudo orisoc run --rm migrate` creates its databases |
+| Grafana refuses the password | `GRAFANA_ADMIN_PASSWORD` only works on the first start. Reset it: `sudo orisoc exec grafana grafana cli admin reset-admin-password NEW`. |
 
 ## Slow, or out of memory
 
@@ -116,7 +116,7 @@ Collect this first. It holds no passwords, but it can hold names and addresses f
 before you share it:
 
 ```sh
-sudo vigitara verify > report.txt
-sudo vigitara ps >> report.txt
-sudo vigitara logs --since 1h | grep -E 'ERROR|WARNING' | tail -n 200 >> report.txt
+sudo orisoc verify > report.txt
+sudo orisoc ps >> report.txt
+sudo orisoc logs --since 1h | grep -E 'ERROR|WARNING' | tail -n 200 >> report.txt
 ```

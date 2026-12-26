@@ -38,7 +38,7 @@ marker="verify-$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
 python3 - "${port:-5514}" "$marker" <<'PY'
 import socket, sys
 port, marker = int(sys.argv[1]), sys.argv[2]
-message = f"<14>1 - vigitara-verify verify - - - {marker}".encode()
+message = f"<14>1 - orisoc-verify verify - - - {marker}".encode()
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
     udp.sendto(message, ("127.0.0.1", port))
 with socket.create_connection(("127.0.0.1", port), timeout=5) as tcp:
@@ -49,7 +49,7 @@ found=0
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     found=$(docker compose exec -T clickhouse sh -c \
         'exec clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "$1"' sh \
-        "SELECT count() FROM analytics.security_events WHERE host = 'vigitara-verify' AND position(raw, '$marker') > 0" 2>/dev/null)
+        "SELECT count() FROM analytics.security_events WHERE host = 'orisoc-verify' AND position(raw, '$marker') > 0" 2>/dev/null)
     [ "$found" = 2 ] && break
     sleep 1
 done

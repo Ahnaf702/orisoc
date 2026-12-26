@@ -24,7 +24,7 @@ elif [ "${WITH_ENV:-0}" = 1 ]; then
     echo "WITH_ENV=1 needs BACKUP_PASSPHRASE_FILE, because .env holds every secret." >&2
     exit 1
 fi
-name="vigitara-$(date -u +%Y%m%dT%H%M%SZ)"
+name="orisoc-$(date -u +%Y%m%dT%H%M%SZ)"
 work=$(mktemp -d "$folder/.backup-XXXXXX")
 
 query() {
@@ -39,7 +39,7 @@ trap cleanup EXIT
 
 mkdir "$work/content"
 # PostgreSQL first: a case can then only point to alerts that are in the backup too.
-docker compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" --format=custom vigitara' > "$work/content/postgres.dump"
+docker compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" --format=custom orisoc' > "$work/content/postgres.dump"
 # Every tenant has two databases.
 databases=$(query "SELECT name FROM system.databases WHERE match(name, '^(analytics|app)(_[a-z0-9_]+)?\$') AND NOT endsWith(name, '_before_restore') ORDER BY name")
 [ -n "$databases" ] || { echo "There are no databases to back up." >&2; exit 1; }
@@ -70,6 +70,6 @@ mv "$work/$file" "$folder/$file"
 
 keep=${KEEP_DAYS:-14}
 if [ "$keep" -gt 0 ]; then
-    find "$folder" -maxdepth 1 -type f -name 'vigitara-*Z.*' -mtime "+$keep" -delete
+    find "$folder" -maxdepth 1 -type f -name 'orisoc-*Z.*' -mtime "+$keep" -delete
 fi
 echo "Saved $folder/$file ($(du -h "$folder/$file" | cut -f1))"

@@ -1,6 +1,6 @@
 # AI engine
 
-Vigitara uses three kinds of "AI", and says on every screen which one speaks:
+OriSOC uses three kinds of "AI", and says on every screen which one speaks:
 
 | | What it is | Needs |
 |---|---|---|
@@ -99,7 +99,7 @@ and variations of them, and says so when it does not. This is also what happens 
 1. The provider turns the question into SQL, a question back, or a refusal.
 2. The guard parses the SQL and checks it against a list of tables, columns and functions. What runs is
    written again from the checked syntax tree.
-3. The account `vigitara_ai` runs it, read-only, under limits that ClickHouse enforces.
+3. The account `orisoc_ai` runs it, read-only, under limits that ClickHouse enforces.
 4. The explanation is written from the result. The page shows the SQL.
 5. Question, SQL and outcome are in the audit log.
 

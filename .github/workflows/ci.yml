@@ -26,7 +26,7 @@ jobs:
       CLICKHOUSE_ADMIN_PASSWORD: test-only-password
       POSTGRES_HOST: 127.0.0.1
       POSTGRES_PORT: "15432"
-      POSTGRES_ADMIN_USER: vigitara_owner
+      POSTGRES_ADMIN_USER: orisoc_owner
       POSTGRES_ADMIN_PASSWORD: test-only-password
     steps:
       - uses: actions/checkout@v7
@@ -143,11 +143,11 @@ jobs:
           echo "only-for-this-test-$RANDOM" > passphrase
           export BACKUP_PASSPHRASE_FILE="$PWD/passphrase"
           ./scripts/backup.sh backups
-          ./scripts/restore.sh backups/vigitara-*.tar.gpg --yes
+          ./scripts/restore.sh backups/orisoc-*.tar.gpg --yes
           ./scripts/verify.sh
       - name: Known vulnerabilities in the images
         run: |
-          for image in vigitara-backend vigitara-frontend; do
+          for image in orisoc-backend orisoc-frontend; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln "$image:latest"
           done

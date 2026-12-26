@@ -154,7 +154,7 @@ def check_operations(admin: str, analyst: str, viewer: str) -> None:
     expected = {"collector", "detector", "inputs"}
     check("all services report", expected <= services.keys() and all(services.values()), services)
     status, _ = call("GET", "/metrics")
-    check("figures for Prometheus are not public", status == 200 and "vigitara_" not in str(_), _)
+    check("figures for Prometheus are not public", status == 200 and "orisoc_" not in str(_), _)
 
 
 def main() -> int:

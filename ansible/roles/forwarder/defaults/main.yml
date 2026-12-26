@@ -1,10 +1,10 @@
-# The Vigitara server
+# The OriSOC server
 forwarder_server: ""
 # tls encrypts the logs and is the default. tcp and udp send them readable.
 forwarder_protocol: tls
 forwarder_port: "{{ 6514 if forwarder_protocol == 'tls' else 514 }}"
 # The certificate that signed the server's certificate, as a file on the machine that runs
-# Ansible. For a self-signed certificate this is /etc/vigitara/certs/server.crt of the server.
+# Ansible. For a self-signed certificate this is /etc/orisoc/certs/server.crt of the server.
 forwarder_ca_cert: ""
 # The name in the server's certificate
 forwarder_server_name: "{{ forwarder_server }}"

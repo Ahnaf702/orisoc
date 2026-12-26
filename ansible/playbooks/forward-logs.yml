@@ -1,6 +1,6 @@
-# Makes Ubuntu and Debian servers send their system logs to Vigitara.
+# Makes Ubuntu and Debian servers send their system logs to OriSOC.
 #   ansible-playbook -i inventory/hosts.ini playbooks/forward-logs.yml -e forwarder_server=siem.company.example
-- name: Send system logs to Vigitara
+- name: Send system logs to OriSOC
   hosts: log_senders
   become: true
   gather_facts: true

@@ -1,17 +1,17 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Vigitara firewall rules for Docker's ports
+Description=OriSOC firewall rules for Docker's ports
 # Docker creates its chain at every start, so the rules follow it.
 Requires=docker.service
 After=docker.service
 PartOf=docker.service
-Before=vigitara.service
+Before=orisoc.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart={{ vigitara_config }}/firewall.sh start
-ExecStop={{ vigitara_config }}/firewall.sh stop
+ExecStart={{ orisoc_config }}/firewall.sh start
+ExecStop={{ orisoc_config }}/firewall.sh stop
 
 [Install]
 WantedBy=multi-user.target docker.service

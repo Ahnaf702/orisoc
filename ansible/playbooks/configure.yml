@@ -1,8 +1,8 @@
-# Writes settings, certificate, firewall rules and backup. When Vigitara runs, only the services
+# Writes settings, certificate, firewall rules and backup. When OriSOC runs, only the services
 # whose settings changed are started again.
 #   ansible-playbook -i inventory/hosts.ini playbooks/configure.yml [--check --diff]
-- name: Configure Vigitara
-  hosts: vigitara
+- name: Configure OriSOC
+  hosts: orisoc
   become: true
   gather_facts: true
   pre_tasks:

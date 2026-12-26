@@ -1,10 +1,10 @@
 # The databases start first, so that a problem with them has its own message.
 - name: Start ClickHouse and PostgreSQL
-  ansible.builtin.command: /usr/local/bin/vigitara up -d --wait clickhouse postgres
-  register: vigitara_databases
-  changed_when: vigitara_databases.stderr is search("Recreated|Created|Started")
+  ansible.builtin.command: /usr/local/bin/orisoc up -d --wait clickhouse postgres
+  register: orisoc_databases
+  changed_when: orisoc_databases.stderr is search("Recreated|Created|Started")
 
 - name: Apply migrations, accounts and the storage rule
-  ansible.builtin.command: /usr/local/bin/vigitara run --rm -T migrate
-  register: vigitara_migrate
-  changed_when: vigitara_migrate.stdout is search("migration_applied|storage_ready")
+  ansible.builtin.command: /usr/local/bin/orisoc run --rm -T migrate
+  register: orisoc_migrate
+  changed_when: orisoc_migrate.stdout is search("migration_applied|storage_ready")

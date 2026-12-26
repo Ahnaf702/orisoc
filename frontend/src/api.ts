@@ -48,8 +48,8 @@ async function toError(response: Response): Promise<ApiError> {
 /** Text is sent as it is, forms by the browser, and everything else as JSON. */
 async function send(method: string, path: string, body?: unknown, asText = false): Promise<Response> {
   const isForm = body instanceof FormData;
-  const headers: Record<string, string> = { "X-Requested-With": "vigitara" };
-  if (tenant) headers["X-Vigitara-Tenant"] = tenant;
+  const headers: Record<string, string> = { "X-Requested-With": "orisoc" };
+  if (tenant) headers["X-OriSOC-Tenant"] = tenant;
   if (body !== undefined && !isForm && !asText) headers["Content-Type"] = "application/json";
   let response: Response;
   try {

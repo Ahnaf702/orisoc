@@ -1,9 +1,9 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Vigitara backup every day
+Description=OriSOC backup every day
 
 [Timer]
-OnCalendar={{ vigitara_backup_time }}
+OnCalendar={{ orisoc_backup_time }}
 RandomizedDelaySec=10min
 Persistent=true
 

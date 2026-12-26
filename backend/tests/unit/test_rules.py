@@ -51,10 +51,10 @@ def test_broken_rule_files_name_the_rule(tmp_path: Path, change: str, message: s
     key, _, value = change.partition(": ")
     values[key] = value
     body = "\n".join(f"    {k}: {v}" for k, v in values.items())
-    (tmp_path / "x.yml").write_text(f"rules:\n  - id: VGT-TEST-001\n    name: Some rule\n{body}\n")
+    (tmp_path / "x.yml").write_text(f"rules:\n  - id: ORI-TEST-001\n    name: Some rule\n{body}\n")
     with pytest.raises(ValueError, match=message) as error:
         load(tmp_path)
-    assert "VGT-TEST-001" in str(error.value)
+    assert "ORI-TEST-001" in str(error.value)
 
 
 def test_events_of_a_test_end_now() -> None:
@@ -73,7 +73,7 @@ def test_map_keys_keep_their_case() -> None:
 
 
 def test_rules_agree_with_the_library() -> None:
-    rule = next(r for r in RULES if r.code == "VGT-AUTH-001")
+    rule = next(r for r in RULES if r.code == "ORI-AUTH-001")
     assert not evaluate(
         rule, build_events([{"action": "logon", "outcome": "success", "repeat": 50}])
     )

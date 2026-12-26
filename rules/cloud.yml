@@ -3,7 +3,7 @@ defaults:
   sources: [aws_cloudtrail]
   event: {category: cloud, action: api_call, outcome: success, user: alice, host: "111122223333", source_type: aws_cloudtrail, src_ip: 203.0.113.9}
 rules:
-  - id: VGT-CLOU-001
+  - id: ORI-CLOU-001
     name: Cloud root account used
     severity: high
     confidence: 80
@@ -18,7 +18,7 @@ rules:
         - [{action: logon, user: root}]
       quiet:
         - [{action: logon, user: alice}]
-  - id: VGT-CLOU-002
+  - id: ORI-CLOU-002
     name: Access key created for a user
     severity: medium
     confidence: 60
@@ -33,7 +33,7 @@ rules:
         - [{event_code: CreateAccessKey, target_user: bob}]
       quiet:
         - [{event_code: ListAccessKeys, target_user: bob}]
-  - id: VGT-CLOU-003
+  - id: ORI-CLOU-003
     name: Many denied calls in AWS
     severity: medium
     confidence: 65
@@ -48,7 +48,7 @@ rules:
         - [{outcome: failure, repeat: 30, every: 5}]
       quiet:
         - [{outcome: failure, repeat: 12, every: 5}]
-  - id: VGT-CLOU-004
+  - id: ORI-CLOU-004
     name: Storage bucket opened or policy changed
     severity: high
     confidence: 60
@@ -63,7 +63,7 @@ rules:
         - [{event_code: PutBucketPolicy}]
       quiet:
         - [{event_code: GetBucketPolicy}]
-  - id: VGT-CLOU-005
+  - id: ORI-CLOU-005
     name: Security group opened to the internet
     severity: high
     confidence: 60
@@ -78,7 +78,7 @@ rules:
         - [{event_code: AuthorizeSecurityGroupIngress, raw: '{"cidrIp":"0.0.0.0/0"}'}]
       quiet:
         - [{event_code: AuthorizeSecurityGroupIngress, raw: '{"cidrIp":"10.0.0.0/8"}'}]
-  - id: VGT-CLOU-006
+  - id: ORI-CLOU-006
     name: Second factor removed in the cloud
     severity: high
     confidence: 75
@@ -94,7 +94,7 @@ rules:
         - [{event_code: DeactivateMFADevice, action: account_changed, target_user: bob}]
       quiet:
         - [{event_code: EnableMFADevice, action: account_changed, target_user: bob}]
-  - id: VGT-CLOU-007
+  - id: ORI-CLOU-007
     name: Role with high rights given in Entra ID
     severity: high
     confidence: 70
@@ -110,7 +110,7 @@ rules:
         - [{source_type: microsoft_cloud, event_code: Add member to role., target_user: bob}]
       quiet:
         - [{source_type: microsoft_cloud, event_code: Add member to group., target_user: bob}]
-  - id: VGT-CLOU-008
+  - id: ORI-CLOU-008
     name: Application received rights in Entra ID
     severity: high
     confidence: 65
@@ -126,7 +126,7 @@ rules:
         - [{source_type: microsoft_cloud, event_code: Consent to application.}]
       quiet:
         - [{source_type: microsoft_cloud, event_code: Update user.}]
-  - id: VGT-CLOU-009
+  - id: ORI-CLOU-009
     name: Key created for a service account in Google Cloud
     severity: medium
     confidence: 60
@@ -142,7 +142,7 @@ rules:
         - [{source_type: gcp_audit, event_code: google.iam.admin.v1.CreateServiceAccountKey}]
       quiet:
         - [{source_type: gcp_audit, event_code: google.iam.admin.v1.ListServiceAccountKeys}]
-  - id: VGT-CLOU-010
+  - id: ORI-CLOU-010
     name: Many virtual machines started
     severity: high
     confidence: 60

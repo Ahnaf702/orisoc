@@ -1,8 +1,8 @@
-# Installs Vigitara on a fresh Ubuntu Server 22.04 or 24.04.
+# Installs OriSOC on a fresh Ubuntu Server 22.04 or 24.04.
 #   ansible-playbook -i inventory/hosts.ini playbooks/install.yml
 # It can run again at any time. It then only changes what differs.
 - name: Prepare the server
-  hosts: vigitara
+  hosts: orisoc
   become: true
   gather_facts: true
   pre_tasks:

@@ -1,6 +1,6 @@
 """Pack the parts of a checkout that a server needs. Runs on the machine that runs Ansible.
 
-Prints {"name": "0.3.0-3f2a9c1b", "path": "/tmp/.../vigitara.tar.gz"}. The name depends only on
+Prints {"name": "0.3.0-3f2a9c1b", "path": "/tmp/.../orisoc.tar.gz"}. The name depends only on
 the content. Local settings, secrets and build results are left out.
 """
 
@@ -39,10 +39,10 @@ def files(root: Path) -> list[Path]:
 def main() -> None:
     root = Path(sys.argv[1]).resolve()
     if not (root / "docker-compose.yml").is_file():
-        sys.exit(f"{root} is not a Vigitara checkout.")
+        sys.exit(f"{root} is not an OriSOC checkout.")
     version = re.search(r'__version__ = "([^"]+)"', (root / "backend/app/__init__.py").read_text())
     digest = hashlib.sha256()
-    target = Path(tempfile.mkdtemp(prefix="vigitara-")) / "vigitara.tar.gz"
+    target = Path(tempfile.mkdtemp(prefix="orisoc-")) / "orisoc.tar.gz"
     with (
         gzip.GzipFile(target, "wb", mtime=0) as zipped,
         tarfile.open(fileobj=zipped, mode="w") as archive,

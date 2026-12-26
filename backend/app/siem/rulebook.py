@@ -39,7 +39,7 @@ class Tests(BaseModel):
 class LibraryRule(RuleInput):
     """A rule as it stands in a file. All descriptions are required here."""
 
-    code: str = Field(pattern=r"^VGT-[A-Z]{4}-\d{3}$")
+    code: str = Field(pattern=r"^ORI-[A-Z]{4}-\d{3}$")
     category: str
     false_positives: str = Field(min_length=5, max_length=2000)
     investigation: str = Field(min_length=5, max_length=2000)

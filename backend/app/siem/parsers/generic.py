@@ -81,9 +81,9 @@ def split_extension(text: str) -> dict[str, str]:
 
 @register
 class CefParser(Parser):
-    name, title = "cef", "Common Event Format (Kaspersky, Trend Micro, Check Point and others)"
+    name, title = "cef", "Common Event Format (CEF)"
     sample = (
-        "<134>Dec 25 10:15:00 ksc01 CEF:0|KasperskyLab|SecurityCenter|14.2|GNRL_EV_VIRUS_FOUND|"
+        "<134>Dec 25 10:15:00 av01 CEF:0|Example|Endpoint Security|14.2|VIRUS_FOUND|"
         "Malicious object detected|7|rt=1798193700000 dhost=ws-017 suser=CORP\\\\alice "
         "fname=C:\\\\Temp\\\\invoice.exe act=Quarantined "
         "fileHash=44d88612fea8a8f36de82e1278abb02f"

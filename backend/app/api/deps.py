@@ -42,7 +42,7 @@ from app.siem.soc import SocService
 from app.siem.sources import PipelineRuntime, SourceService, tenant_of_key
 from app.siem.summary import AlertSummarizer
 
-COOKIE = "vigitara_session"
+COOKIE = "orisoc_session"
 CSRF_HEADER = "x-requested-with"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -258,17 +258,19 @@ class Context:
 def require(permission: Permission) -> Callable[..., Context]:
     def dependency(
         request: Request, control: ServicesDep, user: CurrentUser,
-        x_vigitara_tenant: Annotated[str, Header(max_length=20)] = "",
+        x_orisoc_tenant: Annotated[str, Header(max_length=20)] = "",
+        x_vigitara_tenant: Annotated[str, Header(max_length=20, include_in_schema=False)] = "",
     ) -> Context:  # fmt: skip
         permissions = control.users.permissions(user)
         slug = user.tenant
-        if x_vigitara_tenant and x_vigitara_tenant != slug:
+        wanted = x_orisoc_tenant or x_vigitara_tenant  # the old name of the header still works
+        if wanted and wanted != slug:
             if "tenants:manage" not in permissions:
                 Context(request, control.platform.services(slug), user).audit(
-                    "access.denied", resource=f"tenant:{x_vigitara_tenant}", outcome="denied"
+                    "access.denied", resource=f"tenant:{wanted}", outcome="denied"
                 )
                 raise ForbiddenError("You can only open your own tenant.")
-            slug = x_vigitara_tenant
+            slug = wanted
         context = Context(request, control.platform.services(slug), user)
         context.permissions = permissions
         if permission not in permissions:

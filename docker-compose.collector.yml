@@ -3,11 +3,11 @@
 #
 #   cp collector.env.example .env        # change the values
 #   docker compose -f docker-compose.collector.yml up -d --build
-name: vigitara-collector
+name: orisoc-collector
 
 services:
   collector:
-    image: vigitara-backend:${VIGITARA_VERSION:-latest}
+    image: orisoc-backend:${ORISOC_VERSION:-latest}
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -33,7 +33,7 @@ services:
       - "${SYSLOG_BIND:-0.0.0.0}:${SFLOW_PORT:-6343}:6343/udp"
       - "${SYSLOG_BIND:-0.0.0.0}:${SNMP_TRAP_PORT:-162}:5162/udp"
     volumes:
-      - collector_spool:/var/lib/vigitara/spool
+      - collector_spool:/var/lib/orisoc/spool
       - ${CERTS_DIR:-./certs}:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-m", "app.siem.collector", "--check"]

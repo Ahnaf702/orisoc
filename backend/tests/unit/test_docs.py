@@ -32,8 +32,8 @@ def test_every_setting_is_used_and_explained() -> None:
     explained = set(re.findall(r"`([A-Z][A-Z0-9_]+)`", read("docs/CONFIGURATION.md")))
     settings = example_settings()
     collector = set(re.findall(r"^([A-Z_]+)=", read("collector.env.example"), re.M))
-    # The version is the name of the release, which the command "vigitara" sets.
-    assert used - settings - collector == {"VIGITARA_VERSION"}, "missing in .env.example"
+    # The version is the name of the release, which the command "orisoc" sets.
+    assert used - settings - collector == {"ORISOC_VERSION"}, "missing in .env.example"
     # Docker Compose and scripts/backup.sh read these themselves.
     others = {"COMPOSE_FILE", "COMPOSE_PROFILES", "BACKUP_PASSPHRASE_FILE"}
     assert settings - used - others == set(), "not passed on by docker-compose.yml"

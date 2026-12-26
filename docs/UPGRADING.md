@@ -3,7 +3,7 @@
 ## With Ansible
 
 ```sh
-cd ~/vigitara && git pull
+cd ~/orisoc && git pull
 cd ansible && ansible-playbook -i inventory/hosts.ini playbooks/upgrade.yml
 ```
 
@@ -21,7 +21,7 @@ docker compose up -d --build --wait
 ./scripts/verify.sh
 ```
 
-## From 0.2 (Eventscope) to 0.3 (Vigitara)
+## From 0.2 (Eventscope)
 
 With the new name, the project, its volumes and its folders have new names too, so 0.3 does not find the
 data of 0.2 by itself. Move it with a backup:
@@ -30,7 +30,7 @@ data of 0.2 by itself. Move it with a backup:
 2. Stop the old version: `sudo eventscope down`, or `docker compose down`, **without** `--volumes`.
    Its data stays as a second safety net.
 3. Install 0.3 next to it, with [Ansible](ANSIBLE_DEPLOYMENT.md#fresh-installation) or Compose.
-4. Restore the zip file: `sudo vigitara restore eventscope-....zip`. The migrations then add what is new.
+4. Restore the zip file: `sudo orisoc restore eventscope-....zip`. The migrations then add what is new.
 5. Copy your own settings, for OpenCTI, VirusTotal or a language model.
 6. When everything is there, remove the old volumes and `/opt/eventscope`.
 
@@ -38,8 +38,8 @@ data of 0.2 by itself. Move it with a backup:
 |---|---|
 | PostgreSQL is a second database | Nothing. It is created. Plan 1 GB more memory. |
 | New ports 2055, 6343 and 162, all UDP | Only if other programs use them |
-| `ansible/vars.yml` and `inventory.ini` are gone | Put your values into `inventory/group_vars/local.yml`, and the server into `inventory/hosts.ini`. The names start with `vigitara_`. |
-| The intake header `X-Eventscope-Key` is now `X-Vigitara-Key` | Change agents that use it. `Authorization: Bearer` stays the same, and so do the keys. |
+| `ansible/vars.yml` and `inventory.ini` are gone | Put your values into `inventory/group_vars/local.yml`, and the server into `inventory/hosts.ini`. The names start with `orisoc_`. |
+| The intake header `X-Eventscope-Key` is now `X-OriSOC-Key` | Change agents that use it. `Authorization: Bearer` stays the same, and so do the keys. |
 | 119 rules instead of 16 | Rules that you changed stay as they are. Look at the number of alerts for some days. |
 | Backups are `.tar` files, and encrypted with Ansible | Keep the [passphrase](BACKUP_RESTORE.md#the-passphrase). Old zip files can still be restored. |
 

@@ -12,7 +12,7 @@
 
 ## Overview
 
-Vigitara is a set of small services around two databases. ClickHouse holds everything that is written
+OriSOC is a set of small services around two databases. ClickHouse holds everything that is written
 once and searched often: events, alerts, indicators, audit records. PostgreSQL holds what people change
 together: cases, assets, response actions, roles, inputs.
 
@@ -47,7 +47,7 @@ flowchart LR
     prom["Prometheus, Grafana"] -.-> backend
 ```
 
-Dotted lines are optional and off by default. Vigitara works without any of them, and without a
+Dotted lines are optional and off by default. OriSOC works without any of them, and without a
 connection to the internet.
 
 **Networks.** The databases are on an internal Docker network without a route out, and publish no port. The

@@ -28,8 +28,8 @@
 Ubuntu 22.04 is too old, and then runs `playbooks/install.yml`.
 
 ```sh
-git clone https://github.com/YOUR-ACCOUNT/vigitara.git ~/vigitara
-cd ~/vigitara/ansible
+git clone https://github.com/YOUR-ACCOUNT/orisoc.git ~/orisoc
+cd ~/orisoc/ansible
 nano inventory/group_vars/local.yml
 sudo ./install.sh
 ```
@@ -37,15 +37,15 @@ sudo ./install.sh
 Put at least this into `local.yml`. Git ignores the file.
 
 ```yaml
-vigitara_domain: siem.company.example
-vigitara_admin_email: you@company.example
-vigitara_syslog_networks: [10.0.0.0/8]
+orisoc_domain: siem.company.example
+orisoc_admin_email: you@company.example
+orisoc_syslog_networks: [10.0.0.0/8]
 ```
 
 **From your computer**, for one or more servers. Name them in `inventory/hosts.ini`:
 
 ```ini
-[vigitara]
+[orisoc]
 siem.company.example ansible_user=ubuntu
 ```
 
@@ -58,7 +58,7 @@ The run ends with checks that send two log lines and look for them in the databa
 password, sign in at `https://siem.company.example`, change it, and delete the file:
 
 ```sh
-sudo cat /etc/vigitara/admin-password
+sudo cat /etc/orisoc/admin-password
 ```
 
 ## All commands
@@ -81,24 +81,24 @@ Run them in the folder `ansible`. Add `--ask-become-pass` when sudo asks for a p
 
 Every playbook can run again. When nothing differs, nothing changes and no service restarts.
 
-**On the server**, the command `vigitara` runs Docker Compose with the right files:
+**On the server**, the command `orisoc` runs Docker Compose with the right files:
 
 ```sh
-sudo vigitara ps                      # state of the services
-sudo vigitara logs -f collector       # follow a log
-sudo vigitara restart backend
-sudo vigitara verify                  # check everything from end to end
-sudo vigitara backup
-sudo vigitara restore FILE
+sudo orisoc ps                      # state of the services
+sudo orisoc logs -f collector       # follow a log
+sudo orisoc restart backend
+sudo orisoc verify                  # check everything from end to end
+sudo orisoc backup
+sudo orisoc restore FILE
 ```
 
 ## What it does
 
 | Role | Does |
 |---|---|
-| `common` | Checks the Ubuntu version, memory and disk. Creates the service account `vigitara` (10001), and the folders with tight permissions. Raises the network buffers, so that bursts of UDP are not lost. |
+| `common` | Checks the Ubuntu version, memory and disk. Creates the service account `orisoc` (10001), and the folders with tight permissions. Raises the network buffers, so that bursts of UDP are not lost. |
 | `docker` | Installs Docker Engine and the Compose plugin from the Ubuntu archive, unless a working Docker is there. Limits the size of container logs. |
-| `aisoc` | Writes `/etc/vigitara/vigitara.env` with random secrets that never leave the server. Copies the release to `/opt/vigitara/releases/`, builds the images, starts the services, creates the first administrator, and installs the systemd unit. |
+| `aisoc` | Writes `/etc/orisoc/orisoc.env` with random secrets that never leave the server. Copies the release to `/opt/orisoc/releases/`, builds the images, starts the services, creates the first administrator, and installs the systemd unit. |
 | `database` | Waits for both databases, and runs the migrations |
 | `tls` | Creates a self-signed certificate, or installs yours, for the web app and syslog |
 | `firewall` | Limits who can reach which port |
@@ -108,9 +108,9 @@ sudo vigitara restore FILE
 
 | Folder on the server | Holds |
 |---|---|
-| `/etc/vigitara` | Settings, certificates, secrets of inputs, backup passphrase |
-| `/opt/vigitara` | The last three releases. `current` points to the one that runs. |
-| `/var/backups/vigitara` | Backups |
+| `/etc/orisoc` | Settings, certificates, secrets of inputs, backup passphrase |
+| `/opt/orisoc` | The last three releases. `current` points to the one that runs. |
+| `/var/backups/orisoc` | Backups |
 | `/var/lib/docker/volumes` | The databases |
 
 ## Settings and secrets
@@ -134,19 +134,19 @@ The most useful settings. All of them, with comments, are in `roles/settings/def
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `vigitara_domain` | the server's name | Name in the certificate and in links |
-| `vigitara_admin_email` | empty | First administrator. Empty creates none. |
-| `vigitara_tls_cert`, `vigitara_tls_key` | empty | Files of your certificate |
-| `vigitara_syslog_networks` | private networks | Who may send syslog, flows and traps. `[]` allows everybody. |
-| `vigitara_web_networks` | `[]` | Who may open the web app. `[]` allows everybody. |
-| `vigitara_collector_networks` | `[]` | Servers with a [collector of their own](DEPLOYMENT_GUIDE.md#remote-collectors-with-ansible) |
-| `vigitara_monitoring` | false | Prometheus and Grafana |
-| `vigitara_backup_time`, `vigitara_backup_keep_days` | 02:30, 14 | Nightly backup |
-| `vigitara_backup_encrypt` | true | Encrypt backups with the passphrase on the server |
-| `vigitara_demo` | false | Synthetic data and public demo accounts, for a trial only |
-| `vigitara_settings` | `{}` | Any setting from [Configuration](CONFIGURATION.md) |
-| `vigitara_secret_settings` | `{}` | The same for secrets, in `vault.yml` |
-| `vigitara_compose_files` | `[]` | For example `docker-compose.cold-s3.yml` |
+| `orisoc_domain` | the server's name | Name in the certificate and in links |
+| `orisoc_admin_email` | empty | First administrator. Empty creates none. |
+| `orisoc_tls_cert`, `orisoc_tls_key` | empty | Files of your certificate |
+| `orisoc_syslog_networks` | private networks | Who may send syslog, flows and traps. `[]` allows everybody. |
+| `orisoc_web_networks` | `[]` | Who may open the web app. `[]` allows everybody. |
+| `orisoc_collector_networks` | `[]` | Servers with a [collector of their own](DEPLOYMENT_GUIDE.md#remote-collectors-with-ansible) |
+| `orisoc_monitoring` | false | Prometheus and Grafana |
+| `orisoc_backup_time`, `orisoc_backup_keep_days` | 02:30, 14 | Nightly backup |
+| `orisoc_backup_encrypt` | true | Encrypt backups with the passphrase on the server |
+| `orisoc_demo` | false | Synthetic data and public demo accounts, for a trial only |
+| `orisoc_settings` | `{}` | Any setting from [Configuration](CONFIGURATION.md) |
+| `orisoc_secret_settings` | `{}` | The same for secrets, in `vault.yml` |
+| `orisoc_compose_files` | `[]` | For example `docker-compose.cold-s3.yml` |
 
 ## HTTPS
 
@@ -154,8 +154,8 @@ With a certificate from your own CA or a public one, set both files and run `con
 file has to hold the whole chain.
 
 ```yaml
-vigitara_tls_cert: files/siem.crt
-vigitara_tls_key: files/siem.key
+orisoc_tls_cert: files/siem.crt
+orisoc_tls_key: files/siem.key
 ```
 
 For Let's Encrypt, get the certificate with a DNS challenge on the machine that runs Ansible, point both
@@ -168,7 +168,7 @@ Syslog over TLS uses the same certificate.
 
 Docker opens published ports before UFW sees the traffic, so `ufw deny 514` has no effect on them. The
 playbook therefore writes its rules into Docker's own chain `DOCKER-USER`, and a systemd unit restores
-them at boot. Look at them with `sudo iptables -S VIGITARA`. The ports are listed in the
+them at boot. Look at them with `sudo iptables -S ORISOC`. The ports are listed in the
 [deployment guide](DEPLOYMENT_GUIDE.md#ports).
 
 UFW still protects SSH and everything else on the server. The playbook does not change it.
@@ -179,7 +179,7 @@ inputs. The databases have no route to the internet, unless you turn on cold sto
 ## Upgrade and rollback
 
 ```sh
-cd ~/vigitara && git pull
+cd ~/orisoc && git pull
 cd ansible && ansible-playbook -i inventory/hosts.ini playbooks/upgrade.yml
 ```
 
@@ -190,9 +190,9 @@ only add tables and columns, so the earlier version works with the newer databas
 To go back later by hand:
 
 ```sh
-sudo ls -t /opt/vigitara/releases
-sudo ln -sfn /opt/vigitara/releases/OLD /opt/vigitara/current
-sudo vigitara up -d
+sudo ls -t /opt/orisoc/releases
+sudo ln -sfn /opt/orisoc/releases/OLD /opt/orisoc/current
+sudo orisoc up -d
 ```
 
 ## Behind a company proxy
@@ -201,7 +201,7 @@ Docker needs the proxy to download images ([Docker's documentation](https://docs
 and the image build needs it for packages:
 
 ```yaml
-vigitara_build_args:
+orisoc_build_args:
   - --build-arg
   - HTTPS_PROXY=http://proxy.company.example:3128
 ```
@@ -212,13 +212,13 @@ trust your CA.
 ## Remove it
 
 ```sh
-sudo systemctl disable --now vigitara vigitara-firewall vigitara-backup.timer
-sudo vigitara down --volumes                    # deletes all data for good
-sudo rm -r /opt/vigitara /etc/vigitara /usr/local/bin/vigitara /etc/sysctl.d/60-vigitara.conf
-sudo rm /etc/systemd/system/vigitara*
+sudo systemctl disable --now orisoc orisoc-firewall orisoc-backup.timer
+sudo orisoc down --volumes                    # deletes all data for good
+sudo rm -r /opt/orisoc /etc/orisoc /usr/local/bin/orisoc /etc/sysctl.d/60-orisoc.conf
+sudo rm /etc/systemd/system/orisoc*
 ```
 
-Copy `/etc/vigitara/backup-passphrase` first if you want to keep the backups in `/var/backups/vigitara`.
+Copy `/etc/orisoc/backup-passphrase` first if you want to keep the backups in `/var/backups/orisoc`.
 
 ## What was tested
 

@@ -141,7 +141,7 @@ function RoleDialog({ role, onClose }: { role: RoleInfo | null; onClose: () => v
         save.mutate();
       }}>
         <fieldset disabled={isFixed}>
-          {isFixed && <p className="hint">This role comes with Vigitara and cannot be changed.</p>}
+          {isFixed && <p className="hint">This role comes with OriSOC and cannot be changed.</p>}
           {!role && <Field label="Name" hint="Small letters, digits and dashes">{(id) => <input id={id} required pattern="[a-z][a-z0-9_\-]{1,39}" value={name} onChange={(e) => setName(e.target.value)} />}</Field>}
           <Field label="Description">{(id) => <input id={id} maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
           {Object.entries(PERMISSIONS).map(([group, items]) => (

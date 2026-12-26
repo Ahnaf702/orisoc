@@ -1,4 +1,4 @@
-name: vigitara
+name: orisoc
 
 x-ingest-connection: &ingest-connection
   CLICKHOUSE_HOST: clickhouse
@@ -85,7 +85,7 @@ x-logging: &logging
 # "migrate" builds this image. Several services that build the same image at the same time can
 # fail with "already exists".
 x-backend: &backend
-  image: vigitara-backend:${VIGITARA_VERSION:-latest}
+  image: orisoc-backend:${ORISOC_VERSION:-latest}
   logging: *logging
   pull_policy: never
   read_only: true
@@ -122,9 +122,9 @@ services:
     image: postgres:18-alpine
     logging: *logging
     environment:
-      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-vigitara_owner}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-orisoc_owner}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Missing in .env. Run ./scripts/init-env.sh --update}
-      POSTGRES_DB: vigitara
+      POSTGRES_DB: orisoc
     volumes:
       - postgres_data:/var/lib/postgresql
     networks: [data]
@@ -132,7 +132,7 @@ services:
     shm_size: 128m
     security_opt: ["no-new-privileges:true"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d vigitara"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d orisoc"]
       interval: 5s
       timeout: 3s
       retries: 30
@@ -149,7 +149,7 @@ services:
       <<: *clickhouse-connection
       CLICKHOUSE_ADMIN_USER: ${CLICKHOUSE_ADMIN_USER:-ch_admin}
       CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:?Create .env first, see README.md}
-      POSTGRES_ADMIN_USER: ${POSTGRES_ADMIN_USER:-vigitara_owner}
+      POSTGRES_ADMIN_USER: ${POSTGRES_ADMIN_USER:-orisoc_owner}
       POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Missing in .env. Run ./scripts/init-env.sh --update}
       COLD_STORAGE_AFTER_DAYS: ${COLD_STORAGE_AFTER_DAYS:-0}
     networks: [data]
@@ -205,7 +205,7 @@ services:
     networks: [data, syslog]
     mem_limit: 1g
     volumes:
-      - collector_spool:/var/lib/vigitara/spool
+      - collector_spool:/var/lib/orisoc/spool
       - ${CERTS_DIR:-./certs}:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-m", "app.siem.collector", "--check"]
@@ -247,7 +247,7 @@ services:
     mem_limit: 1g
     volumes:
       - ${CERTS_DIR:-./certs}:/certs:ro
-      - ${INPUT_SECRETS_DIR:-./secrets}:/run/vigitara-secrets:ro
+      - ${INPUT_SECRETS_DIR:-./secrets}:/run/orisoc-secrets:ro
       - ${IMPORT_DIR:-./import}:/import:ro
     healthcheck:
       test: ["CMD", "python", "-m", "app.siem.inputs", "--check"]
@@ -300,7 +300,7 @@ services:
     restart: unless-stopped
 
   frontend:
-    image: vigitara-frontend:${VIGITARA_VERSION:-latest}
+    image: orisoc-frontend:${ORISOC_VERSION:-latest}
     logging: *logging
     build: ./frontend
     ports:

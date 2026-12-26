@@ -3,7 +3,7 @@
 #   2. Give Vector's role s3:GetObject on the bucket, and sqs:ReceiveMessage, sqs:DeleteMessage
 #      and sqs:GetQueueAttributes on the queue.
 #   3. Put the key into /etc/vector/secrets.json, and run "vector validate".
-# Each file is one JSON object with a list "Records". Vigitara opens the list itself.
+# Each file is one JSON object with a list "Records". OriSOC opens the list itself.
 data_dir: /var/lib/vector
 
 # {"key": "esl_..."}, readable by the vector user only
@@ -24,7 +24,7 @@ sources:
       codec: bytes
 
 sinks:
-  vigitara:
+  orisoc:
     type: http
     inputs: [cloudtrail]
     uri: https://siem.company.example/api/v1/logs
@@ -48,4 +48,4 @@ sinks:
       when_full: block
     # For a private CA or a self-signed certificate:
     # tls:
-    #   ca_file: /etc/vector/vigitara-ca.crt
+    #   ca_file: /etc/vector/orisoc-ca.crt

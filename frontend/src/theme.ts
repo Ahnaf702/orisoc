@@ -1,5 +1,5 @@
 export type Theme = "dark" | "light";
-const KEY = "vigitara-theme";
+const KEY = "orisoc-theme";
 
 /** Dark is the default, because a security team looks at this screen all day and night. */
 export function savedTheme(): Theme {

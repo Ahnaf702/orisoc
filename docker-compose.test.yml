@@ -1,5 +1,5 @@
 # A throwaway ClickHouse and PostgreSQL for integration tests and benchmarks on this machine.
-name: vigitara-test
+name: orisoc-test
 
 services:
   clickhouse:
@@ -21,12 +21,12 @@ services:
     image: postgres:18-alpine
     command: ["-c", "fsync=off"]
     environment:
-      POSTGRES_USER: vigitara_owner
+      POSTGRES_USER: orisoc_owner
       POSTGRES_PASSWORD: test-only-password
-      POSTGRES_DB: vigitara
+      POSTGRES_DB: orisoc
     ports: ["127.0.0.1:15432:5432"]
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "vigitara_owner", "-d", "vigitara"]
+      test: ["CMD", "pg_isready", "-U", "orisoc_owner", "-d", "orisoc"]
       interval: 2s
       timeout: 2s
       retries: 30

@@ -345,7 +345,9 @@ def apply_storage(client: Client, s: AdminSettings) -> bool:
     return True
 
 
-LEGACY_ACCOUNTS = "eventscope_rw, eventscope_ro, eventscope_ai, eventscope_ingest"
+LEGACY_ACCOUNTS = ", ".join(
+    f"{name}_{role}" for name in ("eventscope", "vigitara") for role in ("rw", "ro", "ai", "ingest")
+)
 
 
 def provision(client: Client, settings: AdminSettings, slug: str) -> list[str]:
@@ -362,7 +364,7 @@ def main() -> int:
     settings = AdminSettings()
     client = connect(settings)
     done = {DEFAULT: provision(client, settings, DEFAULT)}
-    client.command(f"DROP USER IF EXISTS {LEGACY_ACCOUNTS}")  # names before version 0.3
+    client.command(f"DROP USER IF EXISTS {LEGACY_ACCOUNTS}")  # names of earlier versions
     with connect_postgres(settings) as connection:
         done["postgres"] = migrate_postgres(connection, settings)
     registry = TenantService(Database(settings))

@@ -40,7 +40,7 @@ class PlatformCollector(Collector):
             yield from self._families
 
     def _read(self) -> Iterator[Metric]:
-        ok = GaugeMetricFamily("vigitara_databases_up", "1 when both databases answer")
+        ok = GaugeMetricFamily("orisoc_databases_up", "1 when both databases answer")
         try:
             yield from self._platform()
             yield from self._tenants()
@@ -51,9 +51,9 @@ class PlatformCollector(Collector):
 
     def _platform(self) -> Iterator[Metric]:
         first = self.platform.services("default")
-        up = GaugeMetricFamily("vigitara_service_up", "1 when a service reports in time",
+        up = GaugeMetricFamily("orisoc_service_up", "1 when a service reports in time",
                                labels=["service", "instance"])  # fmt: skip
-        figures = GaugeMetricFamily("vigitara_service_figure", "Reported by the service itself",
+        figures = GaugeMetricFamily("orisoc_service_figure", "Reported by the service itself",
                                     labels=["service", "instance", "figure"])  # fmt: skip
         for state in first.soc.services():
             up.add_metric([state.service, state.instance], float(state.is_healthy))
@@ -62,7 +62,7 @@ class PlatformCollector(Collector):
                     figures.add_metric([state.service, state.instance, name], float(value))
         yield up
         yield figures
-        disk = GaugeMetricFamily("vigitara_clickhouse_disk_bytes", "Space on disks of ClickHouse",
+        disk = GaugeMetricFamily("orisoc_clickhouse_disk_bytes", "Space on disks of ClickHouse",
                                  labels=["disk", "kind"])  # fmt: skip
         for name, free, total in first.db.query(
             "SELECT name, free_space, total_space FROM system.disks", account="rw"
@@ -73,7 +73,7 @@ class PlatformCollector(Collector):
 
     def _tenants(self) -> Iterator[Metric]:
         def gauge(name: str, text: str, *labels: str) -> GaugeMetricFamily:
-            return GaugeMetricFamily(f"vigitara_{name}", text, labels=["tenant", *labels])
+            return GaugeMetricFamily(f"orisoc_{name}", text, labels=["tenant", *labels])
 
         events = gauge("events_last_5_minutes", "Security events stored in the last 5 minutes")
         delay = gauge("event_delay_seconds", "Median time between an event and its arrival")
@@ -135,10 +135,10 @@ class Metrics:
 
     def __init__(self) -> None:
         self.registry = CollectorRegistry()
-        self.requests = Counter("vigitara_http_requests", "Requests to the API",
+        self.requests = Counter("orisoc_http_requests", "Requests to the API",
                                 ["method", "route", "status"], registry=self.registry)  # fmt: skip
         self.duration = Histogram(
-            "vigitara_http_request_seconds", "Time to answer a request", ["route"],
+            "orisoc_http_request_seconds", "Time to answer a request", ["route"],
             buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 15, 60), registry=self.registry,
         )  # fmt: skip
 

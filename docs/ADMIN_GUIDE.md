@@ -22,11 +22,11 @@ disabled, not deleted, so that the audit log keeps its names.
 Locked out? Create another administrator on the server:
 
 ```sh
-sudo vigitara run --rm -it backend python -m app.cli.create_admin you@company.example "Your Name"
+sudo orisoc run --rm -it backend python -m app.cli.create_admin you@company.example "Your Name"
 ```
 
 There is no single sign-on and no second factor. Restrict who can reach the web app with
-`vigitara_web_networks`, or put a proxy with single sign-on in front of it.
+`orisoc_web_networks`, or put a proxy with single sign-on in front of it.
 
 ## Roles
 
@@ -47,13 +47,13 @@ Only administrators of the first tenant see Admin, Tenants. Each tenant is a sep
 sources, alerts, users, rules and cases.
 
 1. Register it, with a short name and, if you want, a limit of events per second.
-2. Create its databases on the server: `sudo vigitara run --rm migrate`.
+2. Create its databases on the server: `sudo orisoc run --rm migrate`.
 3. Switch to it at the top of the page, and create its first administrator under Admin.
 4. Add its log sources there. The sender's address or the key decides which tenant a log belongs to, so two
    tenants cannot use the same sender address.
 
 To delete a tenant with everything in it:
-`sudo vigitara run --rm migrate python -m app.cli.tenants remove NAME --delete-all-data`.
+`sudo orisoc run --rm migrate python -m app.cli.tenants remove NAME --delete-all-data`.
 
 ## Log sources
 
@@ -78,7 +78,7 @@ events wait in the collector's spool (1 GB) and are then lost.
 
 ```sh
 df -h /var/lib/docker
-sudo vigitara exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "
+sudo orisoc exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "
   SELECT source_name, formatReadableQuantity(count()) AS events, formatReadableSize(sum(length(raw))) AS text
   FROM analytics.security_events WHERE timestamp > now() - INTERVAL 1 DAY GROUP BY 1 ORDER BY count() DESC FORMAT Pretty"'
 ```
@@ -92,9 +92,9 @@ and then [cold storage](DEPLOYMENT_GUIDE.md#cold-storage).
 Under Log sources, Services shows if the collector and the detector are running. On the server:
 
 ```sh
-sudo vigitara ps
-sudo vigitara verify
-sudo vigitara logs --since 1h detector | grep ERROR
+sudo orisoc ps
+sudo orisoc verify
+sudo orisoc logs --since 1h detector | grep ERROR
 ```
 
 | Service | If it stops |
@@ -120,6 +120,6 @@ records but not change them.
 | Every | Do |
 |---|---|
 | Day | Look at silent sources, failing inputs and rules, and actions that wait for approval |
-| Week | Check that the backup ran: `systemctl status vigitara-backup` |
-| Month | `sudo apt upgrade`, and [upgrade](UPGRADING.md) Vigitara. Review accounts. |
+| Week | Check that the backup ran: `systemctl status orisoc-backup` |
+| Month | `sudo apt upgrade`, and [upgrade](UPGRADING.md) OriSOC. Review accounts. |
 | Three months | Restore a backup on a test machine. Review the rules with the analysts. |

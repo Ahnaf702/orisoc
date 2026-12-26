@@ -1,26 +1,26 @@
 - name: Look for a running installation
   ansible.builtin.stat:
-    path: "{{ vigitara_home }}/current"
-  register: vigitara_current
+    path: "{{ orisoc_home }}/current"
+  register: orisoc_current
 
 - name: Check that certificate and key come together
   ansible.builtin.assert:
-    that: (vigitara_tls_cert | length > 0) == (vigitara_tls_key | length > 0)
-    fail_msg: Set both vigitara_tls_cert and vigitara_tls_key, or neither.
+    that: (orisoc_tls_cert | length > 0) == (orisoc_tls_key | length > 0)
+    fail_msg: Set both orisoc_tls_cert and orisoc_tls_key, or neither.
 
 - name: Copy your certificate
   ansible.builtin.copy:
     src: "{{ item.src }}"
-    dest: "{{ vigitara_config }}/certs/{{ item.dest }}"
+    dest: "{{ orisoc_config }}/certs/{{ item.dest }}"
     owner: root
-    group: vigitara
+    group: orisoc
     mode: "0640"
   loop:
-    - {src: "{{ vigitara_tls_cert }}", dest: server.crt}
-    - {src: "{{ vigitara_tls_key }}", dest: server.key}
+    - {src: "{{ orisoc_tls_cert }}", dest: server.crt}
+    - {src: "{{ orisoc_tls_key }}", dest: server.key}
   loop_control:
     label: "{{ item.dest }}"
-  when: vigitara_tls_cert | length > 0
+  when: orisoc_tls_cert | length > 0
   notify: Restart services that read the certificate
 
 - name: Create a self-signed certificate
@@ -35,38 +35,38 @@
       - ec_paramgen_curve:prime256v1
       - -nodes
       - -days
-      - "{{ vigitara_self_signed_days }}"
+      - "{{ orisoc_self_signed_days }}"
       - -subj
-      - "/CN={{ vigitara_domain[:64] }}"
+      - "/CN={{ orisoc_domain[:64] }}"
       - -addext
-      - "subjectAltName={{ 'IP' if vigitara_domain is match('^[0-9.]+$') else 'DNS' }}:{{ vigitara_domain }}"
+      - "subjectAltName={{ 'IP' if orisoc_domain is match('^[0-9.]+$') else 'DNS' }}:{{ orisoc_domain }}"
       - -keyout
-      - "{{ vigitara_config }}/certs/server.key"
+      - "{{ orisoc_config }}/certs/server.key"
       - -out
-      - "{{ vigitara_config }}/certs/server.crt"
-    creates: "{{ vigitara_config }}/certs/server.crt"
-  when: vigitara_tls_cert | length == 0
+      - "{{ orisoc_config }}/certs/server.crt"
+    creates: "{{ orisoc_config }}/certs/server.crt"
+  when: orisoc_tls_cert | length == 0
   notify: Restart services that read the certificate
 
 - name: Look for the certificate
   ansible.builtin.stat:
-    path: "{{ vigitara_config }}/certs/server.key"
-  register: vigitara_key
+    path: "{{ orisoc_config }}/certs/server.key"
+  register: orisoc_key
 
 - name: Protect the certificate files
   ansible.builtin.file:
-    path: "{{ vigitara_config }}/certs/{{ item }}"
+    path: "{{ orisoc_config }}/certs/{{ item }}"
     owner: root
-    group: vigitara
+    group: orisoc
     mode: "0640"
   loop: [server.crt, server.key]
-  when: vigitara_key.stat.exists
+  when: orisoc_key.stat.exists
 
 # ClickHouse runs as user 101 and drops all groups, so it gets its own copy.
 - name: Copy the certificate for the port that collectors use
   ansible.builtin.copy:
-    src: "{{ vigitara_config }}/certs/server.{{ item }}"
-    dest: "{{ vigitara_config }}/certs/clickhouse.{{ item }}"
+    src: "{{ orisoc_config }}/certs/server.{{ item }}"
+    dest: "{{ orisoc_config }}/certs/clickhouse.{{ item }}"
     remote_src: true
     owner: "101"
     group: "101"
@@ -74,5 +74,5 @@
   loop: [crt, key]
   notify: Restart services that read the certificate
   when:
-    - vigitara_collector_networks | length > 0
-    - vigitara_key.stat.exists
+    - orisoc_collector_networks | length > 0
+    - orisoc_key.stat.exists

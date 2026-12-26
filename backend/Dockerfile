@@ -16,7 +16,7 @@ COPY backend/app ./app
 
 RUN groupadd --gid 10001 app \
     && useradd --system --uid 10001 --gid 10001 --no-create-home app \
-    && install -d -o app -g app -m 700 /var/lib/vigitara/spool
+    && install -d -o app -g app -m 700 /var/lib/orisoc/spool
 USER app
 
 EXPOSE 8000

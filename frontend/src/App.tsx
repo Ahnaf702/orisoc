@@ -103,7 +103,7 @@ export function App() {
     <SessionContext.Provider value={session.data}>
       <div className="shell">
         <nav className="rail" aria-label="Main">
-          <span className="brand"><Star />Vigitara</span>
+          <span className="brand"><Star />OriSOC</span>
           {tenants.length > 1 && (
             <select className="tenant" aria-label="Tenant" value={tenant || session.data.tenant?.slug} onChange={(e) => change(e.target.value)}>
               {tenants.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}

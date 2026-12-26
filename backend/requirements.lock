@@ -37,7 +37,7 @@ aiokafka==0.15.0 \
     --hash=sha256:e4979bc1335c1bd02d1ed71c5fd3d7eff58effc87f55cf081937f7b82594b54a \
     --hash=sha256:e726472daef51682b8e2045aab3cdcd68e4a0569492ddae91b162c39bbbb6682 \
     --hash=sha256:f208274b4e4e852bad1763fd3c62884673021513f080b736a01c119d4792c63a
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 annotated-doc==0.0.7 \
     --hash=sha256:0a30ef8f5322a4173720ae6712dc9a5e58f5a19868f3f167b4b5778db066c2b5 \
     --hash=sha256:6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6
@@ -56,7 +56,7 @@ anyio==4.16.0 \
 argon2-cffi==25.1.0 \
     --hash=sha256:694ae5cc8a42f4c4e2bf2ca0e64e51e23a040c6a517a85074683d3959e1346c1 \
     --hash=sha256:fdc8b074db390fccb6eb4a3604ae7231f219aa669a2652e0f20e16ba513d5741
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 argon2-cffi-bindings==26.2.0 \
     --hash=sha256:02086528488a85d374655e2f2f83fea03f49764587ac49d8e10bf6471df9f163 \
     --hash=sha256:0605c024d02be0896112f4dc90a896df69464c634ec578ef6b0fe6caf9777e69 \
@@ -386,7 +386,7 @@ clickhouse-connect==1.14.0 \
     --hash=sha256:fc374189a048a8dd3d2109837c3e5d781561dc3fffa98ae2044a6977a578b86e \
     --hash=sha256:fdb6036eef30928ca9f02dcde9fb22d85c89ed4cf9813dc17f234b0550783396 \
     --hash=sha256:ffd8f930d107ed406420c22c6d478b2bee526eeb254d1aa82d0983f8e8853eff
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 cloudpickle==3.1.3 \
     --hash=sha256:1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb \
     --hash=sha256:cbe9fde14429a5db009ea05ce94e5182cf998c97b96918d50c10f73f9c2f4f33
@@ -394,7 +394,7 @@ cloudpickle==3.1.3 \
 fastapi==0.168.4 \
     --hash=sha256:20f79c987662b83fffef28c71b4893335f5019638e05ab99d9da7c836bed107a \
     --hash=sha256:93a769d406576581ac037d6f4b6a16f065b6a010f4749175a11a20506cafaf66
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 fonttools==4.69.1 \
     --hash=sha256:017ef6361db599dd1f16c6508cc929607d690abdb66824997582819a21457b9d \
     --hash=sha256:02f39e7bafb18cdf77aa918501d8176c7abb085cf5caa8c6700daf37f80405a3 \
@@ -465,7 +465,7 @@ fonttools==4.69.1 \
 fpdf2==2.9.0 \
     --hash=sha256:af2e7e06a5a2f9e32e24b146b56f58166142dfff45f55370ab03bfac9c8e3e21 \
     --hash=sha256:e57f9eb183a61bbfc1a16ccb3eb68654f9ef3de0d9a78e37015a0df2eb29ab89
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 google-re2==1.1.20261208 \
     --hash=sha256:01d59589bef4dcae167c96407a14a354ba53e2e932bccd413bbd6845dd58a28d \
     --hash=sha256:047a9c9d109792dd8915747a4755c47c3d6ac3f18bdbe6cffaa614da4b091d67 \
@@ -513,7 +513,7 @@ google-re2==1.1.20261208 \
     --hash=sha256:e9bd795c66a26839c2c9bfe2a0b08b2d8a465de458244848fe8af21616cc742d \
     --hash=sha256:f24dc1cfa8e9835f3bbd2fdc5a7cb4c67ca6fec2538be6dd4f140ac4a34746c7 \
     --hash=sha256:f3629373308497ba713de096a6566de408d07d4993ce29323ce163b0ee1e344c
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 h11==0.16.0 \
     --hash=sha256:4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1 \
     --hash=sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86
@@ -527,7 +527,7 @@ httpcore==1.0.9 \
 httpx==0.29.0 \
     --hash=sha256:6734dcf742ced6e8018e45d3f9f7728975b6b3e1085a24f3e2c056069d858bd1 \
     --hash=sha256:700928ee6c1f4213795e67c47eba8f8553639069fea89199f71d654e38edc593
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 idna==3.22 \
     --hash=sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed \
     --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4
@@ -604,7 +604,7 @@ narwhals==2.31.0 \
 nats-py==2.17.0 \
     --hash=sha256:d231b0915567777e283b3553dbe6b35df450c9ffaba65c8a6ca11e6a622bcc07 \
     --hash=sha256:fc7d01f68957462220d6bdce310cad1707eeb5fbd369903d84217b18ea341c0e
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 numpy==2.5.5 \
     --hash=sha256:08f1b9abf1707fa89c125aaa17e78389c063fb20ce37a141b47821e996f4a1db \
     --hash=sha256:095113ee2ceab6a9501b184eff5ea806973d3a63d74a8cbc15e4911e754da9c1 \
@@ -767,11 +767,11 @@ pillow==13.0.0 \
 prometheus-client==0.27.0 \
     --hash=sha256:1698cdc725dec6256cc9e7080217907ac8dd6cc7fa580eefd11af72c9db10b78 \
     --hash=sha256:31d444c2b0ede36066a749b48b81cd7ef7f9243a0b3a8a13834f1dd51ffb78d0
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 psycopg==3.3.11 \
     --hash=sha256:4def5804265c295cf4ceb25687864f9e1dcb10960d2aa3696f00976e8c4583c4 \
     --hash=sha256:df7bcaeacddfe33dd05bf8d83b1ea575af3a1f79346f6a675f5f78d32eccc94e
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 psycopg-binary==3.3.11 ; implementation_name != 'pypy' \
     --hash=sha256:011b6388694bc9ce869f086eeebe40a961a5f3c76d8aba04f8c9aabda19ae79a \
     --hash=sha256:01c7243a370fcfe2b09548a455c5267c1fa8bbabf9cb329c251ac3a6a8639a5e \
@@ -852,7 +852,7 @@ pydantic==2.14.4 \
     --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc \
     --hash=sha256:7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba
     # via
-    #   vigitara-backend (pyproject.toml)
+    #   orisoc-backend (pyproject.toml)
     #   fastapi
     #   pydantic-settings
 pydantic-core==2.50.5 \
@@ -1000,15 +1000,15 @@ pydantic-core==2.50.5 \
 pydantic-settings==2.16.4 \
     --hash=sha256:4847e7bee4579e8cc3c74beb22e462807270811e6aaadb4d07271a481e9daa75 \
     --hash=sha256:673acf91cd87e608bdebb9fe45796ba643714357299f9484642d5601b145b508
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 pyjwt==2.15.1 \
     --hash=sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193 \
     --hash=sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 pymysql==1.2.4 \
     --hash=sha256:491558165b8e11f3644c5f9cfb30cc9c9111ffd54e53d3aa91b9a0a20be2294f \
     --hash=sha256:e169bed906168fffd0088925f45b3df024c2775c6fd128da0df773d47c458840
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 python-dotenv==1.2.4 \
     --hash=sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc \
     --hash=sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0
@@ -1016,10 +1016,10 @@ python-dotenv==1.2.4 \
 python-multipart==0.0.37 \
     --hash=sha256:d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd \
     --hash=sha256:fb853e2f2e160cd6139a296c638bb656ab78c5fd37ae07b73e50801b7d936808
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 pyvmomi==9.1.2.0 \
     --hash=sha256:530c872550c68776498b63c382214fc36d5cf4b8af4053ca96cf266feec415b0
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 pyyaml==6.0.5 \
     --hash=sha256:00c1e74dbc5ce2b78be70ec547d311b31b7598f8eb5b0375a5925431f7e6e71b \
     --hash=sha256:01bc28a0460b74fb5125d953cb8fcbccb5ecf56e8d8774d9f0f9e9e366181fb5 \
@@ -1096,7 +1096,7 @@ pyyaml==6.0.5 \
     --hash=sha256:f647603562ec4d26b4a0af1d4126809e9e5ab876664d187d1fc0021fa75a9ff9 \
     --hash=sha256:f7e4db8e8cc1b38cdbf6cc86f0908b3c274fa72c069ddd883eccd85161d79cc2 \
     --hash=sha256:ffdb7956c5bca882b520fa9c5a1e48393211028b32bd2220b10f26d001d7ae03
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 scikit-learn==1.10.0 \
     --hash=sha256:0311f893b52a4938d38ee9767c0ccd64ccd853a22aae1fae7f18fec3885fce7a \
     --hash=sha256:107daab55174521b4d010aff543b2e077e1de4998e4b633e506324578a3d4cbc \
@@ -1135,7 +1135,7 @@ scikit-learn==1.10.0 \
     --hash=sha256:f17b47dbd1c8c88894e99a5ab13e9a465d42270becfa783ab7de8ed8c5031ae1 \
     --hash=sha256:f7abc316addbff8ca0f873f860b778f39d2bfb8c277ef01a8de51cd8cc283e67 \
     --hash=sha256:ff08ed42d77bb77d4ddd5287886e22e5f7680387e468ed6cd36bb74dccbaf6b8
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 scipy==1.18.1 \
     --hash=sha256:011413b7426b75012840e35649e00fe0a2c3bae89fed433876e3a99251572efc \
     --hash=sha256:0ac49ea97594532dd44b7136094d35f5440fa06e6d9c6384a74c01764df388c5 \
@@ -1202,7 +1202,7 @@ scipy==1.18.1 \
 sqlglot==30.41.0 \
     --hash=sha256:82c34854caa8a70e8d7eb0527fed35a093a0625caa88537dee4ef9bee3d82fec \
     --hash=sha256:fe974bf4560d68a748c2defe14eba2873af6308a16fb43aa482d7539d86ae502
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)
 starlette==1.11.2 \
     --hash=sha256:1b1fea89bb142be4c71d5f5570ad4f113a418c5909c5bb351a69a041a4cd89dc \
     --hash=sha256:90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1
@@ -1245,4 +1245,4 @@ urllib3==2.8.1 \
 uvicorn==0.58.0 \
     --hash=sha256:438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e \
     --hash=sha256:fa388b2da85283ab6fe2d656cff2c5e067c510b10db907ef71b5903deca4c62f
-    # via vigitara-backend (pyproject.toml)
+    # via orisoc-backend (pyproject.toml)

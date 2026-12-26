@@ -1,6 +1,6 @@
-# Vigitara
+# OriSOC
 
-**An AI-powered SOC and SIEM that you host yourself.** Vigitara collects logs, brings them into one language,
+**An AI-powered SOC and SIEM that you host yourself.** OriSOC collects logs, brings them into one language,
 finds attacks across all of them, and guides analysts from the alert to the closed case. Every score,
 summary and answer shows the events behind it.
 
@@ -39,7 +39,7 @@ days of business events.
 | `analyst@example.com` | analyst | Alerts, cases, logs, hunting, assets, and asking for response actions |
 | `admin@example.com` | admin | Also rules, sources, inputs, approvals, users, roles, tenants and the audit log |
 
-All three use the password `vigitara-demo`. These are public credentials: the API refuses to start with
+All three use the password `orisoc-demo`. These are public credentials: the API refuses to start with
 them when `APP_ENV=production`.
 
 `python3 scripts/smoke_test.py` checks the running stack from the outside.
@@ -48,7 +48,7 @@ them when `APP_ENV=production`.
 
 ```sh
 cd ansible
-nano inventory/group_vars/local.yml   # vigitara_domain, vigitara_admin_email
+nano inventory/group_vars/local.yml   # orisoc_domain, orisoc_admin_email
 sudo ./install.sh
 ```
 

@@ -23,11 +23,11 @@ Checksums inside the file and next to it show damage.
 
 ## Make a backup
 
-An Ansible installation does it every night at 02:30, and keeps 14 days in `/var/backups/vigitara`.
+An Ansible installation does it every night at 02:30, and keeps 14 days in `/var/backups/orisoc`.
 
 ```sh
-sudo vigitara backup                    # now
-systemctl list-timers vigitara-backup   # when is the next one?
+sudo orisoc backup                    # now
+systemctl list-timers orisoc-backup   # when is the next one?
 ansible-playbook -i inventory/hosts.ini playbooks/backup.yml -e backup_to=/mnt/safe   # and copy it here
 ```
 
@@ -42,11 +42,11 @@ cold storage is copied too. With terabytes, use
 
 ## The passphrase
 
-Ansible creates it in `/etc/vigitara/backup-passphrase`. **Without it, nobody can open a backup, and it
+Ansible creates it in `/etc/orisoc/backup-passphrase`. **Without it, nobody can open a backup, and it
 is not part of any backup.** Copy it into your password manager today:
 
 ```sh
-sudo cat /etc/vigitara/backup-passphrase
+sudo cat /etc/orisoc/backup-passphrase
 ```
 
 ## Restore
@@ -54,13 +54,13 @@ sudo cat /etc/vigitara/backup-passphrase
 Test the file first. This changes nothing:
 
 ```sh
-sudo vigitara restore /var/backups/vigitara/vigitara-20261225T023000Z.tar.gpg --check
+sudo orisoc restore /var/backups/orisoc/orisoc-20261225T023000Z.tar.gpg --check
 ```
 
 Then restore it:
 
 ```sh
-sudo vigitara restore /var/backups/vigitara/vigitara-20261225T023000Z.tar.gpg
+sudo orisoc restore /var/backups/orisoc/orisoc-20261225T023000Z.tar.gpg
 ```
 
 The script stops the web app, the detector and the inputs, and replaces all data. The data from before
@@ -75,7 +75,7 @@ the backup and the start of the restore is gone.
 
    ```sh
    ansible-playbook -i inventory/hosts.ini playbooks/restore.yml -e upload=true \
-     -e backup_file=/mnt/safe/vigitara-....tar.gpg -e passphrase_file=/root/old-passphrase -e confirm=yes
+     -e backup_file=/mnt/safe/orisoc-....tar.gpg -e passphrase_file=/root/old-passphrase -e confirm=yes
    ```
 
    The new server has its own database passwords, and the restore keeps them.
@@ -106,22 +106,22 @@ If the machine was turned off during a restore, the earlier data is still there,
 end with `_before_restore`. Look at them:
 
 ```sh
-sudo vigitara up -d clickhouse postgres
-sudo vigitara exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "SHOW DATABASES"'
-sudo vigitara exec postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "SELECT datname FROM pg_database"'
+sudo orisoc up -d clickhouse postgres
+sudo orisoc exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "SHOW DATABASES"'
+sudo orisoc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "SELECT datname FROM pg_database"'
 ```
 
 For each of them, drop the incomplete database, and give the earlier one its name back. For the first
 tenant and PostgreSQL:
 
 ```sh
-sudo vigitara exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --multiquery --query "
+sudo orisoc exec clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --multiquery --query "
   DROP DATABASE IF EXISTS analytics SYNC; RENAME DATABASE analytics_before_restore TO analytics;
   DROP DATABASE IF EXISTS app SYNC;       RENAME DATABASE app_before_restore TO app;"'
-sudo vigitara exec postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres \
-  -c "DROP DATABASE IF EXISTS vigitara" -c "ALTER DATABASE vigitara_before_restore RENAME TO vigitara"'
-sudo vigitara run --rm migrate
-sudo vigitara up -d
+sudo orisoc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres \
+  -c "DROP DATABASE IF EXISTS orisoc" -c "ALTER DATABASE orisoc_before_restore RENAME TO orisoc"'
+sudo orisoc run --rm migrate
+sudo orisoc up -d
 ```
 
 Leave out every line whose `_before_restore` database does not exist: it was not replaced yet. Then you

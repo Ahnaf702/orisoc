@@ -16,7 +16,7 @@
 - name: Copy the CA certificate
   ansible.builtin.copy:
     src: "{{ forwarder_ca_cert }}"
-    dest: /etc/ssl/certs/vigitara-ca.pem
+    dest: /etc/ssl/certs/orisoc-ca.pem
     owner: root
     group: root
     mode: "0644"
@@ -26,7 +26,7 @@
 - name: Send the logs
   ansible.builtin.template:
     src: rsyslog.conf.j2
-    dest: /etc/rsyslog.d/60-vigitara.conf
+    dest: /etc/rsyslog.d/60-orisoc.conf
     owner: root
     group: root
     mode: "0644"

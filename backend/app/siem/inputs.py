@@ -155,7 +155,7 @@ class KafkaInput(Input):
     class Settings(Common):
         brokers: list[Host] = Field(min_length=1, max_length=20)
         topic: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,249}$")
-        group: str = Field(default="vigitara", pattern=r"^[A-Za-z0-9_.-]{1,200}$")
+        group: str = Field(default="orisoc", pattern=r"^[A-Za-z0-9_.-]{1,200}$")
         security: Literal["plaintext", "ssl", "sasl_ssl"] = "plaintext"
         username: str = Field(default="", max_length=200)
         password_file: SecretName = ""
@@ -238,7 +238,7 @@ class NatsInput(Input):
         )
         stream: str = Field(pattern=r"^[A-Za-z0-9_-]{1,200}$")
         subject: str = Field(pattern=r"^[A-Za-z0-9_.*>-]{1,250}$")
-        consumer: str = Field(default="vigitara", pattern=r"^[A-Za-z0-9_-]{1,200}$")
+        consumer: str = Field(default="orisoc", pattern=r"^[A-Za-z0-9_-]{1,200}$")
         username: str = Field(default="", max_length=200)
         password_file: SecretName = ""
         interval_seconds: int = Field(default=5, ge=5, le=3600)

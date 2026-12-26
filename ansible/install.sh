@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install or upgrade Vigitara on this Ubuntu server.
+# Install or upgrade OriSOC on this Ubuntu server.
 #
 #   nano inventory/group_vars/all.yml     # change the values
 #   sudo ./install.sh                # further arguments go to ansible-playbook

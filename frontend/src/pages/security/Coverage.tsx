@@ -53,7 +53,7 @@ export function Coverage() {
     <>
       <p className="hint">
         {covered} techniques have at least one rule that is turned on. A rule covers some ways to use a technique, not all. This page lists the techniques that
-        Vigitara knows about. MITRE describes several hundred more, and <Link to="/hunting">hunting</Link> is the way to look for those.
+        OriSOC knows about. MITRE describes several hundred more, and <Link to="/hunting">hunting</Link> is the way to look for those.
       </p>
       <div className="matrix">
         {Object.entries(tactics).map(([key, label]) => (

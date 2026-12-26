@@ -3,7 +3,7 @@ defaults:
   sources: [windows, linux, microsoft_cloud, okta]
   event: {category: identity, outcome: success, user: alice, target_user: newuser, host: dc01}
 rules:
-  - id: VGT-IDEN-001
+  - id: ORI-IDEN-001
     name: New account added to a group
     severity: high
     confidence: 70
@@ -18,7 +18,7 @@ rules:
         - [{action: account_created}, {after: 300, action: group_member_added, severity: high}]
       quiet:
         - [{action: account_created}, {after: 300, action: group_member_added, severity: low}]
-  - id: VGT-IDEN-002
+  - id: ORI-IDEN-002
     name: Member added to a privileged group
     severity: high
     confidence: 75
@@ -34,7 +34,7 @@ rules:
         - [{source_type: windows, action: group_member_added, severity: high}]
       quiet:
         - [{source_type: windows, action: group_member_added, severity: low}]
-  - id: VGT-IDEN-003
+  - id: ORI-IDEN-003
     name: Account created and deleted within a day
     severity: high
     confidence: 75
@@ -49,7 +49,7 @@ rules:
         - [{action: account_created}, {after: 7200, action: account_deleted}]
       quiet:
         - [{action: account_deleted}, {after: 7200, action: account_created}]
-  - id: VGT-IDEN-004
+  - id: ORI-IDEN-004
     name: Many accounts changed by one person
     severity: medium
     confidence: 60
@@ -64,7 +64,7 @@ rules:
         - [{action: account_deleted, repeat: 20, every: 10, vary: target_user}]
       quiet:
         - [{action: account_changed, repeat: 40, every: 10}]
-  - id: VGT-IDEN-005
+  - id: ORI-IDEN-005
     name: Local account created on a server
     severity: medium
     confidence: 60
@@ -80,7 +80,7 @@ rules:
         - [{source_type: linux, action: account_created}]
       quiet:
         - [{source_type: windows, action: account_created}]
-  - id: VGT-IDEN-006
+  - id: ORI-IDEN-006
     name: Account added to the sudo group
     severity: high
     confidence: 75
@@ -96,7 +96,7 @@ rules:
         - [{source_type: linux, action: group_member_added, fields: {group: sudo}}]
       quiet:
         - [{source_type: linux, action: group_member_added, fields: {group: video}}]
-  - id: VGT-IDEN-007
+  - id: ORI-IDEN-007
     name: Password of an administrator reset by another user
     severity: medium
     confidence: 60
@@ -112,7 +112,7 @@ rules:
         - [{source_type: windows, event_code: "4724", action: password_changed, target_user: administrator}]
       quiet:
         - [{source_type: windows, event_code: "4723", action: password_changed, target_user: administrator}]
-  - id: VGT-IDEN-008
+  - id: ORI-IDEN-008
     name: Repeated failures to gain higher rights
     severity: medium
     confidence: 65

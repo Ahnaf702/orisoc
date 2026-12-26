@@ -12,7 +12,7 @@ Outside production, an interactive version is at `/api/docs`, and the OpenAPI fi
 ```sh
 SIEM=http://127.0.0.1:8080
 TOKEN=$(curl -s "$SIEM/api/v1/auth/token" -H 'Content-Type: application/json' \
-  -d '{"email": "analyst@example.com", "password": "vigitara-demo"}' | jq -r .access_token)
+  -d '{"email": "analyst@example.com", "password": "orisoc-demo"}' | jq -r .access_token)
 
 curl -s "$SIEM/api/v1/alerts?status=new&severity=critical" -H "Authorization: Bearer $TOKEN" | jq
 ```
@@ -22,7 +22,7 @@ a role of its own for each script. There are no other machine keys, apart from t
 sources, which can only add logs.
 
 **Tenants.** A user belongs to one tenant, and every request stays in it. Administrators of the
-first tenant can add the header `X-Vigitara-Tenant: name` to work in another one. Everybody else gets
+first tenant can add the header `X-OriSOC-Tenant: name` to work in another one. Everybody else gets
 403 for it, and the attempt is in the audit log.
 
 ## Send logs
@@ -33,7 +33,7 @@ curl "$SIEM/api/v1/logs" -H "Authorization: Bearer $SOURCE_KEY" -H 'Idempotency-
 ```
 
 The body is one JSON object, a list, one object per line, XML, or plain log lines, also packed with
-gzip. The key can also be in the header `X-Vigitara-Key`. A request that is repeated with the same
+gzip. The key can also be in the header `X-OriSOC-Key`. A request that is repeated with the same
 `Idempotency-Key` is stored once.
 
 ## Search

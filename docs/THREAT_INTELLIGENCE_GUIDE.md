@@ -37,7 +37,7 @@ The page Threat intelligence shows the number of indicators per list, the state 
 is wrong with a feed. Every look-up is in the audit log.
 
 Phishing, ransomware, command and control, or the name of a group are words in the description or the labels
-of an indicator. Vigitara shows them and can search for them. It has no database of threat actors of its
+of an indicator. OriSOC shows them and can search for them. It has no database of threat actors of its
 own: that is what OpenCTI is for.
 
 ## Your own lists
@@ -64,7 +64,7 @@ OPENCTI_URL=https://opencti.company.example
 OPENCTI_TOKEN=...
 ```
 
-Create a user for Vigitara in OpenCTI with read access to the knowledge base, and use its token.
+Create a user for OriSOC in OpenCTI with read access to the knowledge base, and use its token.
 
 - **Sync.** Every `OPENCTI_SYNC_MINUTES` (60), STIX indicators with a score of at least
   `OPENCTI_MIN_SCORE` (50) are copied into the indicator list, up to `OPENCTI_MAX_INDICATORS`. After the

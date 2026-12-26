@@ -1,13 +1,13 @@
 - name: Look for a running installation
   ansible.builtin.stat:
-    path: "{{ vigitara_home }}/current"
-  register: vigitara_current
+    path: "{{ orisoc_home }}/current"
+  register: orisoc_current
 
 # init-env.sh and the list of settings are kept outside of the releases, because the settings
 # exist before the first release does.
 - name: Create the folder for the list of settings
   ansible.builtin.file:
-    path: "{{ vigitara_config }}/template/scripts"
+    path: "{{ orisoc_config }}/template/scripts"
     state: directory
     owner: root
     group: root
@@ -16,7 +16,7 @@
 - name: Copy the list of settings
   ansible.builtin.copy:
     src: "{{ role_path }}/../../../{{ item.src }}"
-    dest: "{{ vigitara_config }}/template/{{ item.src }}"
+    dest: "{{ orisoc_config }}/template/{{ item.src }}"
     owner: root
     group: root
     mode: "{{ item.mode }}"
@@ -29,77 +29,77 @@
 # Secrets are created on the server and stay there. Ansible never reads them back.
 - name: Create the settings file, and add settings that this version introduced
   ansible.builtin.command:
-    argv: ["{{ vigitara_config }}/template/scripts/init-env.sh", --update]
+    argv: ["{{ orisoc_config }}/template/scripts/init-env.sh", --update]
   environment:
-    ENV_FILE: "{{ vigitara_config }}/vigitara.env"
-  register: vigitara_env
-  changed_when: vigitara_env.stdout is search("Added |Created ")
+    ENV_FILE: "{{ orisoc_config }}/orisoc.env"
+  register: orisoc_env
+  changed_when: orisoc_env.stdout is search("Added |Created ")
 
 - name: Look for the settings file
   ansible.builtin.stat:
-    path: "{{ vigitara_config }}/vigitara.env"
-  register: vigitara_env_file
+    path: "{{ orisoc_config }}/orisoc.env"
+  register: orisoc_env_file
 
 - name: Check the names of your settings
   ansible.builtin.assert:
     that: item is match("^[A-Z][A-Z0-9_]+$")
     fail_msg: "{{ item }} is not the name of a setting in .env.example."
     quiet: true
-  loop: "{{ (vigitara_settings.keys() | list) + (vigitara_secret_settings.keys() | list) }}"
+  loop: "{{ (orisoc_settings.keys() | list) + (orisoc_secret_settings.keys() | list) }}"
 
 - name: Set the values
   ansible.builtin.lineinfile:
-    path: "{{ vigitara_config }}/vigitara.env"
+    path: "{{ orisoc_config }}/orisoc.env"
     regexp: "^{{ item.key }}="
     line: "{{ item.key }}={{ item.value if item.value is not boolean else item.value | string | lower }}"
     owner: root
     group: root
     mode: "0600"
-  loop: "{{ (vigitara_managed | combine(vigitara_settings, vigitara_secret_settings)) | dict2items }}"
+  loop: "{{ (orisoc_managed | combine(orisoc_settings, orisoc_secret_settings)) | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
-  no_log: "{{ item.key is search('KEY|TOKEN|SECRET|PASSWORD|WEBHOOK') or item.key in vigitara_secret_settings }}"
-  when: vigitara_env_file.stat.exists  # a first run with --check has not created it
+  no_log: "{{ item.key is search('KEY|TOKEN|SECRET|PASSWORD|WEBHOOK') or item.key in orisoc_secret_settings }}"
+  when: orisoc_env_file.stat.exists  # a first run with --check has not created it
   vars:
-    vigitara_managed:
+    orisoc_managed:
       COMPOSE_FILE: "{{ (['docker-compose.yml', 'docker-compose.tls.yml']
-        + (['docker-compose.remote.yml'] if vigitara_collector_networks else []) + vigitara_compose_files) | join(':') }}"
-      COMPOSE_PROFILES: "{{ 'monitoring' if vigitara_monitoring else '' }}"
-      APP_ENV: "{{ 'development' if vigitara_demo else 'production' }}"
+        + (['docker-compose.remote.yml'] if orisoc_collector_networks else []) + orisoc_compose_files) | join(':') }}"
+      COMPOSE_PROFILES: "{{ 'monitoring' if orisoc_monitoring else '' }}"
+      APP_ENV: "{{ 'development' if orisoc_demo else 'production' }}"
       COOKIE_SECURE: true
-      SEED_DEMO_USERS: "{{ vigitara_demo }}"
-      SEED_SAMPLE_DATA: "{{ vigitara_demo }}"
-      PUBLIC_URL: "https://{{ vigitara_domain }}{{ '' if vigitara_https_port | int == 443 else ':' ~ vigitara_https_port }}"
+      SEED_DEMO_USERS: "{{ orisoc_demo }}"
+      SEED_SAMPLE_DATA: "{{ orisoc_demo }}"
+      PUBLIC_URL: "https://{{ orisoc_domain }}{{ '' if orisoc_https_port | int == 443 else ':' ~ orisoc_https_port }}"
       HTTP_BIND: 0.0.0.0
-      HTTP_PORT: "{{ vigitara_http_port }}"
-      HTTPS_PORT: "{{ vigitara_https_port }}"
+      HTTP_PORT: "{{ orisoc_http_port }}"
+      HTTPS_PORT: "{{ orisoc_https_port }}"
       SYSLOG_BIND: 0.0.0.0
-      SYSLOG_PORT: "{{ vigitara_syslog_port }}"
-      SYSLOG_TLS_PORT: "{{ vigitara_syslog_tls_port }}"
-      FLOW_PORT: "{{ vigitara_flow_port }}"
-      SFLOW_PORT: "{{ vigitara_sflow_port }}"
-      SNMP_TRAP_PORT: "{{ vigitara_snmp_trap_port }}"
-      CERTS_DIR: "{{ vigitara_config }}/certs"
+      SYSLOG_PORT: "{{ orisoc_syslog_port }}"
+      SYSLOG_TLS_PORT: "{{ orisoc_syslog_tls_port }}"
+      FLOW_PORT: "{{ orisoc_flow_port }}"
+      SFLOW_PORT: "{{ orisoc_sflow_port }}"
+      SNMP_TRAP_PORT: "{{ orisoc_snmp_trap_port }}"
+      CERTS_DIR: "{{ orisoc_config }}/certs"
       SYSLOG_TLS_CERT: /certs/server.crt
       SYSLOG_TLS_KEY: /certs/server.key
-      INPUT_SECRETS_DIR: "{{ vigitara_config }}/secrets"
-      IMPORT_DIR: "{{ vigitara_data }}/import"
-      CLICKHOUSE_BIND: "{{ vigitara_internal_address if vigitara_collector_networks else '' }}"
-      CLICKHOUSE_TLS_PORT: "{{ vigitara_clickhouse_port }}"
-      BACKUP_PASSPHRASE_FILE: "{{ (vigitara_config ~ '/backup-passphrase') if vigitara_backup_encrypt else '' }}"
+      INPUT_SECRETS_DIR: "{{ orisoc_config }}/secrets"
+      IMPORT_DIR: "{{ orisoc_data }}/import"
+      CLICKHOUSE_BIND: "{{ orisoc_internal_address if orisoc_collector_networks else '' }}"
+      CLICKHOUSE_TLS_PORT: "{{ orisoc_clickhouse_port }}"
+      BACKUP_PASSPHRASE_FILE: "{{ (orisoc_config ~ '/backup-passphrase') if orisoc_backup_encrypt else '' }}"
 
-- name: Install the vigitara command
+- name: Install the orisoc command
   ansible.builtin.template:
-    src: vigitara.sh.j2
-    dest: /usr/local/bin/vigitara
+    src: orisoc.sh.j2
+    dest: /usr/local/bin/orisoc
     owner: root
     group: root
     mode: "0755"
 
 - name: Install the service
   ansible.builtin.template:
-    src: vigitara.service.j2
-    dest: /etc/systemd/system/vigitara.service
+    src: orisoc.service.j2
+    dest: /etc/systemd/system/orisoc.service
     owner: root
     group: root
     mode: "0644"

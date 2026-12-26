@@ -212,7 +212,7 @@ class Investigator:
             subject=subject, observations=self._of_alerts(alerts),
             hypotheses=self._hypotheses(alerts), recommendations=self._advice(alerts),
             limits=[
-                "Only events that reached Vigitara and are still stored are counted.",
+                "Only events that reached OriSOC and are still stored are counted.",
                 "Hypotheses come from the ATT&CK techniques of the rules, not from proof.",
             ],
         )  # fmt: skip

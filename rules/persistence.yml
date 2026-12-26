@@ -3,7 +3,7 @@ defaults:
   sources: [windows]
   event: {category: configuration, outcome: success, host: ws-021, user: alice, source_type: windows}
 rules:
-  - id: VGT-PERS-001
+  - id: ORI-PERS-001
     name: New Windows service
     severity: low
     confidence: 50
@@ -19,7 +19,7 @@ rules:
         - [{action: service_installed}]
       quiet:
         - [{action: task_created}]
-  - id: VGT-PERS-002
+  - id: ORI-PERS-002
     name: Service that starts a command interpreter
     severity: critical
     confidence: 90
@@ -34,7 +34,7 @@ rules:
         - [{action: service_installed, command_line: '%COMSPEC% /b /c start /b /min powershell -nop'}]
       quiet:
         - [{action: service_installed, command_line: 'C:\Program Files\Agent\agent.exe'}]
-  - id: VGT-PERS-003
+  - id: ORI-PERS-003
     name: Remote execution with PsExec
     severity: high
     confidence: 80
@@ -49,7 +49,7 @@ rules:
         - [{action: service_installed, command_line: '%SystemRoot%\PSEXESVC.exe'}]
       quiet:
         - [{action: service_installed, command_line: 'C:\Windows\system32\svchost.exe -k x'}]
-  - id: VGT-PERS-004
+  - id: ORI-PERS-004
     name: Program added to autostart
     severity: medium
     confidence: 60
@@ -65,7 +65,7 @@ rules:
         - [{action: registry_changed, process: a.exe, file_path: 'HKU\S-1\Software\Microsoft\Windows\CurrentVersion\Run\upd', command_line: 'C:\Users\alice\AppData\a.exe'}]
       quiet:
         - [{action: registry_changed, process: setup.exe, file_path: 'HKLM\Software\Microsoft\Windows\CurrentVersion\Run\x', command_line: 'C:\Program Files\X\x.exe'}]
-  - id: VGT-PERS-005
+  - id: ORI-PERS-005
     name: Suspicious scheduled task
     severity: high
     confidence: 75
@@ -80,7 +80,7 @@ rules:
         - [{action: process_start, process: schtasks.exe, command_line: 'schtasks /create /tn upd /tr "powershell -w hidden -f C:\Users\Public\a.ps1" /sc minute'}]
       quiet:
         - [{action: process_start, process: schtasks.exe, command_line: schtasks /query}]
-  - id: VGT-PERS-006
+  - id: ORI-PERS-006
     name: Scheduled task created
     severity: low
     confidence: 45
@@ -96,7 +96,7 @@ rules:
         - [{action: task_created}]
       quiet:
         - [{action: task_created, source_type: linux}]
-  - id: VGT-PERS-007
+  - id: ORI-PERS-007
     name: Cron job or systemd unit changed from the command line
     severity: medium
     confidence: 55
@@ -113,7 +113,7 @@ rules:
         - [{source_type: linux, action: privilege_use, command_line: /usr/bin/tee /etc/cron.d/upd}]
       quiet:
         - [{source_type: linux, action: privilege_use, command_line: systemctl status nginx}]
-  - id: VGT-PERS-008
+  - id: ORI-PERS-008
     name: SSH key added from the command line
     severity: high
     confidence: 65
@@ -129,7 +129,7 @@ rules:
         - [{source_type: linux, action: process_start, command_line: tee -a /root/.ssh/authorized_keys}]
       quiet:
         - [{source_type: linux, action: process_start, command_line: ls /root/.ssh}]
-  - id: VGT-PERS-009
+  - id: ORI-PERS-009
     name: Accessibility program replaced
     severity: critical
     confidence: 90
@@ -144,7 +144,7 @@ rules:
         - [{action: registry_changed, process: reg.exe, file_path: 'HKLM\...\Image File Execution Options\sethc.exe\Debugger'}]
       quiet:
         - [{action: file_changed, process: tiworker.exe, file_path: 'C:\Windows\System32\sethc.exe'}]
-  - id: VGT-PERS-010
+  - id: ORI-PERS-010
     name: File written to the startup folder
     severity: medium
     confidence: 65

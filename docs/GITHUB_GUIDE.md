@@ -13,7 +13,7 @@ From the zip file to a private repository with automatic checks. It takes about 
 - [Use the private repository on a server](#use-the-private-repository-on-a-server)
 - [If something goes wrong](#if-something-goes-wrong)
 
-The examples use the account `Ahnaf702` and the name `vigitara`. Replace them if yours differ.
+The examples use the account `Ahnaf702` and the name `orisoc`. Replace them if yours differ.
 
 ## 1. Prepare your computer
 
@@ -33,8 +33,8 @@ To keep your address private, use the `...@users.noreply.github.com` address fro
 ## 2. Unpack and look
 
 ```sh
-unzip vigitara.zip
-cd vigitara
+unzip orisoc.zip
+cd orisoc
 git status          # On branch main, nothing to commit, working tree clean
 git log --oneline | head
 ```
@@ -46,7 +46,7 @@ commit of your own instead:**
 rm -rf .git
 git init -b main
 git add .
-git commit -m "Vigitara 0.3.0"
+git commit -m "OriSOC 0.3.0"
 ```
 
 On Windows, first run `git config --global core.autocrlf input`, or the shell scripts stop working on Linux.
@@ -72,14 +72,14 @@ repository. Replace it at its source.
 
 ```sh
 gh auth login --scopes workflow          # choose GitHub.com, HTTPS, and the browser
-gh repo create Ahnaf702/vigitara --private --source=. --remote=origin --push
+gh repo create Ahnaf702/orisoc --private --source=. --remote=origin --push
 ```
 
 `workflow` is needed because the project contains a pipeline in `.github/workflows`.
 
 **The way without the CLI:**
 
-1. Open <https://github.com/new>. Owner `Ahnaf702`, name `vigitara`, visibility **Private**. Do not add a README,
+1. Open <https://github.com/new>. Owner `Ahnaf702`, name `orisoc`, visibility **Private**. Do not add a README,
    a .gitignore or a license, because the project has them. Select Create repository.
 2. Create a key for your computer, if you have none, and add the public part under GitHub, Settings, SSH and
    GPG keys:
@@ -93,7 +93,7 @@ gh repo create Ahnaf702/vigitara --private --source=. --remote=origin --push
 3. Upload:
 
    ```sh
-   git remote add origin git@github.com:Ahnaf702/vigitara.git
+   git remote add origin git@github.com:Ahnaf702/orisoc.git
    git push -u origin main
    ```
 
@@ -133,9 +133,9 @@ addresses of your company or customers, and think about whether attackers should
 ## 7. Create a release
 
 ```sh
-git tag -a v0.3.0 -m "Vigitara 0.3.0"
+git tag -a v0.3.0 -m "OriSOC 0.3.0"
 git push origin v0.3.0
-gh release create v0.3.0 --title "Vigitara 0.3.0" --notes-file CHANGELOG.md
+gh release create v0.3.0 --title "OriSOC 0.3.0" --notes-file CHANGELOG.md
 ```
 
 A release gives your servers a fixed version: `git clone --branch v0.3.0 ...`.
@@ -156,15 +156,15 @@ git switch main && git pull
 A server should only be able to read this one repository. On the server:
 
 ```sh
-sudo -u "$USER" ssh-keygen -t ed25519 -f ~/.ssh/vigitara -N ""
-cat ~/.ssh/vigitara.pub
+sudo -u "$USER" ssh-keygen -t ed25519 -f ~/.ssh/orisoc -N ""
+cat ~/.ssh/orisoc.pub
 ```
 
 Add this key under the repository's Settings, Deploy keys, without write access. Then:
 
 ```sh
-GIT_SSH_COMMAND="ssh -i ~/.ssh/vigitara" git clone git@github.com:Ahnaf702/vigitara.git ~/vigitara
-git -C ~/vigitara config core.sshCommand "ssh -i ~/.ssh/vigitara"      # so that git pull works too
+GIT_SSH_COMMAND="ssh -i ~/.ssh/orisoc" git clone git@github.com:Ahnaf702/orisoc.git ~/orisoc
+git -C ~/orisoc config core.sshCommand "ssh -i ~/.ssh/orisoc"      # so that git pull works too
 ```
 
 Go on with the [quick start](QUICKSTART.md#2-set-the-domain-and-the-administrator).
@@ -173,7 +173,7 @@ Go on with the [quick start](QUICKSTART.md#2-set-the-domain-and-the-administrato
 
 | Message | What to do |
 |---|---|
-| `remote origin already exists` | `git remote set-url origin git@github.com:Ahnaf702/vigitara.git` |
+| `remote origin already exists` | `git remote set-url origin git@github.com:Ahnaf702/orisoc.git` |
 | `refusing to allow an OAuth App to create or update workflow` | `gh auth refresh --scopes workflow`, then push again |
 | `Permission denied (publickey)` | The key is not in your GitHub account, or belongs to another one: `ssh -T git@github.com` |
 | `Updates were rejected` / `fetch first` | The repository on GitHub is not empty. If it only holds an automatic README: `git pull --rebase origin main --allow-unrelated-histories`, then push. |

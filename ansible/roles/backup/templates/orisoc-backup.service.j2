@@ -1,11 +1,11 @@
 # {{ ansible_managed }}
 [Unit]
-Description=Vigitara backup
+Description=OriSOC backup
 Requires=docker.service
-After=vigitara.service
+After=orisoc.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/vigitara backup
+ExecStart=/usr/local/bin/orisoc backup
 Nice=10
 IOSchedulingClass=idle

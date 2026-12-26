@@ -15,13 +15,13 @@ sources:
   audit_logs:
     type: gcp_pubsub
     project: your-project
-    subscription: vigitara
+    subscription: orisoc
     credentials_path: /etc/vector/gcp.json
     decoding:
       codec: bytes
 
 sinks:
-  vigitara:
+  orisoc:
     type: http
     inputs: [audit_logs]
     uri: https://siem.company.example/api/v1/logs
@@ -45,4 +45,4 @@ sinks:
       when_full: block
     # For a private CA or a self-signed certificate:
     # tls:
-    #   ca_file: /etc/vector/vigitara-ca.crt
+    #   ca_file: /etc/vector/orisoc-ca.crt

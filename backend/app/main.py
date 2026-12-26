@@ -72,7 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     metrics = Metrics()
     app = FastAPI(
-        title="Vigitara API",
+        title="OriSOC API",
         version=__version__,
         lifespan=lifespan,
         docs_url=None if settings.app_env == "production" else "/api/docs",

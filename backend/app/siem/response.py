@@ -2,8 +2,8 @@
 
 Three things can carry out an action, and every action says which one did:
   simulation  Records what would have happened. Nothing outside changes. This is the default.
-  platform    Vigitara does it: a block list that firewalls download, an escalation, a message.
-  webhook     An outside system does it, such as a SOAR or EDR. Vigitara sends a signed request.
+  platform    OriSOC does it: a block list that firewalls download, an escalation, a message.
+  webhook     An outside system does it, such as a SOAR or EDR. OriSOC sends a signed request.
 
 A person asks for an action and, when it is live, another person approves it. The assistant has
 no way to do either: no code path leads from its answers to this module.
@@ -353,7 +353,8 @@ class ResponseService:
             reply = self._client.post(
                 self.settings.response_webhook_url.get_secret_value(), content=body,
                 headers={"Content-Type": "application/json", "Idempotency-Key": str(action.id),
-                         "X-Vigitara-Signature": f"sha256={signature}"},
+                         "X-OriSOC-Signature": f"sha256={signature}",
+                         "X-Vigitara-Signature": f"sha256={signature}"},  # until version 0.6
             )  # fmt: skip
         except httpx.HTTPError as exc:
             raise RuntimeError(

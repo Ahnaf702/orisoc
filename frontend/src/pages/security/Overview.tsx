@@ -38,7 +38,7 @@ function PostureView({ posture }: { posture: NonNullable<SocOverview["posture"]>
     <Panel title="Security posture">
       <div className="posture">
         <p className="posture-score"><strong>{posture.score}</strong> of 100</p>
-        {posture.reasons.length === 0 ? <p>Nothing that Vigitara knows of takes points away.</p> : (
+        {posture.reasons.length === 0 ? <p>Nothing that OriSOC knows of takes points away.</p> : (
           <ul className="reasons">
             {posture.reasons.map((r) => <li key={r.text}><strong>{r.points}</strong><Link to={r.link}>{r.text}</Link></li>)}
           </ul>

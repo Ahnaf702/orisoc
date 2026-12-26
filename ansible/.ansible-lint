@@ -1,4 +1,4 @@
 # All roles belong to one platform and share the settings in roles/settings, so their variables
-# start with "vigitara_" and not with the name of the role.
+# start with "orisoc_" and not with the name of the role.
 skip_list:
   - var-naming[no-role-prefix]

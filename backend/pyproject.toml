@@ -1,7 +1,7 @@
 [project]
-name = "vigitara-backend"
+name = "orisoc-backend"
 version = "0.3.0"
-description = "Vigitara: SIEM, SOC and event analytics on ClickHouse"
+description = "OriSOC: SIEM, SOC and event analytics on ClickHouse"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [

@@ -1,0 +1,19 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Runs "docker compose" for the installed release, plus a few commands of its own:
+#   orisoc ps | logs -f backend | restart collector | ...
+#   orisoc verify | backup | restore FILE
+set -eu
+cd "$(readlink -f {{ orisoc_home }}/current)"
+ORISOC_VERSION=$(basename "$PWD")
+export ORISOC_VERSION
+case "${1:-help}" in
+    verify) exec ./scripts/verify.sh ;;
+    backup)
+        shift
+        KEEP_DAYS={{ orisoc_backup_keep_days | int }} WITH_ENV={{ 1 if orisoc_backup_settings else 0 }} \
+            exec ./scripts/backup.sh "${1:-{{ orisoc_backup_dir }}}" ;;
+    restore) shift; exec ./scripts/restore.sh "$@" ;;
+    help) sed -n '3,6s/^# \{0,1\}//p' "$0" ;;
+    *) exec docker compose "$@" ;;
+esac

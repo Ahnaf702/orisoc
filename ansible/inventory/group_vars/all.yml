@@ -6,27 +6,27 @@
 # vault.yml.example. Values in local.yml and vault.yml win over this file.
 
 # The name that people type into the browser. It is used for the certificate and for links.
-# vigitara_domain: siem.company.example
+# orisoc_domain: siem.company.example
 
 # The first administrator. Without a password, a random one is created and written to
-# /etc/vigitara/admin-password on the server. Delete that file after the first sign-in.
-# vigitara_admin_email: admin@company.example
-# vigitara_admin_name: SOC Administrator
+# /etc/orisoc/admin-password on the server. Delete that file after the first sign-in.
+# orisoc_admin_email: admin@company.example
+# orisoc_admin_name: SOC Administrator
 
 # Your own certificate, as files on the machine that runs Ansible. The .crt file holds the
 # whole chain. Without them, a self-signed certificate is created.
-# vigitara_tls_cert: files/siem.crt
-# vigitara_tls_key: files/siem.key
+# orisoc_tls_cert: files/siem.crt
+# orisoc_tls_key: files/siem.key
 
 # Who may send logs, flows and traps to this server, and who may open the web app.
-vigitara_syslog_networks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
-vigitara_web_networks: []        # empty: everybody who can reach the server
+orisoc_syslog_networks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+orisoc_web_networks: []        # empty: everybody who can reach the server
 
 # Prometheus and Grafana, which watch the platform itself. Grafana listens on 127.0.0.1:3000.
-vigitara_monitoring: false
+orisoc_monitoring: false
 
 # Any setting of .env.example, for example:
-# vigitara_settings:
+# orisoc_settings:
 #   OPENCTI_URL: https://opencti.company.example
 #   INTEL_INTERNAL_DOMAINS: local,lan,company.example
 #   CLICKHOUSE_MEMORY: 12g

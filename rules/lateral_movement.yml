@@ -3,7 +3,7 @@ defaults:
   sources: [windows]
   event: {category: authentication, action: logon, outcome: success, host: srv-01, user: alice, source_type: windows, src_ip: 10.0.5.20}
 rules:
-  - id: VGT-LATM-001
+  - id: ORI-LATM-001
     name: Service installed after a network logon
     severity: high
     confidence: 75
@@ -18,7 +18,7 @@ rules:
         - [{fields: {LogonType: "3"}}, {after: 30, action: service_installed, category: configuration}]
       quiet:
         - [{fields: {LogonType: "3"}}, {after: 600, action: service_installed, category: configuration}]
-  - id: VGT-LATM-002
+  - id: ORI-LATM-002
     name: Remote desktop to many computers
     severity: medium
     confidence: 65
@@ -34,7 +34,7 @@ rules:
         - [{fields: {LogonType: "10"}, repeat: 5, every: 120, vary: host}]
       quiet:
         - [{fields: {LogonType: "10"}, repeat: 9, every: 120}]
-  - id: VGT-LATM-003
+  - id: ORI-LATM-003
     name: Possible pass the hash
     severity: high
     confidence: 65
@@ -49,7 +49,7 @@ rules:
         - [{fields: {LogonType: "9", LogonProcessName: seclogo}}]
       quiet:
         - [{fields: {LogonType: "9", LogonProcessName: Advapi}}]
-  - id: VGT-LATM-004
+  - id: ORI-LATM-004
     name: PowerShell remoting started a process
     severity: medium
     confidence: 60
@@ -65,7 +65,7 @@ rules:
         - [{action: process_start, parent_process: wsmprovhost.exe, process: cmd.exe}]
       quiet:
         - [{action: process_start, parent_process: explorer.exe, process: cmd.exe}]
-  - id: VGT-LATM-005
+  - id: ORI-LATM-005
     name: Logon with an account and first use of an admin share
     severity: medium
     confidence: 55
@@ -80,7 +80,7 @@ rules:
         - [{action: process_start, process: net.exe, command_line: 'net use \\srv-02\C$ /user:corp\bob'}]
       quiet:
         - [{action: process_start, process: net.exe, command_line: 'net use \\srv-02\data'}]
-  - id: VGT-LATM-006
+  - id: ORI-LATM-006
     name: SSH from one server to many others
     severity: medium
     confidence: 60

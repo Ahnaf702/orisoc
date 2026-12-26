@@ -1,20 +1,20 @@
 # Makes a backup now, and copies it to this machine when backup_to is set.
 #   ansible-playbook -i inventory/hosts.ini playbooks/backup.yml [-e backup_to=/mnt/safe/]
-- name: Back up Vigitara
-  hosts: vigitara
+- name: Back up OriSOC
+  hosts: orisoc
   become: true
   gather_facts: false
   tasks:
     - name: Make the backup
-      ansible.builtin.command: /usr/local/bin/vigitara backup
-      register: vigitara_backup
+      ansible.builtin.command: /usr/local/bin/orisoc backup
+      register: orisoc_backup
       changed_when: true
     - name: Say where it is
       ansible.builtin.debug:
-        msg: "{{ vigitara_backup.stdout_lines | last }}"
+        msg: "{{ orisoc_backup.stdout_lines | last }}"
     - name: Copy it to this machine
       ansible.builtin.fetch:
-        src: "{{ (vigitara_backup.stdout_lines | last).split(' ')[1] }}{{ item }}"
+        src: "{{ (orisoc_backup.stdout_lines | last).split(' ')[1] }}{{ item }}"
         dest: "{{ backup_to }}/"
         flat: true
       loop: ["", .sha256]

@@ -1,4 +1,4 @@
-# Installs only the collector, on servers near the devices. Set vigitara_collector_networks for the
+# Installs only the collector, on servers near the devices. Set orisoc_collector_networks for the
 # central server and run configure.yml and deploy.yml there first.
 #   ansible-playbook -i inventory/hosts.ini playbooks/collectors.yml
 - name: Install collectors
@@ -6,8 +6,8 @@
   become: true
   gather_facts: true
   vars:
-    vigitara_minimum_memory_mb: 900
-    vigitara_minimum_disk_gb: 8
+    orisoc_minimum_memory_mb: 900
+    orisoc_minimum_disk_gb: 8
   pre_tasks:
     - name: Read your settings
       ansible.builtin.import_tasks: tasks/settings.yml

@@ -23,7 +23,7 @@ python3.12 -m venv .venv && . .venv/bin/activate
 pip install --require-hashes -r requirements-dev.lock
 
 export CLICKHOUSE_PORT=18123 CLICKHOUSE_ADMIN_USER=ch_admin CLICKHOUSE_ADMIN_PASSWORD=test-only-password
-export POSTGRES_PORT=15432 POSTGRES_ADMIN_USER=vigitara_owner POSTGRES_ADMIN_PASSWORD=test-only-password
+export POSTGRES_PORT=15432 POSTGRES_ADMIN_USER=orisoc_owner POSTGRES_ADMIN_PASSWORD=test-only-password
 ```
 
 ## Checks
@@ -60,7 +60,7 @@ outside.
 ```sh
 export CLICKHOUSE_RW_PASSWORD=rw CLICKHOUSE_RO_PASSWORD=ro CLICKHOUSE_AI_PASSWORD=ai CLICKHOUSE_INGEST_PASSWORD=in
 export POSTGRES_APP_PASSWORD=app
-export JWT_SECRET=local-development-secret-0123456789 SEED_DEMO_USERS=true DEMO_PASSWORD=vigitara-demo
+export JWT_SECRET=local-development-secret-0123456789 SEED_DEMO_USERS=true DEMO_PASSWORD=orisoc-demo
 export SPOOL_DIR=/tmp/spool SYSLOG_HOST=127.0.0.1
 python -m app.cli.migrate && python -m app.cli.seed demo-telemetry soc-demo
 uvicorn app.main:create_app --factory --reload

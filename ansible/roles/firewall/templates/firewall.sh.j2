@@ -4,7 +4,7 @@
 # leaves the chain DOCKER-USER to the administrator. These rules use the port that the sender
 # asked for, because the packet already has the port inside the container.
 set -eu
-chain=VIGITARA
+chain=ORISOC
 
 clear_rules() {
     for tool in iptables ip6tables; do
@@ -33,26 +33,26 @@ limit() {
 }
 
 clear_rules
-rm -f /run/vigitara-firewall.sh
+rm -f /run/orisoc-firewall.sh
 [ "${1:-start}" = start ] || exit 0
 for tool in iptables ip6tables; do
     "$tool" -w -n -L DOCKER-USER > /dev/null 2>&1 || continue
     "$tool" -w -N "$chain"
     "$tool" -w -I DOCKER-USER -j "$chain"
 done
-{% if vigitara_syslog_networks %}
-limit udp {{ vigitara_syslog_port }} {{ vigitara_syslog_networks | join(' ') }}
-limit tcp {{ vigitara_syslog_port }} {{ vigitara_syslog_networks | join(' ') }}
-limit tcp {{ vigitara_syslog_tls_port }} {{ vigitara_syslog_networks | join(' ') }}
-limit udp {{ vigitara_flow_port }} {{ vigitara_syslog_networks | join(' ') }}
-limit udp {{ vigitara_sflow_port }} {{ vigitara_syslog_networks | join(' ') }}
-limit udp {{ vigitara_snmp_trap_port }} {{ vigitara_syslog_networks | join(' ') }}
+{% if orisoc_syslog_networks %}
+limit udp {{ orisoc_syslog_port }} {{ orisoc_syslog_networks | join(' ') }}
+limit tcp {{ orisoc_syslog_port }} {{ orisoc_syslog_networks | join(' ') }}
+limit tcp {{ orisoc_syslog_tls_port }} {{ orisoc_syslog_networks | join(' ') }}
+limit udp {{ orisoc_flow_port }} {{ orisoc_syslog_networks | join(' ') }}
+limit udp {{ orisoc_sflow_port }} {{ orisoc_syslog_networks | join(' ') }}
+limit udp {{ orisoc_snmp_trap_port }} {{ orisoc_syslog_networks | join(' ') }}
 {% endif %}
-{% if vigitara_collector_networks %}
-limit tcp {{ vigitara_clickhouse_port }} {{ vigitara_collector_networks | join(' ') }}
+{% if orisoc_collector_networks %}
+limit tcp {{ orisoc_clickhouse_port }} {{ orisoc_collector_networks | join(' ') }}
 {% endif %}
-{% if vigitara_web_networks %}
-limit tcp {{ vigitara_https_port }} {{ vigitara_web_networks | join(' ') }}
-limit tcp {{ vigitara_http_port }} {{ vigitara_web_networks | join(' ') }}
+{% if orisoc_web_networks %}
+limit tcp {{ orisoc_https_port }} {{ orisoc_web_networks | join(' ') }}
+limit tcp {{ orisoc_http_port }} {{ orisoc_web_networks | join(' ') }}
 {% endif %}
-cp "$0" /run/vigitara-firewall.sh
+cp "$0" /run/orisoc-firewall.sh

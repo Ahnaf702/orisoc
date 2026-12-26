@@ -1,7 +1,7 @@
 # Moves older events to a second disk of this server.
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.cold-local.yml
 #   COLD_STORAGE_AFTER_DAYS=30
-#   COLD_DIR=/mnt/archive/vigitara        a folder that user 101 of the container may write to
+#   COLD_DIR=/mnt/archive/orisoc        a folder that user 101 of the container may write to
 services:
   clickhouse:
     volumes:

@@ -18,27 +18,27 @@ The Ansible installation does the first group by itself.
 | Done by Ansible | Do it yourself |
 |---|---|
 | HTTPS only, secure cookies, `APP_ENV=production` | [Install a real certificate](ANSIBLE_DEPLOYMENT.md#https) |
-| Random secrets, readable for root only | Limit `vigitara_web_networks` to your analysts |
-| No demo accounts | Delete `/etc/vigitara/admin-password` after the first sign-in |
-| Syslog only from private networks | List your real networks in `vigitara_syslog_networks` |
+| Random secrets, readable for root only | Limit `orisoc_web_networks` to your analysts |
+| No demo accounts | Delete `/etc/orisoc/admin-password` after the first sign-in |
+| Syslog only from private networks | List your real networks in `orisoc_syslog_networks` |
 | Encrypted backups every night | Keep the passphrase and the backups [somewhere else](BACKUP_RESTORE.md#the-passphrase) |
 | No database port to the outside | Put a VPN or a proxy with a second factor in front of the web app |
 | Response actions simulated | Fill `RESPONSE_PROTECTED` before you turn on live actions |
 | | Give each person an account with the smallest role that works |
 | | Use syslog over TLS where it matters |
-| | Turn on `unattended-upgrades` on the server, and upgrade Vigitara every month |
+| | Turn on `unattended-upgrades` on the server, and upgrade OriSOC every month |
 
 ## Accounts and roles
 
 | Database account | Rights |
 |---|---|
 | admin | Everything. Used by the `migrate` job only; the API never receives it. |
-| `vigitara_rw` | Insert events and metadata, read, change `retention_days`. Cannot delete or alter anything else. |
-| `vigitara_ro` | Read `analytics`, with time and memory limits |
-| `vigitara_ai` | Read the columns in `app/ai/catalog.py`, read-only, with fixed limits and an hourly quota |
-| `vigitara_ingest` | Add security events. Read log sources, formats and indicators. The collector has no other account. |
+| `orisoc_rw` | Insert events and metadata, read, change `retention_days`. Cannot delete or alter anything else. |
+| `orisoc_ro` | Read `analytics`, with time and memory limits |
+| `orisoc_ai` | Read the columns in `app/ai/catalog.py`, read-only, with fixed limits and an hourly quota |
+| `orisoc_ingest` | Add security events. Read log sources, formats and indicators. The collector has no other account. |
 
-Each tenant has its own four `vigitara_` accounts. PostgreSQL has two: the owner for migrations and
+Each tenant has its own four `orisoc_` accounts. PostgreSQL has two: the owner for migrations and
 backups, and an account for the application that cannot change tables, turn off row-level security, or
 change the audit of response actions.
 
@@ -60,7 +60,7 @@ limits every address to 2 sign-ins and 50 other requests a second.
   way that the API offers, and connect with the database accounts directly.
 
 All tenants share the same processes and the same server. If a customer needs separate hardware, install a
-second Vigitara.
+second OriSOC.
 
 ## Log collection
 
@@ -87,7 +87,7 @@ from alerts quote them, so a user named `*` or `x" OR 1=1` stays a name.
 
 - Simulation is the default, and `RESPONSE_MODE` can only be changed on the server.
 - Live actions need a permission, a valid target that is not protected, and the approval of a second person.
-- Targets and parameters are checked against strict patterns. Vigitara never builds a shell command.
+- Targets and parameters are checked against strict patterns. OriSOC never builds a shell command.
 - The record is a chain of hashes that a trigger protects against changes.
 - **No text of the assistant can start an action.** The code that writes text does not know the module that
   carries actions out, and `tests/unit/test_ai_boundary.py` checks it.

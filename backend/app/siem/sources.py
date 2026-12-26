@@ -35,8 +35,9 @@ from app.siem.schema import COLUMNS
 
 logger = logging.getLogger(__name__)
 
-KEY_PREFIX = "vgt_"
-OLD_KEY_PREFIX = "esl_"  # keys from versions before 0.3 keep working
+KEY_PREFIX = "ori_"
+OLD_KEY_PREFIX = "vgt_"  # keys from version 0.3 keep working
+OLDEST_KEY_PREFIX = "esl_"  # and so do keys from before
 SourceState = Literal["active", "silent", "waiting", "off"]
 
 
@@ -132,11 +133,11 @@ def new_key(tenant: str) -> str:
 
 
 def tenant_of_key(key: str) -> str | None:
-    if key.startswith(OLD_KEY_PREFIX):
+    if key.startswith(OLDEST_KEY_PREFIX):
         return DEFAULT
-    if not key.startswith(KEY_PREFIX):
+    if not key.startswith((KEY_PREFIX, OLD_KEY_PREFIX)):
         return None
-    slug = key.removeprefix(KEY_PREFIX).partition(".")[0]
+    slug = key.partition("_")[2].partition(".")[0]
     return slug if re.match(SLUG, slug) else None
 
 

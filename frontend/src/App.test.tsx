@@ -103,7 +103,7 @@ describe("assistant", () => {
     expect(screen.getByText(/FROM analytics.events/)).toBeInTheDocument();
 
     const asked = calls.filter((c) => c.path === "/assistant/ask");
-    expect(asked[0]?.headers["X-Requested-With"]).toBe("vigitara");
+    expect(asked[0]?.headers["X-Requested-With"]).toBe("orisoc");
     expect(JSON.parse(asked[1]?.body ?? "").history[0].clarification).toBe("Rank by what?");
   });
 

@@ -23,7 +23,7 @@ function serve(routes: Routes) {
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     const full = url.replace("/api/v1", "");
     const path = full.split("?")[0] ?? "";
-    calls.push({ path: full, method: init.method ?? "", body: String(init.body), tenant: (init.headers as Record<string, string>)["X-Vigitara-Tenant"] });
+    calls.push({ path: full, method: init.method ?? "", body: String(init.body), tenant: (init.headers as Record<string, string>)["X-OriSOC-Tenant"] });
     const key = `${init.method ?? ""} ${path}` in routes ? `${init.method ?? ""} ${path}` : path;
     const found = key in routes;
     const value = routes[key];
@@ -181,7 +181,7 @@ describe("theme", () => {
     show("/cases");
     await userEvent.click(await screen.findByRole("button", { name: "Light theme" }));
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(localStorage.getItem("vigitara-theme")).toBe("light");
+    expect(localStorage.getItem("orisoc-theme")).toBe("light");
     await userEvent.click(screen.getByRole("button", { name: "Dark theme" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
   });

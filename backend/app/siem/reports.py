@@ -84,14 +84,14 @@ class _Pdf(FPDF):
         self.add_font("body", "B", FONTS / "DejaVuSans-Bold.ttf")
         self.set_auto_page_break(True, margin=18)
         self.set_title(title)
-        self.set_creator("Vigitara")
+        self.set_creator("OriSOC")
         self.set_margins(18, 16, 18)
 
     def footer(self) -> None:
         self.set_y(-13)
         self.set_font("body", "", 7.5)
         self.set_text_color(90)
-        self.cell(0, 5, f"Vigitara. {self.report_title}. {self.subtitle}")
+        self.cell(0, 5, f"OriSOC. {self.report_title}. {self.subtitle}")
         self.cell(0, 5, f"{self.page_no()} of {{nb}}", align="R")
         self.set_text_color(0)
 
@@ -415,7 +415,7 @@ class ReportService:
         )
         if row is None:
             raise NotFoundError("This report does not exist.")
-        name = f"vigitara-{row['kind']}-{row['created_at']:%Y-%m-%d}.{form}"
+        name = f"orisoc-{row['kind']}-{row['created_at']:%Y-%m-%d}.{form}"
         body = row["body"]
         return name, bytes(body) if form == "pdf" else str(body).encode()
 

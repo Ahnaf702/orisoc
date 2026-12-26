@@ -4,9 +4,9 @@
 # Add --ask-vault-pass to every ansible-playbook command. Git ignores vault.yml. The passwords of
 # the databases are not here: they are created on the server and never leave it.
 
-vigitara_admin_password: ""      # at least 12 characters. Empty: a random one
+orisoc_admin_password: ""      # at least 12 characters. Empty: a random one
 
-vigitara_secret_settings: {}
+orisoc_secret_settings: {}
 #   OPENCTI_TOKEN: ...
 #   VIRUSTOTAL_API_KEY: ...
 #   AI_API_KEY: ...

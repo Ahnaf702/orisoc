@@ -34,7 +34,7 @@ collector with 10,000 events a second for half a minute, and 119 rules over 5 mi
 your own size after some days:
 
 ```sh
-sudo vigitara exec clickhouse sh -c 'clickhouse-client --password "$CLICKHOUSE_PASSWORD" --user "$CLICKHOUSE_USER" \
+sudo orisoc exec clickhouse sh -c 'clickhouse-client --password "$CLICKHOUSE_PASSWORD" --user "$CLICKHOUSE_USER" \
   --query "SELECT formatReadableSize(sum(bytes_on_disk)), sum(rows) FROM system.parts WHERE active AND table = '\''security_events'\''"'
 ```
 
@@ -82,13 +82,13 @@ start at boot.
 You need Docker with Compose 2.20 or newer.
 
 ```sh
-git clone https://github.com/YOUR-ACCOUNT/vigitara.git && cd vigitara
+git clone https://github.com/YOUR-ACCOUNT/orisoc.git && cd orisoc
 ./scripts/init-env.sh                    # creates .env with random secrets
 docker compose up -d --build --wait
 python3 scripts/smoke_test.py            # checks everything from the outside
 ```
 
-Open <http://127.0.0.1:8080> and sign in as `analyst@example.com` with `vigitara-demo`. To delete everything
+Open <http://127.0.0.1:8080> and sign in as `analyst@example.com` with `orisoc-demo`. To delete everything
 again: `docker compose down --volumes`.
 
 **For real data**, on any system with Docker, change these values in `.env` before the first start:
@@ -167,7 +167,7 @@ their replicated versions and ClickHouse Keeper, which is the next step of this 
 2. In `group_vars/local.yml`, allow them:
 
    ```yaml
-   vigitara_collector_networks: [10.1.0.5, 10.2.0.5]
+   orisoc_collector_networks: [10.1.0.5, 10.2.0.5]
    ```
 
 3. Run both parts:
@@ -198,15 +198,15 @@ the work is done by ClickHouse, so give the server more memory and cores first.
 Events older than some weeks are rarely searched. Move them to cheaper storage:
 
 ```sh
-# .env, or vigitara_settings with Ansible
+# .env, or orisoc_settings with Ansible
 COLD_STORAGE_AFTER_DAYS=30
-COLD_S3_ENDPOINT=https://s3.example.com/bucket/vigitara/
+COLD_S3_ENDPOINT=https://s3.example.com/bucket/orisoc/
 COLD_S3_ACCESS_KEY=...
 COLD_S3_SECRET_KEY=...
 COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml:docker-compose.cold-s3.yml
 ```
 
-With Ansible, set `vigitara_compose_files: [docker-compose.cold-s3.yml]` instead of the last line, and put
+With Ansible, set `orisoc_compose_files: [docker-compose.cold-s3.yml]` instead of the last line, and put
 the keys into `vault.yml`. For a second disk, use `docker-compose.cold-local.yml` and `COLD_DIR`.
 
 - Whole weeks move, when their newest event is old enough. Searches work the same and take longer.
@@ -217,22 +217,22 @@ the keys into `vault.yml`. For a second disk, use `docker-compose.cold-local.yml
 ## Several tenants
 
 ```sh
-sudo vigitara run --rm migrate python -m app.cli.tenants add acme "Acme Ltd" --eps 500
+sudo orisoc run --rm migrate python -m app.cli.tenants add acme "Acme Ltd" --eps 500
 ```
 
 This creates the databases and accounts of the tenant. A tenant that was registered in the web app
-under Admin, Tenants waits as "pending" until `sudo vigitara run --rm migrate` has run. Then switch to it
+under Admin, Tenants waits as "pending" until `sudo orisoc run --rm migrate` has run. Then switch to it
 at the top of the page, and create its first administrator under Admin.
 
 ## Monitoring
 
-`COMPOSE_PROFILES=monitoring` (with Ansible: `vigitara_monitoring: true`) starts Prometheus and Grafana with a
+`COMPOSE_PROFILES=monitoring` (with Ansible: `orisoc_monitoring: true`) starts Prometheus and Grafana with a
 ready dashboard and ten alert rules, for example for logs that wait on disk, a full disk, a failing input
 or no events at all. Grafana listens on 127.0.0.1 only:
 
 ```sh
 ssh -L 3000:127.0.0.1:3000 siem.company.example      # then open http://127.0.0.1:3000
-sudo grep GRAFANA_ADMIN_PASSWORD /etc/vigitara/vigitara.env
+sudo grep GRAFANA_ADMIN_PASSWORD /etc/orisoc/orisoc.env
 ```
 
 Alerts are shown in Prometheus. To send them somewhere, add an Alertmanager to
@@ -247,9 +247,9 @@ the images over:
 
 ```sh
 docker compose build && docker compose pull --ignore-buildable
-docker save $(docker compose config --images | sort -u) | gzip > vigitara-images.tar.gz
+docker save $(docker compose config --images | sort -u) | gzip > orisoc-images.tar.gz
 # on the closed server, with Docker installed and this folder copied:
-gunzip -c vigitara-images.tar.gz | docker load
+gunzip -c orisoc-images.tar.gz | docker load
 docker compose up -d --no-build
 ```
 

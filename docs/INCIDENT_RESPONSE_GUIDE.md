@@ -31,7 +31,7 @@ author, and actions. Nothing in it can be edited afterwards.
 **Everything starts in simulation.** An action is checked, recorded, and changes nothing. That is the default,
 and it needs no approval, because nothing happens.
 
-| Action | Simulation | Vigitara itself | Outside system |
+| Action | Simulation | OriSOC itself | Outside system |
 |---|---|---|---|
 | Block or unblock an address, domain, URL, file hash (MD5, SHA-256) | Yes | [Block list](#block-lists-for-firewalls) | Webhook |
 | Isolate a computer, end the isolation | Yes | | Webhook |
@@ -81,18 +81,18 @@ The assistant can neither request nor approve anything.
 
 ## Connect a SOAR, EDR or script
 
-Vigitara does not hold administrator passwords for your systems. It sends a signed request to one address
+OriSOC does not hold administrator passwords for your systems. It sends a signed request to one address
 of yours, and the system there does the work:
 
 ```sh
-RESPONSE_WEBHOOK_URL=https://soar.company.example/vigitara
+RESPONSE_WEBHOOK_URL=https://soar.company.example/orisoc
 RESPONSE_WEBHOOK_SECRET=...          # openssl rand -hex 32
 ```
 
 ```http
-POST /vigitara
+POST /orisoc
 Idempotency-Key: 0f6c...
-X-Vigitara-Signature: sha256=...
+X-OriSOC-Signature: sha256=...
 
 {"id": "0f6c...", "tenant": "default", "action": "isolate_host", "target": "ws-017", "parameters": {},
  "reason": "Malware found", "requested_by": "analyst@company.example",
@@ -129,7 +129,7 @@ a rule there that denies what is on the list. Tested as a download, not with a r
 
 ## Assets and vulnerabilities
 
-An alert on a payment server matters more than the same alert on a printer. For that, Vigitara has to
+An alert on a payment server matters more than the same alert on a printer. For that, OriSOC has to
 know your assets.
 
 | Way | How |
@@ -150,7 +150,7 @@ plc-07,ot_controller,ot,10.20.0.7,,Plant 2,4,
   themselves.
 - **Dependencies** say what an asset needs, for example ERP needs its database.
 - **Vulnerabilities** come from the export of your scanner, with the columns `asset`, `cve`, `title`, `cvss`
-  and `exploited`. Vigitara does not scan. Mark each one as open, accepted or fixed.
+  and `exploited`. OriSOC does not scan. Mark each one as open, accepted or fixed.
 - **Changes** to an asset are kept with their author.
 
 ## Reports
@@ -164,4 +164,4 @@ plc-07,ot_controller,ot,10.20.0.7,,Plant 2,4,
 | Investigation report | One case |
 
 Each one is a PDF and a CSV. Schedules create them every day, week or month, and a message goes to the
-notification webhook. Vigitara does not send email.
+notification webhook. OriSOC does not send email.

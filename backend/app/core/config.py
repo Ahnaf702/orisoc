@@ -25,14 +25,14 @@ class ClickHouseSettings(BaseSettings):
     analytics_db: str = Field(default="analytics", pattern=IDENTIFIER)
     app_db: str = Field(default="app", pattern=IDENTIFIER)
 
-    clickhouse_rw_user: str = Field(default="vigitara_rw", pattern=IDENTIFIER)
+    clickhouse_rw_user: str = Field(default="orisoc_rw", pattern=IDENTIFIER)
     clickhouse_rw_password: SecretStr = SecretStr("")
-    clickhouse_ro_user: str = Field(default="vigitara_ro", pattern=IDENTIFIER)
+    clickhouse_ro_user: str = Field(default="orisoc_ro", pattern=IDENTIFIER)
     clickhouse_ro_password: SecretStr = SecretStr("")
-    clickhouse_ai_user: str = Field(default="vigitara_ai", pattern=IDENTIFIER)
+    clickhouse_ai_user: str = Field(default="orisoc_ai", pattern=IDENTIFIER)
     clickhouse_ai_password: SecretStr = SecretStr("")
 
-    clickhouse_ingest_user: str = Field(default="vigitara_ingest", pattern=IDENTIFIER)
+    clickhouse_ingest_user: str = Field(default="orisoc_ingest", pattern=IDENTIFIER)
     clickhouse_ingest_password: SecretStr = SecretStr("")
 
     # Enforced by ClickHouse settings profiles, not only by the API.
@@ -52,8 +52,8 @@ class PostgresSettings(BaseSettings):
 
     postgres_host: str = "localhost"
     postgres_port: int = 5432
-    postgres_db: str = Field(default="vigitara", pattern=IDENTIFIER)
-    postgres_app_user: str = Field(default="vigitara_app", pattern=IDENTIFIER)
+    postgres_db: str = Field(default="orisoc", pattern=IDENTIFIER)
+    postgres_app_user: str = Field(default="orisoc_app", pattern=IDENTIFIER)
     postgres_app_password: SecretStr = SecretStr("")
 
 
@@ -63,7 +63,7 @@ class AdminSettings(ClickHouseSettings, PostgresSettings):
     clickhouse_admin_user: str = "ch_admin"
     clickhouse_admin_password: SecretStr = SecretStr("")
     migrations_dir: Path = REPO_ROOT / "clickhouse" / "migrations"
-    postgres_admin_user: str = Field(default="vigitara_owner", pattern=IDENTIFIER)
+    postgres_admin_user: str = Field(default="orisoc_owner", pattern=IDENTIFIER)
     postgres_admin_password: SecretStr = SecretStr("")
     postgres_migrations_dir: Path = REPO_ROOT / "postgres" / "migrations"
     # 0 keeps everything on the first disk. Needs one of the docker-compose.cold-*.yml files.
@@ -100,7 +100,7 @@ class CollectorSettings(ServiceSettings):
     collector_flush_seconds: float = Field(default=1.0, gt=0, le=60)
     collector_max_buffer: int = Field(default=100_000, ge=1000)
     collector_max_connections: int = Field(default=1000, ge=1)
-    spool_dir: Path = Path("/var/lib/vigitara/spool")
+    spool_dir: Path = Path("/var/lib/orisoc/spool")
     spool_max_bytes: int = Field(default=1_000_000_000, ge=0)
 
 
@@ -148,7 +148,7 @@ class IntelSettings(ServiceSettings, PostgresSettings):
 class InputSettings(IntelSettings):
     """For the service that fetches logs from elsewhere."""
 
-    secrets_dir: Path = Path("/run/vigitara-secrets")
+    secrets_dir: Path = Path("/run/orisoc-secrets")
     import_dir: Path = Path("/import")
 
 

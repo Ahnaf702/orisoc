@@ -1,7 +1,7 @@
 # Moves older events to S3-compatible storage. Searches read both without a difference.
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.cold-s3.yml
 #   COLD_STORAGE_AFTER_DAYS=30
-#   COLD_S3_ENDPOINT=https://s3.example.com/bucket/vigitara/
+#   COLD_S3_ENDPOINT=https://s3.example.com/bucket/orisoc/
 services:
   clickhouse:
     environment:
