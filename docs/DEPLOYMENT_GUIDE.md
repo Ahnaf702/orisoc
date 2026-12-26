@@ -30,7 +30,8 @@
 
 **These are estimates, not measurements.** They assume 150 bytes per event on disk, twice what the
 [benchmark](BENCHMARK.md) needed for its regular data. What was measured on 2 cores and 8 GB is one
-collector with 10,000 events a second for half a minute, and RULES_MEASURED. Read
+collector with 8,600 events a second for half a minute, and 315 rules over 5 million stored events, which took 4 of
+every 60 seconds. Read
 your own size after some days:
 
 ```sh

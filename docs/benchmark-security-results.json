@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-25T10:51:57+00:00",
+  "date": "2026-12-26T16:49:05+00:00",
   "machine": {
     "cpus": 2,
     "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
@@ -10,62 +10,62 @@
   "repeat": 20,
   "collector": {
     "events": 300000,
-    "seconds": 28.61,
+    "seconds": 34.99,
     "dropped": 0,
-    "events_per_second": 10486,
-    "cpu_seconds_per_million": 76
+    "events_per_second": 8575,
+    "cpu_seconds_per_million": 96
   },
   "server_side_fill": {
-    "events": 5009688,
-    "seconds": 27.6,
-    "events_per_second": 181284
+    "events": 5004072,
+    "seconds": 27.7,
+    "events_per_second": 180616
   },
-  "security_events_megabytes": 373.2,
-  "raw_megabytes": 1275.1,
+  "security_events_megabytes": 372.1,
+  "raw_megabytes": 1271.6,
   "queries": {
     "Newest events, 24 hours": {
-      "p50_ms": 29.8,
-      "p95_ms": 45.9
+      "p50_ms": 29.3,
+      "p95_ms": 45.1
     },
     "Failed logons, 7 days": {
-      "p50_ms": 45.5,
-      "p95_ms": 62.1
+      "p50_ms": 39.2,
+      "p95_ms": 44.8
     },
     "One rare address, 7 days": {
-      "p50_ms": 42.1,
-      "p95_ms": 47.3
+      "p50_ms": 40.1,
+      "p95_ms": 86.9
     },
     "A network, 24 hours": {
-      "p50_ms": 60.9,
-      "p95_ms": 103.3
+      "p50_ms": 50.3,
+      "p95_ms": 57.9
     },
     "A word in the original text, 7 days": {
-      "p50_ms": 52.5,
-      "p95_ms": 99.0
+      "p50_ms": 44.2,
+      "p95_ms": 70.0
     },
     "Any part of the original text, 24 hours": {
-      "p50_ms": 119.5,
-      "p95_ms": 280.6
+      "p50_ms": 124.3,
+      "p95_ms": 196.1
     },
     "Most common users, 7 days": {
-      "p50_ms": 65.5,
-      "p95_ms": 79.9
+      "p50_ms": 75.3,
+      "p95_ms": 100.8
     },
     "Security overview, 24 hours": {
-      "p50_ms": 140.4,
-      "p95_ms": 200.8
+      "p50_ms": 137.4,
+      "p95_ms": 213.4
     },
     "Report, 7 days": {
-      "p50_ms": 77.4,
-      "p95_ms": 132.3
+      "p50_ms": 77.1,
+      "p95_ms": 103.5
     }
   },
   "detection": {
-    "rules": 119,
-    "first_run_24_hours_s": 24.5,
+    "rules": 315,
+    "first_run_24_hours_s": 20.0,
     "ordinary_run": {
-      "p50_ms": 9462.9,
-      "p95_ms": 9506.1
+      "p50_ms": 3749.8,
+      "p95_ms": 4115.5
     }
   }
 }

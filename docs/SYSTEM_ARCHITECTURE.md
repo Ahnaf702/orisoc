@@ -212,7 +212,7 @@ it. `backend/tests/integration` holds the tests that try to get from one tenant 
 |---|---|
 | **ClickHouse** for events | Compresses logs to a fraction of their size and scans millions of rows a second on small machines. It has no transactions, so things that people change together are not in it. |
 | **PostgreSQL** for cases, assets, roles, response | Transactions, unique constraints, row-level security. A second database to back up. |
-| **Python, FastAPI, Pydantic** | One language for the API, parsers, rules and machine learning. The collector reaches about 10,000 events a second per process, which Rust or Go would beat. More collectors can run next to each other. |
+| **Python, FastAPI, Pydantic** | One language for the API, parsers, rules and machine learning. The collector reaches about 8,600 events a second per process, which Rust or Go would beat. More collectors can run next to each other. |
 | **scikit-learn**, no PyTorch | The behavior models are statistics and an isolation forest. They run on a CPU in seconds and can say why. A deep network would need labeled data and a GPU for answers that nobody can check. |
 | **Language models as an adapter** | Any server with a `/chat/completions` interface, also a local one, or Anthropic. Without one, fixed rules read questions and write the texts, so nobody is forced to send data anywhere. |
 | **A catalog and profiles in files** | `integrations/` and `normalizers/` can be read, reviewed and tested without Python. Expressions run in RE2, which cannot hang. |

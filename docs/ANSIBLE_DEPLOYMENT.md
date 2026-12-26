@@ -223,19 +223,20 @@ Copy `/etc/orisoc/backup-passphrase` first if you want to keep the backups in `/
 
 ## What was tested
 
-On 25 December 2026, with version 0.3.0, on Ubuntu 22.04 and 24.04 inside privileged system containers with
-systemd:
+On 26 December 2026, with version 0.4.0, inside privileged system containers with systemd:
 
-| Tested | Result |
-|---|---|
-| Fresh installation with `install.sh` | Works, all checks pass |
-| Second run without changes | 0 changes, no restart |
-| `deploy.yml` and `configure.yml` with `--check` | Show changes and change nothing |
-| One changed setting | Only its services restarted |
-| Upgrade, and an upgrade with a broken version | Works. The broken one went back by itself. |
-| Backup, download, restore | Works |
-| Firewall rules, restart of the server, nightly timer | Work |
-| `collectors.yml` over SSH from 24.04 to 22.04 | Works |
+| Tested | On | Result |
+|---|---|---|
+| Fresh installation with `install.sh` | 24.04 | Works, all checks pass |
+| Second run without changes | 24.04 | 0 changes, no restart |
+| Upgrade with a backup | 24.04 | Works |
+| Upgrade with a version that is broken on purpose | 24.04 | The earlier version ran again by itself |
+| Move from Vigitara 0.3 with its data, settings, keys and a changed rule | 22.04 | Works |
+| Backup, and a restart of the server | 22.04 | Works |
+
+On 25 December 2026, with version 0.3.0, on 22.04 and 24.04, and not repeated since: `deploy.yml` and `configure.yml` with
+`--check`, one changed setting, download and restore of a backup with the playbooks, firewall rules, the nightly timer, and
+`collectors.yml` over SSH.
 
 Not tested: physical or virtual machines, arm64, certificates from a public CA, and a server with
 other software on it.
