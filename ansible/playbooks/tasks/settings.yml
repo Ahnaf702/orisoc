@@ -7,3 +7,13 @@
     label: "{{ item | basename }}"
   no_log: "{{ item is search('vault') }}"
   tags: always
+
+# Names of version 0.3, when the product was called Vigitara. They count until version 0.6.
+- name: Accept settings with their old names
+  ansible.builtin.set_fact:
+    "{{ item | regex_replace('^vigitara_', 'orisoc_') }}": "{{ lookup('ansible.builtin.vars', item) }}"
+  loop: "{{ query('ansible.builtin.varnames', '^vigitara_.+') }}"
+  loop_control:
+    label: "{{ item }}"
+  no_log: "{{ item is search('secret|password|key') }}"
+  tags: always

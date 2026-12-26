@@ -1,0 +1,118 @@
+# Moves an installation of Vigitara 0.3 to OriSOC on the same server. The product has a new name, so
+# its folders, volumes and commands are new too.
+#   ansible-playbook -i inventory/hosts.ini playbooks/migrate-from-vigitara.yml -e confirm=yes
+#
+# 1. backs up Vigitara        3. installs OriSOC with the same settings, passwords and certificates
+# 2. stops it                 4. restores the backup and checks the result
+#
+# Logs that arrive in between are lost when they come by UDP; other senders wait and try again.
+# Nothing of Vigitara is deleted: its volumes stay until you remove them. To go back, run
+# "orisoc down" and "vigitara up -d".
+- name: Move the data and settings of Vigitara
+  hosts: orisoc
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Look for both installations
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/opt/vigitara/current, /etc/vigitara/vigitara.env, /etc/orisoc/orisoc.env]
+      register: orisoc_found
+    - name: Check that there is something to move, and that nothing is overwritten
+      ansible.builtin.assert:
+        that:
+          - orisoc_found.results[0].stat.exists and orisoc_found.results[1].stat.exists
+          - not orisoc_found.results[2].stat.exists
+          - confirm | default('no') | bool
+        fail_msg: >-
+          Vigitara has to be installed in /opt/vigitara, OriSOC must not be installed yet, and you have
+          to add -e confirm=yes, because Vigitara is stopped during the change.
+        quiet: true
+
+    - name: Start the databases of Vigitara, in case they are stopped
+      ansible.builtin.command: /usr/local/bin/vigitara up -d --wait clickhouse postgres
+      changed_when: false
+    - name: Back up Vigitara
+      ansible.builtin.command: /usr/local/bin/vigitara backup /var/backups/vigitara
+      changed_when: true
+    - name: Find the backup
+      ansible.builtin.find:
+        paths: /var/backups/vigitara
+        patterns: ["vigitara-*.tar.gpg", "vigitara-*.tar"]
+      register: orisoc_old_backups
+    - name: Remember its name
+      ansible.builtin.set_fact:
+        orisoc_old_backup: "{{ (orisoc_old_backups.files | sort(attribute='mtime') | last).path }}"
+        cacheable: false
+
+    - name: Look for the timers and services of Vigitara
+      ansible.builtin.service_facts:
+    - name: Stop them, now and at the next start
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop: "{{ ansible_facts.services.keys() | select('match', '^vigitara[a-z-]*\\.service$') | list
+        + ['vigitara-backup.timer'] }}"
+      failed_when: false
+    - name: Stop its containers, and keep the volumes
+      ansible.builtin.command: /usr/local/bin/vigitara down
+      changed_when: true
+
+    - name: Create the folders of OriSOC
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop: [/etc/orisoc, /var/lib/orisoc]
+    # The archive mode of cp keeps the owners and rights that the containers need.
+    - name: Copy certificates, secrets of the inputs, the import folder and the passphrase of the backups
+      ansible.builtin.command:
+        argv: [cp, --archive, --no-clobber, "{{ item.from }}", "{{ item.to }}/"]
+        removes: "{{ item.from }}"
+      loop:
+        - {from: /etc/vigitara/certs, to: /etc/orisoc}
+        - {from: /etc/vigitara/secrets, to: /etc/orisoc}
+        - {from: /etc/vigitara/backup-passphrase, to: /etc/orisoc}
+        - {from: /var/lib/vigitara/import, to: /var/lib/orisoc}
+      loop_control:
+        label: "{{ item.from }}"
+      changed_when: true
+    - name: Take over the settings, with the new folders
+      ansible.builtin.shell:
+        cmd: >-
+          umask 077 &&
+          sed -e 's#/etc/vigitara#/etc/orisoc#g' -e 's#/var/lib/vigitara#/var/lib/orisoc#g'
+          -e 's#/var/backups/vigitara#/var/backups/orisoc#g'
+          /etc/vigitara/vigitara.env > /etc/orisoc/orisoc.env
+        creates: /etc/orisoc/orisoc.env
+
+- name: Install OriSOC with these settings
+  ansible.builtin.import_playbook: install.yml
+
+- name: Bring the data back
+  hosts: orisoc
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Restore the backup of Vigitara
+      ansible.builtin.command:
+        argv: [/usr/local/bin/orisoc, restore, "{{ orisoc_old_backup }}", --yes]
+      changed_when: true
+
+- name: Check the result
+  ansible.builtin.import_playbook: verify.yml
+
+- name: Say what is left to do
+  hosts: orisoc
+  gather_facts: false
+  tasks:
+    - name: Name the remaining steps
+      ansible.builtin.debug:
+        msg: >-
+          OriSOC runs with the data of Vigitara. Senders and agents need no change: ports, keys and
+          the header X-Vigitara-Key stay valid. When you are sure that everything is there, delete
+          the old volumes with "docker volume ls -q --filter name=vigitara_", /opt/vigitara and
+          /etc/vigitara.
