@@ -191,7 +191,7 @@ Micro Focus|ArcSight SmartConnectors|siem-soar|syslog|CEF|cef||native|samples|De
 Micro Focus|Data Protector|storage|syslog|syslog|||generic|no|
 Microsoft|Windows event log|os|https,wec|JSON, XML|windows||native|samples|Winlogbeat, NXLog, Fluent Bit or the script of OriSOC
 Microsoft|Windows Event Collection|os|wec|XML|windows||external|samples|A Windows collector with the script orisoc-agent.ps1
-Microsoft|WMI|os|wmi|JSON|windows||external|no|Only through the script orisoc-agent.ps1 on Windows
+Microsoft|WMI|os|wmi|JSON|windows_wmi||external|samples|Only through the script orisoc-agent.ps1 on Windows
 Microsoft|Sysmon|os|https,wec|JSON, XML|windows||native|samples|
 Microsoft|Active Directory|identity|https,wec|JSON, XML|windows||native|samples|Security log of the domain controllers
 Microsoft|Entra ID sign-ins|identity|rest,kafka|JSON|microsoft_cloud|microsoft-entra-signins|native|simulated|

@@ -348,3 +348,18 @@ profiles:
     samples:
       - line: '<134>1 2026-12-25T10:15:00Z sns-hq asqd - - - id=firewall time="2026-12-25 10:15:00" fw="SN310-HQ" tz=+0000 startime="2026-12-25 10:15:00" pri=5 confid=01 slotlevel=2 ruleid=7 srcif="Ethernet0" srcifname="out" ipproto=tcp proto=ssh src=203.0.113.45 srcport=51515 dst=10.0.1.10 dstport=22 dstportname=ssh ipv=4 sent=0 rcvd=0 action=block logtype="filter"'
         expect: {action: connection_denied, outcome: failure, src_ip: 203.0.113.45, dst_port: 22, protocol: tcp, host: sn310-hq}
+
+  - id: windows_wmi
+    title: WMI data from the script of OriSOC
+    vendor: Microsoft
+    product: Windows Management Instrumentation
+    covers: Services, updates, disks and other WMI classes that the script reads
+    detect: '"wmi_class":"'
+    normalize:
+      format: json
+      fields: {host: computer, event_code: wmi_class, message: wmi_class, process: PathName, user: StartName, rule_name: Name}
+      timestamp_field: timestamp
+      constants: {category: system, action: other, outcome: success, severity: informational}
+    samples:
+      - line: {wmi_class: Win32_Service, computer: srv-01, timestamp: '2026-12-25T10:15:00.0000000Z', Name: Spooler, State: Running, StartMode: Auto, StartName: LocalSystem}
+        expect: {host: srv-01, event_code: Win32_Service, rule_name: Spooler, category: system, fields.State: Running}
