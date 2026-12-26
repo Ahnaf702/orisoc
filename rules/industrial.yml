@@ -1,0 +1,72 @@
+# Industrial networks. Format: docs/DETECTION_RULE_CATALOG.md
+defaults:
+  sources: [cef, flow, zeek]
+  event: {category: network, action: connection_allowed, outcome: success, src_ip: 10.44.0.5, dst_ip: 10.44.0.9, dst_port: 502, protocol: tcp, direction: internal, source_type: flow}
+rules:
+  - id: ORI-OTSE-001
+    name: Program of a controller changed
+    severity: critical
+    confidence: 75
+    mitre: [T0843, T0857]
+    sources: [cef]
+    description: >-
+      A security product for industrial networks saw that a program or firmware was sent to a
+      controller.
+    false_positives: Planned work of the engineers.
+    investigation: Call the control room before you do anything.
+    response: Compare the program with the last approved version, together with the engineers.
+    logic: {query: 'source_type:cef vendor:Claroty,"Nozomi Networks",Dragos category:configuration action:config_changed severity>=medium', group_by: [dst_ip]}
+    tests:
+      fires:
+        - [{source_type: cef, vendor: Claroty, category: configuration, action: config_changed, severity: medium}]
+      quiet:
+        - [{source_type: cef, vendor: Claroty, category: configuration, action: config_changed, severity: informational}]
+  - id: ORI-OTSE-002
+    name: New computer talks to a controller
+    severity: high
+    confidence: 65
+    mitre: [T0886]
+    sources: [flow, zeek, fortigate, paloalto, cisco]
+    description: >-
+      A computer that did not talk to this controller in the last 30 days uses an industrial protocol.
+    false_positives: A new engineering station.
+    investigation: Find the computer, and ask its owner.
+    response: Block the computer at the border of the zone.
+    logic: {type: first_seen, query: 'category:network outcome:success dst_port:102,502,2222,2404,4840,9600,18245,20000,44818,47808', field: src_ip, group_by: dst_ip, history_days: 30}
+    tests:
+      fires:
+        - [{days_ago: 4}, {src_ip: 10.0.5.99}]
+      quiet:
+        - [{days_ago: 4}, {}]
+  - id: ORI-OTSE-003
+    name: Many controllers contacted by one computer
+    severity: critical
+    confidence: 75
+    mitre: [T0846, T1046]
+    sources: [flow, zeek, fortigate, paloalto, cisco]
+    description: One computer used industrial protocols with twenty or more devices within ten minutes.
+    false_positives: A control server. Exclude its address.
+    investigation: Find the computer, and ask its owner.
+    response: Separate the computer from the network, after you talked to the control room.
+    logic: {query: 'category:network dst_port:102,502,2222,2404,4840,9600,18245,20000,44818,47808', group_by: [src_ip], metric: distinct, field: dst_ip, threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 20, every: 5, vary: dst_ip}]
+      quiet:
+        - [{repeat: 19, every: 5, vary: dst_ip}]
+  - id: ORI-OTSE-004
+    name: Threat in an industrial network
+    severity: high
+    confidence: 75
+    mitre: [T0866]
+    sources: [cef]
+    description: A security product for industrial networks reported a serious threat.
+    false_positives: A wrong signature.
+    investigation: Read the alert in the product, and talk to the control room.
+    response: Separate the device only together with the engineers.
+    logic: {query: 'source_type:cef vendor:Claroty,"Nozomi Networks",Dragos action:threat_detected severity>=high', group_by: [src_ip, dst_ip]}
+    tests:
+      fires:
+        - [{source_type: cef, vendor: Claroty, category: threat, action: threat_detected, severity: high}]
+      quiet:
+        - [{source_type: cef, vendor: Claroty, category: threat, action: threat_detected, severity: low}]

@@ -86,3 +86,83 @@ rules:
         - [{source_type: flow, src_ip: 10.0.5.20, dst_ip: 10.0.1.1, repeat: 100, every: 1, vary: dst_port}]
       quiet:
         - [{source_type: flow, src_ip: 10.0.5.20, dst_ip: 10.0.1.1, dst_port: 443, repeat: 200, every: 1}]
+  - id: ORI-DISC-006
+    name: Tool that maps the domain started
+    severity: high
+    confidence: 85
+    mitre: [T1087.002, T1482, T1069.002]
+    sources: [windows]
+    description: A tool that collects everything about users, groups and trusts of a domain.
+    false_positives: A security test.
+    investigation: Find the file with the results.
+    response: Isolate the computer. Expect the next step within hours.
+    logic: {query: 'action:process_start command_line:*sharphound*,*-collectionmethod*,*adfind*-f*,*adrecon*,*pingcastle*,*ldapdomaindump*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'AdFind.exe -f objectcategory=computer', process: adfind.exe}]
+      quiet:
+        - [{command_line: dsa.msc, process: mmc.exe}]
+  - id: ORI-DISC-007
+    name: Shared folders of the network listed
+    severity: low
+    confidence: 45
+    mitre: [T1135]
+    sources: [windows]
+    description: Three or more commands that list shared folders within ten minutes.
+    false_positives: Support staff.
+    investigation: See what else the user started.
+    response: Ask the user.
+    logic: {query: 'action:process_start command_line:"*net view*","*net share*",*get-smbshare*,*invoke-sharefinder*', group_by: [host, user], threshold: 3, window_minutes: 10}
+    tests:
+      fires:
+        - [{command_line: 'net view \\srv-01', process: net.exe, repeat: 3, every: 20}]
+      quiet:
+        - [{command_line: 'net time', process: net.exe, repeat: 3, every: 20}]
+  - id: ORI-DISC-008
+    name: Security software searched for
+    severity: medium
+    confidence: 65
+    mitre: [T1518.001]
+    sources: [windows]
+    description: A command that asks which antivirus is installed.
+    false_positives: Inventory tools.
+    investigation: See what ran before and after.
+    response: Isolate the computer if the parent process is unknown.
+    logic: {query: 'action:process_start command_line:*antivirusproduct*,*securitycenter2*,*get-mpcomputerstatus*,*sc*query*windefend*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'wmic /namespace:\\root\securitycenter2 path antivirusproduct get displayname', process: wmic.exe}]
+      quiet:
+        - [{command_line: 'wmic os get caption', process: wmic.exe}]
+  - id: ORI-DISC-009
+    name: Network searched with a loop of pings
+    severity: medium
+    confidence: 70
+    mitre: [T1018]
+    sources: [windows, linux]
+    description: A command that tries a whole range of addresses.
+    false_positives: Administrators.
+    investigation: See what was found, and what came next.
+    response: Ask the user.
+    logic: {query: 'action:process_start command_line:"*for /l*ping*","*for *seq*ping*",*foreach*test-connection*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'cmd /c for /L %i in (1,1,254) do ping -n 1 10.0.0.%i', process: cmd.exe}]
+      quiet:
+        - [{command_line: 'ping 10.0.0.1', process: ping.exe}]
+  - id: ORI-DISC-010
+    name: Rules for passwords asked for
+    severity: low
+    confidence: 40
+    mitre: [T1201]
+    sources: [windows]
+    description: A command that shows after how many wrong passwords an account is locked.
+    false_positives: Administrators.
+    investigation: See whether password guessing follows.
+    response: Ask the user.
+    logic: {query: 'action:process_start command_line:"*net accounts*",*get-addefaultdomainpasswordpolicy*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'net accounts /domain', process: net.exe}]
+      quiet:
+        - [{command_line: 'net use', process: net.exe}]

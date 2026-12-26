@@ -1,0 +1,99 @@
+# Mail and phishing. Format: docs/DETECTION_RULE_CATALOG.md
+defaults:
+  sources: [proofpoint_tap]
+  event: {category: threat, action: threat_detected, outcome: success, user: alice, src_ip: 203.0.113.9, source_type: proofpoint_tap, url: 'http://login.bad.example/'}
+rules:
+  - id: ORI-MAIL-001
+    name: User opened a phishing link
+    severity: high
+    confidence: 75
+    mitre: [T1566.002]
+    sources: [proofpoint_tap, netskope]
+    description: A user clicked on a link that turned out to be malicious, and the click was not blocked.
+    false_positives: A security test with phishing messages.
+    investigation: Ask the user whether a password was entered. See who else got the message.
+    response: Reset the password, and delete the message from all mailboxes.
+    logic: {query: 'source_type:proofpoint_tap,netskope,zscaler action:threat_detected outcome:success url:*', group_by: [user]}
+    tests:
+      fires:
+        - [{}]
+      quiet:
+        - [{outcome: failure}]
+  - id: ORI-MAIL-002
+    name: Program started after a phishing link
+    severity: critical
+    confidence: 80
+    mitre: [T1566.002, T1204.002]
+    sources: [proofpoint_tap, netskope, windows, crowdstrike_falcon]
+    description: >-
+      A user opened a malicious link, and within an hour a program ran from the downloads or a
+      temporary folder of the same user.
+    false_positives: An installation that has nothing to do with the link.
+    investigation: 'Look at the program: signature, address, child processes.'
+    response: Isolate the computer, reset the password, and look for the file elsewhere.
+    logic:
+      type: sequence
+      window_minutes: 60
+      steps:
+        - {query: 'action:threat_detected outcome:success url:*', by: user}
+        - {query: 'action:process_start process_path:*\downloads\*,*\appdata\local\temp\*,*/downloads/*,/tmp/*', by: user}
+    tests:
+      fires:
+        - [{}, {after: 600, source_type: windows, category: process, action: process_start, host: ws-021, process: invoice.exe, process_path: 'C:\Users\alice\Downloads\invoice.exe'}]
+      quiet:
+        - [{}, {after: 600, source_type: windows, category: process, action: process_start, process: winword.exe, process_path: 'C:\Program Files\Office\winword.exe'}]
+  - id: ORI-MAIL-003
+    name: Logon from outside after a phishing link
+    severity: critical
+    confidence: 75
+    mitre: [T1566.002, T1078]
+    sources: [proofpoint_tap, microsoft_cloud, okta]
+    description: >-
+      A user opened a malicious link, and within two hours the account was used from an external
+      address.
+    false_positives: The user works at home.
+    investigation: Compare the address with earlier logons of the user.
+    response: End all sessions, reset the password, and check forwarding rules.
+    logic:
+      type: sequence
+      window_minutes: 120
+      steps:
+        - {query: 'action:threat_detected outcome:success url:*', by: user}
+        - {query: 'action:logon outcome:success src_ip:* -src_ip:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16', by: user}
+    tests:
+      fires:
+        - [{}, {after: 1200, source_type: microsoft_cloud, category: authentication, action: logon, src_ip: 198.51.100.77}]
+      quiet:
+        - [{}, {after: 1200, source_type: microsoft_cloud, category: authentication, action: logon, src_ip: 10.0.5.20}]
+  - id: ORI-MAIL-004
+    name: Mail server sends to very many people
+    severity: medium
+    confidence: 55
+    mitre: [T1534, T1496]
+    sources: [postfix]
+    description: One mail server delivered to 200 or more different people within ten minutes.
+    false_positives: A newsletter.
+    investigation: See which account sends, and the subject.
+    response: Stop the queue, and lock the account.
+    logic: {query: 'source_type:postfix outcome:success target_user:* -action:logon', group_by: [host], metric: distinct, field: target_user, threshold: 200, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 200, every: 2, vary: target_user, source_type: postfix, category: system, action: other, host: mx1, target_user: u}]
+      quiet:
+        - [{repeat: 199, every: 2, vary: target_user, source_type: postfix, category: system, action: other, host: mx1, target_user: u}]
+  - id: ORI-MAIL-005
+    name: Many messages refused from one address
+    severity: low
+    confidence: 45
+    mitre: [T1566, T1595]
+    sources: [postfix, cef]
+    description: A mail server refused fifty or more messages from one address within ten minutes.
+    false_positives: A wrong setting at a partner.
+    investigation: 'See which recipients were tried: guessed names mean a search for addresses.'
+    response: Block the address.
+    logic: {query: 'source_type:postfix,cef vendor:Postfix,Cisco outcome:failure -action:logon', group_by: [src_ip], threshold: 50, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 50, every: 5, source_type: postfix, vendor: Postfix, category: system, action: other, outcome: failure}]
+      quiet:
+        - [{repeat: 49, every: 5, source_type: postfix, vendor: Postfix, category: system, action: other, outcome: failure}]

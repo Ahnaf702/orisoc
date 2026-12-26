@@ -159,3 +159,137 @@ rules:
         - [{action: file_changed, process: a.exe, file_path: 'C:\Users\alice\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\u.vbs'}]
       quiet:
         - [{action: file_changed, process: a.exe, file_path: 'C:\Users\alice\Documents\u.docx'}]
+  - id: ORI-PERS-011
+    name: Hidden task in the management of Windows
+    severity: high
+    confidence: 75
+    mitre: [T1546.003]
+    sources: [windows]
+    description: A permanent event subscription was created. It starts a program without a service or a task.
+    false_positives: Management software of some vendors.
+    investigation: See which program is started.
+    response: Delete the three objects of the subscription.
+    logic: {query: 'source_type:windows event_code:19,20,21 product:Sysmon', group_by: [host]}
+    tests:
+      fires:
+        - [{category: system, action: other, event_code: '20', product: Sysmon}]
+      quiet:
+        - [{category: system, action: other, event_code: '19', product: Windows}]
+  - id: ORI-PERS-012
+    name: Program bound to the start of another one
+    severity: high
+    confidence: 80
+    mitre: [T1546.012]
+    sources: [windows]
+    description: A debugger was set for a program, so that something else starts in its place.
+    false_positives: Developers.
+    investigation: See which program is named.
+    response: Delete the value.
+    logic: {query: 'action:registry_changed file_path:"*\\image file execution options\\*\\debugger*","*\\silentprocessexit\\*\\monitorprocess*"', group_by: [host]}
+    tests:
+      fires:
+        - [{action: registry_changed, file_path: 'HKLM\Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\notepad.exe\Debugger'}]
+      quiet:
+        - [{action: registry_changed, file_path: 'HKLM\Software\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\notepad.exe\MitigationOptions'}]
+  - id: ORI-PERS-013
+    name: Program added to the logon of Windows
+    severity: high
+    confidence: 80
+    mitre: [T1547.004]
+    sources: [windows]
+    description: The programs that Windows starts at every logon were changed.
+    false_positives: Kiosk software.
+    investigation: See which program was added.
+    response: 'Restore the value: explorer.exe and userinit.exe.'
+    logic: {query: 'action:registry_changed file_path:*\winlogon\shell*,*\winlogon\userinit*,*\winlogon\notify*', group_by: [host]}
+    tests:
+      fires:
+        - [{action: registry_changed, file_path: 'HKLM\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\Shell'}]
+      quiet:
+        - [{action: registry_changed, file_path: 'HKLM\Software\Microsoft\Windows NT\CurrentVersion\Winlogon\LastUsedUsername'}]
+  - id: ORI-PERS-014
+    name: Library for every program registered
+    severity: high
+    confidence: 75
+    mitre: [T1546.010]
+    sources: [windows]
+    description: A library was registered that most programs load.
+    false_positives: Very old software.
+    investigation: Check the library.
+    response: Delete the value.
+    logic: {query: 'action:registry_changed file_path:*\appinit_dlls*,*\appcertdlls*', group_by: [host]}
+    tests:
+      fires:
+        - [{action: registry_changed, file_path: 'HKLM\Software\Microsoft\Windows NT\CurrentVersion\Windows\AppInit_DLLs'}]
+      quiet:
+        - [{action: registry_changed, file_path: 'HKLM\Software\Microsoft\Windows NT\CurrentVersion\Windows\Spooler'}]
+  - id: ORI-PERS-015
+    name: Remote desktop turned on
+    severity: medium
+    confidence: 60
+    mitre: [T1021.001, T1112]
+    sources: [windows]
+    description: The setting that forbids remote desktop was changed.
+    false_positives: An administrator who sets up a computer.
+    investigation: See who changed it, and whether the firewall is open.
+    response: Turn it off again.
+    logic: {query: 'action:registry_changed,process_start file_path:*\fdenytsconnections*', group_by: [host]}
+    tests:
+      fires:
+        - [{action: registry_changed, file_path: 'HKLM\System\CurrentControlSet\Control\Terminal Server\fDenyTSConnections'}]
+      quiet:
+        - [{action: registry_changed, file_path: 'HKLM\System\CurrentControlSet\Control\Terminal Server\TSUserEnabled'}]
+  - id: ORI-PERS-016
+    name: Component of a user replaced
+    severity: medium
+    confidence: 45
+    mitre: [T1546.015]
+    sources: [windows]
+    description: >-
+      A component was registered for one user only. It is then used in place of the one of the system.
+    false_positives: Many normal programs do this. Exclude them by their process.
+    investigation: See which library is named, and where it is.
+    response: Delete the key.
+    logic:
+      query: >-
+        action:registry_changed
+        file_path:hku\*\software\classes\clsid\*\inprocserver32*,hku\*_classes\clsid\*\inprocserver32*
+        -process:msiexec.exe,onedrivesetup.exe,teams.exe
+      group_by: [host, process]
+    tests:
+      fires:
+        - [{action: registry_changed, file_path: 'HKU\S-1-5-21-1\Software\Classes\CLSID\{b5f8350b}\InprocServer32\(Default)', process: a.exe}]
+      quiet:
+        - [{action: registry_changed, file_path: 'HKLM\Software\Classes\CLSID\{b5f8350b}\InprocServer32\(Default)', process: a.exe}]
+  - id: ORI-PERS-017
+    name: Printer driver with a new library
+    severity: medium
+    confidence: 60
+    mitre: [T1547.012, T1068]
+    sources: [windows]
+    description: The printer service wrote a library into the folder for drivers.
+    false_positives: A new printer.
+    investigation: Check the signature of the library.
+    response: Stop the printer service on servers.
+    logic: {query: 'action:file_changed process:spoolsv.exe file_path:*\spool\drivers\*.dll', group_by: [host]}
+    tests:
+      fires:
+        - [{action: file_changed, process: spoolsv.exe, file_path: 'C:\Windows\System32\spool\drivers\x64\3\evil.dll'}]
+      quiet:
+        - [{action: file_changed, process: spoolsv.exe, file_path: 'C:\Windows\System32\spool\PRINTERS\1.SPL'}]
+  - id: ORI-PERS-018
+    name: Start scripts of the shell changed
+    severity: medium
+    confidence: 50
+    mitre: [T1546.004]
+    sources: [linux]
+    description: A file that runs at every logon on Linux was changed from the command line.
+    false_positives: Users who set up their shell.
+    investigation: Read the new lines.
+    response: Restore the file.
+    logic: {query: 'source_type:linux action:process_start,privilege_use command_line:*>>*/etc/profile*,*>>*.bashrc*,*>>*/etc/bash.bashrc*,*>>*.bash_profile*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{action: process_start, command_line: 'sh -c ''echo x >> /root/.bashrc''', process: sh, source_type: linux}]
+      quiet:
+        - [{action: process_start, command_line: 'cat /root/.bashrc', process: cat, source_type: linux}]

@@ -1,0 +1,175 @@
+# Software as a service: code, chat, files. Format: docs/DETECTION_RULE_CATALOG.md
+defaults:
+  sources: [github_audit]
+  event: {category: configuration, action: config_changed, outcome: success, user: alice, src_ip: 203.0.113.9, host: corp/shop, source_type: github_audit}
+rules:
+  - id: ORI-SAAS-001
+    name: Protection of a code branch removed
+    severity: medium
+    confidence: 60
+    mitre: [T1562.001]
+    description: The protection of a branch in GitHub was deleted or passed by.
+    false_positives: An urgent repair by an administrator.
+    investigation: See what was pushed afterwards.
+    response: Turn the protection on again, and review the commits.
+    logic: {query: 'source_type:github_audit event_code:protected_branch.destroy,protected_branch.policy_override', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: protected_branch.destroy}]
+      quiet:
+        - [{event_code: protected_branch.create}]
+  - id: ORI-SAAS-002
+    name: Private code made public
+    severity: critical
+    confidence: 80
+    mitre: [T1213.003, T1567.001]
+    description: The visibility of a repository in GitHub was changed to public.
+    false_positives: An open source project.
+    investigation: Check the history for passwords and keys.
+    response: Make it private again, and replace every secret in it.
+    logic: {query: 'source_type:github_audit event_code:repo.access "public"', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: repo.access, raw: '{"visibility":"public"}'}]
+      quiet:
+        - [{event_code: repo.access, raw: '{"visibility":"private"}'}]
+  - id: ORI-SAAS-003
+    name: Many repositories copied
+    severity: high
+    confidence: 70
+    mitre: [T1213.003]
+    description: One user copied twenty or more different repositories within ten minutes.
+    false_positives: A new computer, or a tool for code search.
+    investigation: Compare with the teams of the user.
+    response: Revoke the tokens of the user, and check the secrets in the code.
+    logic: {query: 'source_type:github_audit event_code:git.clone', group_by: [user], metric: distinct, field: host, threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 20, every: 5, event_code: git.clone, vary: host}]
+      quiet:
+        - [{repeat: 19, every: 5, event_code: git.clone, vary: host}]
+  - id: ORI-SAAS-004
+    name: Second factor no longer required for the organization
+    severity: critical
+    confidence: 85
+    mitre: [T1556.006]
+    description: GitHub does not require a second factor from the members any more.
+    false_positives: None are known.
+    investigation: Ask the owner who did it.
+    response: Turn it on again, and check new members.
+    logic: {query: 'source_type:github_audit event_code:org.disable_two_factor_requirement,org.disable_saml', group_by: [user]}
+    tests:
+      fires:
+        - [{event_code: org.disable_two_factor_requirement}]
+      quiet:
+        - [{event_code: org.enable_two_factor_requirement}]
+  - id: ORI-SAAS-005
+    name: New key for code repositories
+    severity: low
+    confidence: 40
+    mitre: [T1098.001]
+    description: A key or token with access to repositories was added in GitHub.
+    false_positives: Normal work of developers.
+    investigation: Ask the user. A key can be a way back in.
+    response: Delete the key if nobody knows it.
+    logic: {query: 'source_type:github_audit event_code:deploy_key.create,public_key.create,personal_access_token.access_granted', group_by: [user]}
+    tests:
+      fires:
+        - [{event_code: deploy_key.create}]
+      quiet:
+        - [{event_code: deploy_key.destroy}]
+  - id: ORI-SAAS-006
+    name: Code repository sends events to a new address
+    severity: medium
+    confidence: 50
+    mitre: [T1020]
+    description: A webhook was added in GitHub.
+    false_positives: A new tool for builds or chat.
+    investigation: See the address of the webhook.
+    response: Delete the webhook if nobody knows the address.
+    logic: {query: 'source_type:github_audit event_code:hook.create', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: hook.create}]
+      quiet:
+        - [{event_code: hook.destroy}]
+  - id: ORI-SAAS-007
+    name: Export of chat messages started
+    severity: high
+    confidence: 70
+    mitre: [T1213.005]
+    sources: [slack_audit]
+    description: Somebody started an export of Slack.
+    false_positives: A request of the legal department.
+    investigation: Ask the person and the legal department.
+    response: Stop the export, and end the session.
+    logic: {query: 'source_type:slack_audit event_code:manual_export_started,manual_user_export_started,scheduled_export_created', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: slack_audit, category: configuration, action: api_call, host: corp, event_code: manual_export_started}]
+      quiet:
+        - [{source_type: slack_audit, category: configuration, action: api_call, host: corp, event_code: user_login}]
+  - id: ORI-SAAS-008
+    name: Slack reports unusual behaviour
+    severity: medium
+    confidence: 60
+    mitre: [T1078.004]
+    sources: [slack_audit]
+    description: Slack found a session that does not fit the user.
+    false_positives: A new telephone, or a journey.
+    investigation: Read the reason in the record.
+    response: End the sessions of the user.
+    logic: {query: 'source_type:slack_audit event_code:anomaly', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: slack_audit, category: threat, action: threat_detected, host: corp, event_code: anomaly}]
+      quiet:
+        - [{source_type: slack_audit, category: configuration, action: api_call, host: corp, event_code: user_login}]
+  - id: ORI-SAAS-009
+    name: Many files downloaded from Box
+    severity: high
+    confidence: 60
+    mitre: [T1530]
+    sources: [json]
+    description: One user downloaded 200 or more files from Box within ten minutes.
+    false_positives: The synchronization of a new computer.
+    investigation: See which folders were taken.
+    response: End the sessions, and ask the user.
+    logic: {query: 'source_type:box event_code:DOWNLOAD,ITEM_DOWNLOAD', group_by: [user], threshold: 200, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 200, every: 2, source_type: box, category: file, action: file_changed, event_code: DOWNLOAD}]
+      quiet:
+        - [{repeat: 199, every: 2, source_type: box, category: file, action: file_changed, event_code: DOWNLOAD}]
+  - id: ORI-SAAS-010
+    name: Member added to an administrator group in Jira
+    severity: medium
+    confidence: 60
+    mitre: [T1098.007]
+    sources: [atlassian_audit]
+    description: A user was added to a group with administrator rights.
+    false_positives: A planned change.
+    investigation: Compare with the request.
+    response: Remove the user from the group.
+    logic: {query: 'source_type:atlassian_audit action:group_member_added "administrators"', group_by: [user, target_user]}
+    tests:
+      fires:
+        - [{source_type: atlassian_audit, category: identity, action: group_member_added, target_user: bob, raw: jira-administrators}]
+      quiet:
+        - [{source_type: atlassian_audit, category: identity, action: group_member_added, target_user: bob, raw: jira-users}]
+  - id: ORI-SAAS-011
+    name: Protection of a website removed at Cloudflare
+    severity: medium
+    confidence: 60
+    mitre: [T1562.007]
+    sources: [json]
+    description: A firewall rule, a zone setting or an access policy was deleted.
+    false_positives: Planned work on the website.
+    investigation: See which rule it was.
+    response: Restore the rule.
+    logic: {query: 'source_type:cloudflare_audit event_code:delete host:*firewall*,*ruleset*,*access*,*waf*', group_by: [user, host]}
+    tests:
+      fires:
+        - [{source_type: cloudflare_audit, event_code: delete, host: firewall_rule}]
+      quiet:
+        - [{source_type: cloudflare_audit, event_code: add, host: firewall_rule}]

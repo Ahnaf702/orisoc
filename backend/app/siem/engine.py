@@ -424,6 +424,7 @@ class Engine:
         since = min(positions.values(), default=None)
         late = self._oldest_arrival(since, now) if since else None
         created: list[Alert] = []
+        states: list[list[Any]] = []
         kinds = self._kinds(now)
         for rule in self.rules.all():
             if not rule.is_enabled:
@@ -444,12 +445,14 @@ class Engine:
                 evaluated_to = max(position or oldest, oldest)
                 logger.error("rule_failed", extra={"rule": rule.name, "code": exc.code})
             created += new
-            self.db.insert(
-                self.state_table,
-                [[rule.id, evaluated_to, datetime.now(UTC),
-                  round((time.perf_counter() - started) * 1000), len(new), error, time.time_ns()]],
-                _STATE,
+            states.append(
+                [rule.id, evaluated_to, datetime.now(UTC),
+                 round((time.perf_counter() - started) * 1000), len(new), error, time.time_ns()]
             )  # fmt: skip
+        # One insert for all rules: 300 small ones would take longer than the rules. When this
+        # service stops before it, the same period is looked at again, and no alert repeats.
+        if states:
+            self.db.insert(self.state_table, states, _STATE)
         return created
 
     @property

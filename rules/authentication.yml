@@ -280,3 +280,294 @@ rules:
         - [{source_type: snmp_trap, repeat: 5, every: 30}]
       quiet:
         - [{source_type: linux, repeat: 5, every: 30}]
+  - id: ORI-AUTH-018
+    name: Logons to many accounts from one address
+    severity: medium
+    confidence: 55
+    mitre: [T1078]
+    description: >-
+      Successful logons to ten or more different accounts from one external address within 30 minutes.
+    false_positives: A branch office or a mobile network behind one address.
+    investigation: 'Compare the accounts: do these people know each other, and is the address new?'
+    response: End the sessions of the accounts that cannot be explained, and reset their passwords.
+    logic:
+      query: >-
+        action:logon outcome:success src_ip:*
+        -src_ip:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8
+      group_by: [src_ip]
+      metric: distinct
+      field: user
+      threshold: 10
+      window_minutes: 30
+    tests:
+      fires:
+        - [{repeat: 10, every: 60, vary: user, outcome: success}]
+      quiet:
+        - [{repeat: 10, every: 60, outcome: success}]
+        - [{repeat: 12, every: 60, vary: user, outcome: success, src_ip: 10.0.0.9}]
+  - id: ORI-AUTH-019
+    name: Password guessing against a VPN gateway
+    severity: high
+    confidence: 70
+    mitre: [T1110, T1133]
+    sources: [citrix_netscaler, f5_apm, openvpn, fortigate, paloalto, cisco, sophos_firewall, sonicwall]
+    description: Ten or more failed logons to VPN gateways from one address within ten minutes.
+    false_positives: A device of an employee with an old password.
+    investigation: Look for a success from the same address, and check whether the names are real accounts.
+    response: Block the address at the firewall and require a second factor for the VPN.
+    logic: {query: 'source_type:citrix_netscaler,f5_apm,openvpn,fortigate,paloalto,cisco,sophos_firewall,sonicwall action:logon outcome:failure', group_by: [src_ip], threshold: 10, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 10, every: 20, source_type: openvpn}]
+      quiet:
+        - [{repeat: 10, every: 20, source_type: linux}]
+        - [{repeat: 9, every: 20, source_type: f5_apm}]
+  - id: ORI-AUTH-020
+    name: Logons from two countries within an hour
+    severity: high
+    confidence: 65
+    mitre: [T1078]
+    sources: [microsoft_cloud, okta, duo, netskope, jumpcloud, onepassword, auth0]
+    description: One user signs in successfully from two or more countries within one hour.
+    false_positives: A VPN of the user, or a mobile network that leaves the country.
+    investigation: Ask the user, and compare the devices of both logons.
+    response: End all sessions of the user, reset the password and check the second factor.
+    logic: {query: 'action:logon outcome:success src_country:*', group_by: [user], metric: distinct, field: src_country, threshold: 2, window_minutes: 60}
+    tests:
+      fires:
+        - [{outcome: success, src_country: NL}, {after: 600, outcome: success, src_country: BR}]
+      quiet:
+        - [{outcome: success, src_country: NL}, {after: 600, outcome: success, src_country: NL}]
+        - [{outcome: success, src_country: NL}, {after: 7200, outcome: success, src_country: BR}]
+  - id: ORI-AUTH-021
+    name: User reported a request for the second factor as fraud
+    severity: critical
+    confidence: 90
+    mitre: [T1621, T1078]
+    sources: [duo]
+    description: >-
+      A user pressed "deny, this was not me" on a request of the second factor. Somebody else has the
+      password.
+    false_positives: A user who pressed the wrong button.
+    investigation: Find the address and the application of the request, and other logons from there.
+    response: Reset the password at once, and look for logons that did not need the second factor.
+    logic: {query: 'source_type:duo rule_name:*fraud*', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: duo, action: threat_detected, category: threat, rule_name: user_marked_fraud}]
+      quiet:
+        - [{source_type: duo, rule_name: no_response}]
+  - id: ORI-AUTH-022
+    name: Service account signed in like a person
+    severity: medium
+    confidence: 55
+    mitre: [T1078.002]
+    sources: [windows]
+    description: A service account logged on interactively or with remote desktop.
+    false_positives: An administrator who tests a service.
+    investigation: See who knows the password, and what ran in the session.
+    response: Forbid interactive logon for service accounts with a group policy, and change the password.
+    logic: {query: 'source_type:windows action:logon outcome:success fields.LogonType:2,10 user:svc*,*_svc,*service*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: windows, outcome: success, user: svc_backup, fields: {LogonType: '10'}}]
+      quiet:
+        - [{source_type: windows, outcome: success, user: svc_backup, fields: {LogonType: '3'}}]
+        - [{source_type: windows, outcome: success, user: alice, fields: {LogonType: '10'}}]
+  - id: ORI-AUTH-023
+    name: Password reset and logon from outside soon after
+    severity: medium
+    confidence: 55
+    mitre: [T1078, T1098]
+    description: >-
+      The password of an account was reset, and within 20 minutes somebody used the account from an
+      external address.
+    false_positives: A user in the home office who asked the service desk for a new password.
+    investigation: Ask the service desk who called, and the user whether it was them.
+    response: Lock the account and call the user on a known number.
+    logic:
+      type: sequence
+      window_minutes: 20
+      steps:
+        - {query: 'action:password_changed outcome:success', by: target_user}
+        - {query: 'action:logon outcome:success src_ip:* -src_ip:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8', by: user}
+    tests:
+      fires:
+        - [{action: password_changed, category: identity, outcome: success, user: helpdesk, target_user: alice}, {after: 300, outcome: success, user: alice}]
+      quiet:
+        - [{action: password_changed, category: identity, outcome: success, user: helpdesk, target_user: alice}, {after: 300, outcome: success, user: alice, src_ip: 10.0.5.20}]
+        - [{outcome: success, user: alice}, {after: 60, action: password_changed, category: identity, outcome: success, target_user: alice}]
+  - id: ORI-AUTH-024
+    name: Guest account used
+    severity: medium
+    confidence: 70
+    mitre: [T1078.001]
+    description: A successful logon with the guest account.
+    false_positives: A kiosk computer that uses it on purpose.
+    investigation: Check where the logon came from, and what was opened.
+    response: Turn the account off.
+    logic: {query: 'action:logon outcome:success user:guest', group_by: [host, src_ip]}
+    tests:
+      fires:
+        - [{outcome: success, user: guest}]
+      quiet:
+        - [{user: guest}]
+        - [{outcome: success}]
+  - id: ORI-AUTH-025
+    name: Factory account used on a network device
+    severity: high
+    confidence: 75
+    mitre: [T1078.001]
+    sources: [mikrotik, cisco, huawei, fortigate]
+    description: A successful logon with an account name that vendors ship with their devices.
+    false_positives: A device that was set up a moment ago.
+    investigation: Check the configuration for changes after the logon.
+    response: >-
+      Change the password, or delete the account, and allow administration only from a management
+      network.
+    logic:
+      query: >-
+        source_type:cisco,mikrotik,huawei,fortigate,paloalto,juniper_srx,sonicwall,sophos_firewall,watchguard,checkpoint,pfsense,stormshield,aruba_controller,cisco_meraki,citrix_netscaler
+        action:logon outcome:success
+        user:cisco,ubnt,pi,support,supervisor,manager,netscreen,default,service
+      group_by: [host, user]
+    tests:
+      fires:
+        - [{source_type: mikrotik, outcome: success, user: support}]
+      quiet:
+        - [{source_type: mikrotik, outcome: success, user: alice}]
+        - [{source_type: mikrotik, user: support}]
+  - id: ORI-AUTH-026
+    name: Second factor refused for many users from one address
+    severity: high
+    confidence: 75
+    mitre: [T1621, T1110.003]
+    sources: [duo, okta, microsoft_cloud, auth0, onepassword]
+    description: >-
+      Five or more users did not pass the second factor from one address within 20 minutes. Their
+      passwords were right.
+    false_positives: A time server problem that breaks one-time codes for everybody.
+    investigation: List the users. All of them need a new password.
+    response: Reset the passwords of these users and block the address.
+    logic:
+      query: >-
+        source_type:duo,okta,microsoft_cloud,auth0,onepassword action:logon outcome:failure
+        rule_name:*
+      group_by: [src_ip]
+      metric: distinct
+      field: user
+      threshold: 5
+      window_minutes: 20
+    tests:
+      fires:
+        - [{repeat: 5, every: 60, vary: user, source_type: duo, rule_name: no_response}]
+      quiet:
+        - [{repeat: 9, every: 60, source_type: duo, rule_name: no_response}]
+  - id: ORI-AUTH-027
+    name: Successful logon from a known-bad address
+    severity: critical
+    confidence: 85
+    mitre: [T1078]
+    description: Somebody signed in from an address that threat intelligence lists as malicious.
+    false_positives: A shared address, such as a VPN provider or a Tor exit that a user likes.
+    investigation: Read why the address is on the list, then follow the session.
+    response: End the session, reset the password, and block the address.
+    logic: {query: 'action:logon outcome:success threat_indicator:*', group_by: [user, src_ip]}
+    tests:
+      fires:
+        - [{outcome: success, threat_indicator: 203.0.113.9}]
+      quiet:
+        - [{threat_indicator: 203.0.113.9}]
+        - [{outcome: success}]
+  - id: ORI-AUTH-028
+    name: Password guessing against mailboxes
+    severity: medium
+    confidence: 65
+    mitre: [T1110]
+    sources: [postfix, dovecot, zimbra]
+    description: Twenty or more failed logons to a mail server from one address within ten minutes.
+    false_positives: A telephone with an old password.
+    investigation: Compare the names with real mailboxes, and look for a success.
+    response: Block the address. Turn off protocols that do not know a second factor.
+    logic: {query: 'source_type:postfix,dovecot,zimbra action:logon outcome:failure', group_by: [src_ip], threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 20, every: 20, source_type: dovecot}]
+      quiet:
+        - [{repeat: 19, every: 20, source_type: dovecot}]
+  - id: ORI-AUTH-029
+    name: Mailbox opened after password guessing
+    severity: critical
+    confidence: 80
+    mitre: [T1110, T1114.002]
+    sources: [postfix, dovecot, zimbra]
+    description: >-
+      Five failed logons to a mail server and then a successful one from the same address within an
+      hour.
+    false_positives: A person who mistyped the new password.
+    investigation: See which mail was read or sent afterwards, and whether forwarding was turned on.
+    response: Reset the password, remove forwarding rules, and warn the contacts of the user.
+    logic:
+      type: sequence
+      window_minutes: 60
+      steps:
+        - {query: 'source_type:postfix,dovecot,zimbra action:logon outcome:failure', by: src_ip, count: 5}
+        - {query: 'source_type:postfix,dovecot,zimbra action:logon outcome:success', by: src_ip}
+    tests:
+      fires:
+        - [{repeat: 5, every: 10, source_type: zimbra}, {after: 60, outcome: success, source_type: zimbra}]
+      quiet:
+        - [{repeat: 4, every: 10, source_type: zimbra}, {after: 60, outcome: success, source_type: zimbra}]
+  - id: ORI-AUTH-030
+    name: Stolen passwords tried at several services
+    severity: high
+    confidence: 75
+    mitre: [T1110.004]
+    sources: [linux, windows, dovecot, openvpn, nextcloud, okta, microsoft_cloud]
+    description: Failed logons from one address at three or more different kinds of systems within 30 minutes.
+    false_positives: A vulnerability scanner of your own.
+    investigation: List the names. They often come from an old data leak.
+    response: Block the address everywhere, and check the names for reused passwords.
+    logic:
+      query: >-
+        action:logon outcome:failure src_ip:*
+        -src_ip:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8
+      group_by: [src_ip]
+      metric: distinct
+      field: source_type
+      threshold: 3
+      window_minutes: 30
+    tests:
+      fires:
+        - [{repeat: 3, every: 60, source_type: linux}, {after: 60, source_type: dovecot}, {after: 60, source_type: openvpn}]
+      quiet:
+        - [{repeat: 9, every: 60, source_type: linux}, {after: 60, source_type: dovecot}]
+  - id: ORI-AUTH-031
+    name: VPN logon without a second factor
+    severity: medium
+    confidence: 50
+    mitre: [T1133, T1556.006]
+    sources: [openvpn, citrix_netscaler, f5_apm, fortigate, paloalto, cisco]
+    is_enabled: false
+    description: >-
+      A user came in over the VPN, and in the ten minutes before no second factor was confirmed for
+      this user.
+    false_positives: >-
+      The VPN asks for the second factor in a way that is not logged. Test this rule before you turn
+      it on.
+    investigation: Check the settings of the user and of the VPN profile.
+    response: Require the second factor for the profile.
+    logic:
+      type: absence
+      query: >-
+        source_type:citrix_netscaler,f5_apm,openvpn,fortigate,paloalto,cisco,sophos_firewall,sonicwall
+        action:logon outcome:success
+      by: user
+      expected: 'source_type:duo,okta,microsoft_cloud outcome:success'
+      direction: before
+      window_minutes: 10
+    tests:
+      fires:
+        - [{source_type: openvpn, outcome: success}]
+      quiet:
+        - [{source_type: duo, outcome: success}, {after: 60, source_type: openvpn, outcome: success}]

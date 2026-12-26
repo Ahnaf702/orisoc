@@ -467,6 +467,7 @@ def test_rules_in_clickhouse(services: Services, rule: LibraryRule) -> None:
     from app.siem.detections import Rule
 
     engine = Engine(services.db, services.settings)
+    engine.evaluator.lateness = timedelta()  # every event of the test is there already
     now = datetime.now(UTC)
     checked = Rule(
         id=uuid4(), **rule.model_dump(include=set(rule.model_fields) & set(Rule.model_fields))

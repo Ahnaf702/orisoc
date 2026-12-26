@@ -142,3 +142,153 @@ rules:
         - [{action: registry_changed, file_path: 'HKU\S-1\Software\Classes\ms-settings\shell\open\command\DelegateExecute'}]
       quiet:
         - [{action: registry_changed, file_path: 'HKU\S-1\Software\Classes\txtfile\shell\open\command'}]
+  - id: ORI-EVAS-010
+    name: Windows prepared to start in safe mode
+    severity: high
+    confidence: 80
+    mitre: [T1562.009]
+    sources: [windows]
+    description: The next start was set to safe mode, where most security software does not run.
+    false_positives: Support staff.
+    investigation: See what runs at the next start.
+    response: Remove the setting before the computer starts again.
+    logic: {query: 'action:process_start command_line:*bcdedit*safeboot*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'bcdedit /set {default} safeboot network', process: bcdedit.exe}]
+      quiet:
+        - [{command_line: 'bcdedit /enum', process: bcdedit.exe}]
+  - id: ORI-EVAS-011
+    name: Audit settings of Windows weakened
+    severity: high
+    confidence: 80
+    mitre: [T1562.002]
+    sources: [windows]
+    description: A part of the security log was turned off.
+    false_positives: Planned work on group policies.
+    investigation: See which categories are missing.
+    response: Turn them on again with a group policy.
+    logic: {query: 'action:process_start command_line:*auditpol*/clear*,*auditpol*/set*disable*,*auditpol*/remove*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'auditpol /set /category:"Logon/Logoff" /success:disable', process: auditpol.exe}]
+      quiet:
+        - [{command_line: 'auditpol /get /category:*', process: auditpol.exe}]
+  - id: ORI-EVAS-012
+    name: File hidden as part of the system
+    severity: medium
+    confidence: 60
+    mitre: [T1564.001]
+    sources: [windows]
+    description: A file was marked as hidden and as part of the system.
+    false_positives: Few programs do this.
+    investigation: Look at the file.
+    response: Remove the marks, and check the file.
+    logic: {query: 'action:process_start process:attrib.exe command_line:*+h*+s*,*+s*+h*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'attrib +h +s c:\users\public\a.exe', process: attrib.exe}]
+      quiet:
+        - [{command_line: 'attrib -r c:\a.txt', process: attrib.exe}]
+  - id: ORI-EVAS-013
+    name: Windows firewall opened for a program or port
+    severity: medium
+    confidence: 50
+    mitre: [T1562.004]
+    sources: [windows]
+    description: A rule that allows connections was added from the command line.
+    false_positives: The installation of server software.
+    investigation: See which port or program it is.
+    response: Delete the rule.
+    logic: {query: 'action:process_start command_line:*netsh*advfirewall*add*rule*allow*,*new-netfirewallrule*allow*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'netsh advfirewall firewall add rule name=x dir=in action=allow protocol=TCP localport=4444', process: netsh.exe}]
+      quiet:
+        - [{command_line: 'netsh advfirewall show allprofiles', process: netsh.exe}]
+  - id: ORI-EVAS-014
+    name: Connections redirected through a computer
+    severity: high
+    confidence: 80
+    mitre: [T1090.001]
+    sources: [windows]
+    description: Windows was set to pass connections on to another address.
+    false_positives: A few old applications.
+    investigation: See where the connections go.
+    response: Delete the setting with netsh.
+    logic: {query: 'action:process_start command_line:*netsh*interface*portproxy*add*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'netsh interface portproxy add v4tov4 listenport=8080 connectaddress=10.0.0.5', process: netsh.exe}]
+      quiet:
+        - [{command_line: 'netsh interface show interface', process: netsh.exe}]
+  - id: ORI-EVAS-015
+    name: Tunnel opened from the command line
+    severity: high
+    confidence: 75
+    mitre: [T1572]
+    sources: [windows, linux]
+    description: A tool opened a tunnel, so that somebody outside reaches the network.
+    false_positives: Developers and support staff.
+    investigation: See the address at the other end.
+    response: Stop the program, and block the address.
+    logic: {query: 'action:process_start,privilege_use command_line:*plink*-r*,*ssh*-r*:*:*,*chisel*client*,*frpc*,*ngrok*tcp*,*ngrok*http*,*cloudflared*tunnel*,*ligolo*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'ssh -N -R 8080:10.0.0.5:3389 x@203.0.113.5', process: ssh}]
+        - [{command_line: 'chisel client 203.0.113.5:80 R:socks', process: chisel}]
+      quiet:
+        - [{command_line: 'ssh alice@web-01', process: ssh}]
+  - id: ORI-EVAS-016
+    name: Files deleted beyond recovery
+    severity: high
+    confidence: 70
+    mitre: [T1070.004, T1485]
+    sources: [windows, linux]
+    description: A tool that overwrites files was started.
+    false_positives: The disposal of a computer.
+    investigation: See which files are gone.
+    response: Keep the computer as it is for the investigation.
+    logic: {query: 'action:process_start,privilege_use command_line:*sdelete*,*cipher*/w:*,*shred*-u*,*shred*--remove*,*wipe*-rf*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'shred -u /var/log/auth.log', process: shred}]
+      quiet:
+        - [{command_line: 'rm a.txt', process: rm}]
+  - id: ORI-EVAS-017
+    name: Program started through another program of Windows
+    severity: medium
+    confidence: 55
+    mitre: [T1202]
+    sources: [windows]
+    description: A program of Windows that nobody uses for this started another one.
+    false_positives: Old scripts.
+    investigation: See what was started.
+    response: Isolate the computer if the command is unknown.
+    logic: {query: 'action:process_start process:forfiles.exe,pcalua.exe,scriptrunner.exe command_line:*/c*,*-a*,*-appvscript*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'forfiles /p c:\windows /m notepad.exe /c calc.exe', process: forfiles.exe}]
+      quiet:
+        - [{command_line: 'forfiles /?', process: forfiles.exe}]
+  - id: ORI-EVAS-018
+    name: Log settings of a server changed on Linux
+    severity: high
+    confidence: 70
+    mitre: [T1562.001, T1070.002]
+    sources: [linux]
+    description: The log service or the audit service was stopped, or its files were emptied.
+    false_positives: An update of the service.
+    investigation: See what happened just before.
+    response: Start the service again, and take the logs from OriSOC.
+    logic:
+      query: >-
+        source_type:linux action:process_start,privilege_use command_line:"*systemctl stop
+        rsyslog*","*systemctl stop auditd*","*auditctl -e 0*","*auditctl
+        -D*",*>*/var/log/auth.log*,*>*/var/log/secure*,*truncate*/var/log/*
+      group_by: [host, user]
+    tests:
+      fires:
+        - [{command_line: 'auditctl -e 0', process: auditctl, source_type: linux}]
+      quiet:
+        - [{command_line: 'systemctl status rsyslog', process: systemctl, source_type: linux}]

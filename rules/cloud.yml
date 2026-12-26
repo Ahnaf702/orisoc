@@ -159,3 +159,471 @@ rules:
         - [{event_code: RunInstances, repeat: 10, every: 60}]
       quiet:
         - [{event_code: RunInstances, repeat: 3, every: 60}]
+  - id: ORI-CLOU-011
+    name: Threat detection of AWS turned off
+    severity: high
+    confidence: 80
+    mitre: [T1562.001]
+    description: GuardDuty or Security Hub was turned off, or its findings were hidden.
+    false_positives: The end of a trial account.
+    investigation: Check who did it, and which findings were there before.
+    response: Turn it on again, and look at the account of the person.
+    logic:
+      query: >-
+        source_type:aws_cloudtrail outcome:success
+        event_code:UpdateDetector,DisassociateFromMasterAccount,DisassociateFromAdministratorAccount,CreateFilter,DisableSecurityHub,DeleteMembers
+      group_by: [user, host]
+    tests:
+      fires:
+        - [{event_code: UpdateDetector}]
+      quiet:
+        - [{event_code: GetDetector}]
+        - [{event_code: UpdateDetector, outcome: failure}]
+  - id: ORI-CLOU-012
+    name: Configuration history of AWS turned off
+    severity: medium
+    confidence: 65
+    mitre: [T1562.008]
+    description: The recorder of AWS Config was stopped or deleted.
+    false_positives: A change of the account structure.
+    investigation: See what was changed while nobody recorded it.
+    response: Turn the recorder on again.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:StopConfigurationRecorder,DeleteConfigurationRecorder,DeleteDeliveryChannel', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: StopConfigurationRecorder}]
+      quiet:
+        - [{event_code: DescribeConfigurationRecorders}]
+        - [{event_code: StopConfigurationRecorder, outcome: failure}]
+  - id: ORI-CLOU-013
+    name: Encryption key scheduled for deletion
+    severity: high
+    confidence: 75
+    mitre: [T1485]
+    description: >-
+      A key of AWS KMS was turned off or scheduled for deletion. Data that it protects cannot be read
+      any more.
+    false_positives: The end of a project.
+    investigation: Find the data that uses the key.
+    response: Cancel the deletion. There are at least seven days for that.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:ScheduleKeyDeletion,DisableKey', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: ScheduleKeyDeletion}]
+      quiet:
+        - [{event_code: CreateKey}]
+        - [{event_code: ScheduleKeyDeletion, outcome: failure}]
+  - id: ORI-CLOU-014
+    name: Console logon without a second factor
+    severity: medium
+    confidence: 65
+    mitre: [T1078.004]
+    description: Somebody signed in to the AWS console with a password only.
+    false_positives: A user of single sign-on, whose second factor is checked elsewhere.
+    investigation: Check whether the user has a second factor at all.
+    response: Require a second factor with a policy.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:ConsoleLogin fields.mfa_used:No', group_by: [user, src_ip]}
+    tests:
+      fires:
+        - [{event_code: ConsoleLogin, category: authentication, action: logon, fields: {mfa_used: 'No'}}]
+      quiet:
+        - [{event_code: AssumeRole}]
+        - [{event_code: ConsoleLogin, category: authentication, action: logon, fields: {mfa_used: 'No'}, outcome: failure}]
+  - id: ORI-CLOU-015
+    name: Administrator policy attached in AWS
+    severity: high
+    confidence: 75
+    mitre: [T1098.003]
+    description: A policy with all rights was given to a user, a role or a group.
+    false_positives: The setup of an account.
+    investigation: See who can use the identity now.
+    response: Detach the policy, and check what the identity did.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:AttachUserPolicy,AttachRolePolicy,AttachGroupPolicy "AdministratorAccess"', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: AttachUserPolicy, category: identity, action: account_changed, raw: 'arn:aws:iam::aws:policy/AdministratorAccess'}]
+      quiet:
+        - [{event_code: ListPolicies}]
+        - [{event_code: AttachUserPolicy, category: identity, action: account_changed, raw: 'arn:aws:iam::aws:policy/AdministratorAccess', outcome: failure}]
+  - id: ORI-CLOU-016
+    name: Console password set for another user
+    severity: high
+    confidence: 70
+    mitre: [T1098.001]
+    description: Somebody created or changed the console password of a user.
+    false_positives: The onboarding of an employee.
+    investigation: Compare the target with the person who did it.
+    response: Remove the password, and check the logons of the user.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:CreateLoginProfile,UpdateLoginProfile', group_by: [user, target_user]}
+    tests:
+      fires:
+        - [{event_code: CreateLoginProfile, category: identity, action: account_changed, target_user: bob}]
+      quiet:
+        - [{event_code: GetLoginProfile}]
+        - [{event_code: CreateLoginProfile, category: identity, action: account_changed, target_user: bob, outcome: failure}]
+  - id: ORI-CLOU-017
+    name: Snapshot or image shared with others
+    severity: high
+    confidence: 75
+    mitre: [T1537]
+    description: The access to a snapshot, an image or a database copy was changed.
+    false_positives: A shared image for another account of your own.
+    investigation: See with which account it was shared.
+    response: Remove the access, and find out whether it was copied.
+    logic:
+      query: >-
+        source_type:aws_cloudtrail outcome:success
+        event_code:ModifySnapshotAttribute,ModifyImageAttribute,ModifyDBSnapshotAttribute,ModifyDBClusterSnapshotAttribute
+      group_by: [user, host]
+    tests:
+      fires:
+        - [{event_code: ModifySnapshotAttribute}]
+      quiet:
+        - [{event_code: CreateSnapshot}]
+        - [{event_code: ModifySnapshotAttribute, outcome: failure}]
+  - id: ORI-CLOU-018
+    name: Commands run on cloud machines
+    severity: medium
+    confidence: 50
+    mitre: [T1651]
+    description: Systems Manager ran a command, or opened a session, on a virtual machine.
+    false_positives: Normal administration with Systems Manager.
+    investigation: Read the command and its output in Systems Manager.
+    response: Limit who may use it.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:SendCommand,StartSession', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: SendCommand}]
+      quiet:
+        - [{event_code: DescribeInstanceInformation}]
+        - [{event_code: SendCommand, outcome: failure}]
+  - id: ORI-CLOU-019
+    name: Many deletions in AWS
+    severity: critical
+    confidence: 75
+    mitre: [T1485]
+    description: One identity deleted ten or more buckets, databases, machines or volumes within ten minutes.
+    false_positives: The removal of a test environment with a tool.
+    investigation: Compare with the change calendar.
+    response: Take away the rights of the identity at once, and restore from backups.
+    logic:
+      query: >-
+        source_type:aws_cloudtrail outcome:success
+        event_code:DeleteBucket,DeleteDBInstance,DeleteDBCluster,TerminateInstances,DeleteVolume,DeleteSnapshot,DeleteTable,DeleteStack,DeleteFileSystem
+      group_by: [user, host]
+      threshold: 10
+      window_minutes: 10
+    tests:
+      fires:
+        - [{repeat: 10, every: 10, event_code: DeleteBucket}]
+      quiet:
+        - [{repeat: 9, every: 10, event_code: DeleteBucket}]
+  - id: ORI-CLOU-020
+    name: Trust of a role changed
+    severity: medium
+    confidence: 60
+    mitre: [T1098]
+    description: The list of who may use a role was changed.
+    false_positives: A deployment with infrastructure as code.
+    investigation: See whether an account of somebody else was added.
+    response: Restore the policy from the repository.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:UpdateAssumeRolePolicy', group_by: [user, host]}
+    tests:
+      fires:
+        - [{event_code: UpdateAssumeRolePolicy}]
+      quiet:
+        - [{event_code: GetRole}]
+        - [{event_code: UpdateAssumeRolePolicy, outcome: failure}]
+  - id: ORI-CLOU-021
+    name: Password of a cloud machine asked for
+    severity: medium
+    confidence: 60
+    mitre: [T1552.005]
+    description: The administrator password of a Windows machine in EC2 was read several times.
+    false_positives: The first setup of machines.
+    investigation: Compare with new machines.
+    response: Change the passwords inside the machines.
+    logic: {query: 'source_type:aws_cloudtrail outcome:success event_code:GetPasswordData', group_by: [user, host], threshold: 3, window_minutes: 30}
+    tests:
+      fires:
+        - [{repeat: 3, every: 10, event_code: GetPasswordData}]
+      quiet:
+        - [{repeat: 2, every: 10, event_code: GetPasswordData}]
+  - id: ORI-CLOU-022
+    name: Azure log export removed
+    severity: high
+    confidence: 80
+    mitre: [T1562.008]
+    sources: [microsoft_cloud]
+    description: The diagnostic settings of a resource were deleted, so its logs go nowhere.
+    false_positives: The removal of a resource.
+    investigation: See whether the resource still exists.
+    response: Create the setting again.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:*diagnosticsettings/delete', group_by: [user, src_ip]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/DELETE}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: Microsoft.Compute/virtualMachines/read}]
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/DELETE, outcome: failure}]
+  - id: ORI-CLOU-023
+    name: Azure network rule changed
+    severity: medium
+    confidence: 50
+    mitre: [T1562.007]
+    sources: [microsoft_cloud]
+    description: A rule of a network security group was written.
+    false_positives: Planned work on the network.
+    investigation: Open the rule. A source of "*" with port 22 or 3389 is a problem.
+    response: Restore the rule.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:*networksecuritygroups/securityrules/write', group_by: [user, src_ip]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: Microsoft.Compute/virtualMachines/read}]
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE, outcome: failure}]
+  - id: ORI-CLOU-024
+    name: Access to an Azure key vault changed
+    severity: medium
+    confidence: 60
+    mitre: [T1555.006, T1098]
+    sources: [microsoft_cloud]
+    description: The access policy of a key vault was changed.
+    false_positives: A deployment.
+    investigation: See who may read the secrets now.
+    response: Remove the access, and rotate the secrets.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:*vaults/accesspolicies/write', group_by: [user, src_ip]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.KEYVAULT/VAULTS/ACCESSPOLICIES/WRITE}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: Microsoft.Compute/virtualMachines/read}]
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.KEYVAULT/VAULTS/ACCESSPOLICIES/WRITE, outcome: failure}]
+  - id: ORI-CLOU-025
+    name: Command run on an Azure machine
+    severity: high
+    confidence: 65
+    mitre: [T1651]
+    sources: [microsoft_cloud]
+    description: The function "run command" started a script on a virtual machine with the highest rights.
+    false_positives: Administration without remote desktop.
+    investigation: Read the script in the activity log.
+    response: Isolate the machine, and check the account.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:*virtualmachines/runcommand/action', group_by: [user, src_ip]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.COMPUTE/VIRTUALMACHINES/RUNCOMMAND/ACTION}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: Microsoft.Compute/virtualMachines/read}]
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.COMPUTE/VIRTUALMACHINES/RUNCOMMAND/ACTION, outcome: failure}]
+  - id: ORI-CLOU-026
+    name: Many deletions in Azure
+    severity: critical
+    confidence: 75
+    mitre: [T1485]
+    sources: [microsoft_cloud]
+    description: One identity deleted ten or more resources within ten minutes.
+    false_positives: The removal of a test environment.
+    investigation: Compare with the change calendar.
+    response: Block the identity, and restore from backups. Look for soft-deleted resources.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:*/delete', group_by: [user], threshold: 10, window_minutes: 10}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.STORAGE/STORAGEACCOUNTS/DELETE, repeat: 10, every: 10}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: cloud, action: api_call, event_code: MICROSOFT.STORAGE/STORAGEACCOUNTS/DELETE, repeat: 9, every: 10}]
+  - id: ORI-CLOU-027
+    name: Mail forwarded with an inbox rule
+    severity: high
+    confidence: 75
+    mitre: [T1114.003]
+    sources: [microsoft_cloud]
+    description: An inbox rule that forwards mail was created or changed.
+    false_positives: A user who forwards mail to a private address, against the rules.
+    investigation: Open the rule, and look for the address elsewhere.
+    response: Delete the rule, reset the password, and end the sessions.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:New-InboxRule,Set-InboxRule,UpdateInboxRules "ForwardTo"', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: New-InboxRule, raw: ForwardTo}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: New-InboxRule, raw: nothing}]
+  - id: ORI-CLOU-028
+    name: Mail hidden with an inbox rule
+    severity: high
+    confidence: 75
+    mitre: [T1564.008]
+    sources: [microsoft_cloud]
+    description: >-
+      An inbox rule that deletes mail was created. Attackers hide the answers to their messages this
+      way.
+    false_positives: A user who deletes newsletters.
+    investigation: 'See which words the rule looks for: invoice, bank and payment are typical.'
+    response: Delete the rule, reset the password, and warn the contacts.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:New-InboxRule,Set-InboxRule,UpdateInboxRules "DeleteMessage"', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: New-InboxRule, raw: DeleteMessage}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: New-InboxRule, raw: nothing}]
+  - id: ORI-CLOU-029
+    name: Mailbox forwarded by an administrator command
+    severity: high
+    confidence: 75
+    mitre: [T1114.003]
+    sources: [microsoft_cloud]
+    description: A mailbox was set to forward all mail to an outside address.
+    false_positives: A person who left the company.
+    investigation: Compare with the request.
+    response: Remove the forwarding.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:Set-Mailbox "ForwardingSmtpAddress"', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: Set-Mailbox, raw: ForwardingSmtpAddress}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: Set-Mailbox, raw: nothing}]
+  - id: ORI-CLOU-030
+    name: Full access to a mailbox given
+    severity: medium
+    confidence: 55
+    mitre: [T1098.002]
+    sources: [microsoft_cloud]
+    description: Somebody received full access to the mailbox of another person.
+    false_positives: An assistant, or a substitute during a holiday.
+    investigation: Compare with the request.
+    response: Remove the permission.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:Add-MailboxPermission "FullAccess"', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: Add-MailboxPermission, raw: FullAccess}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: Add-MailboxPermission, raw: nothing}]
+  - id: ORI-CLOU-031
+    name: Audit log of Microsoft 365 turned off
+    severity: critical
+    confidence: 90
+    mitre: [T1562.008]
+    sources: [microsoft_cloud]
+    description: The unified audit log was turned off or changed.
+    false_positives: None are known.
+    investigation: See what the account did before.
+    response: Turn it on again, and treat the account as compromised.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:Set-AdminAuditLogConfig', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: Set-AdminAuditLogConfig, raw: Set-AdminAuditLogConfig}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: Get-AdminAuditLogConfig, raw: Set-AdminAuditLogConfig}]
+  - id: ORI-CLOU-032
+    name: Mail rule for the whole company created
+    severity: medium
+    confidence: 60
+    mitre: [T1114.003]
+    sources: [microsoft_cloud]
+    description: A transport rule was created. It can copy or change the mail of everybody.
+    false_positives: Planned work on mail.
+    investigation: Read the rule, and look for a copy to an outside address.
+    response: Turn the rule off.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:New-TransportRule', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: New-TransportRule, raw: New-TransportRule}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: configuration, action: config_changed, event_code: Get-TransportRule, raw: New-TransportRule}]
+  - id: ORI-CLOU-033
+    name: Many files downloaded from SharePoint
+    severity: high
+    confidence: 60
+    mitre: [T1530, T1213.002]
+    sources: [microsoft_cloud]
+    description: One user downloaded 200 or more files from SharePoint or OneDrive within ten minutes.
+    false_positives: The first synchronization of a new computer.
+    investigation: See which folders were taken, and to which address.
+    response: End the sessions, and ask the user.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:FileDownloaded,FileSyncDownloadedFull', group_by: [user], threshold: 200, window_minutes: 10}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: file, action: file_changed, event_code: FileDownloaded, repeat: 200, every: 2}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: file, action: file_changed, event_code: FileDownloaded, repeat: 199, every: 2}]
+  - id: ORI-CLOU-034
+    name: Many links for people outside the company
+    severity: medium
+    confidence: 50
+    mitre: [T1567.002]
+    sources: [microsoft_cloud]
+    description: One user created ten or more open links or invitations for files within one hour.
+    false_positives: A project with a partner.
+    investigation: See which files can be opened by everybody.
+    response: Remove the links.
+    logic: {query: 'source_type:microsoft_cloud outcome:success event_code:AnonymousLinkCreated,SharingInvitationCreated,AddedToSecureLink', group_by: [user], threshold: 10, window_minutes: 60}
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, category: file, action: file_changed, event_code: AnonymousLinkCreated, repeat: 10, every: 60}]
+      quiet:
+        - [{source_type: microsoft_cloud, category: file, action: file_changed, event_code: AnonymousLinkCreated, repeat: 9, every: 60}]
+  - id: ORI-CLOU-035
+    name: Google Cloud data opened to everybody
+    severity: high
+    confidence: 80
+    mitre: [T1530]
+    sources: [gcp_audit]
+    description: A policy with "allUsers" was set in Google Cloud.
+    false_positives: A website that is public on purpose.
+    investigation: See which resource it is.
+    response: Remove the member from the policy.
+    logic: {query: 'source_type:gcp_audit outcome:success event_code:*setiampolicy*,*iam.permissions.update* "allUsers"', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: gcp_audit, category: cloud, action: api_call, event_code: storage.setIamPolicy, raw: allUsers}]
+      quiet:
+        - [{source_type: gcp_audit, category: cloud, action: api_call, event_code: storage.setIamPolicy, raw: other}]
+  - id: ORI-CLOU-036
+    name: Log export of Google Cloud removed
+    severity: high
+    confidence: 80
+    mitre: [T1562.008]
+    sources: [gcp_audit]
+    description: A sink of Cloud Logging was deleted or changed.
+    false_positives: A move to another log server.
+    investigation: See which logs are missing now.
+    response: Create the sink again.
+    logic: {query: 'source_type:gcp_audit outcome:success event_code:*configservicev2.deletesink,*configservicev2.updatesink', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: gcp_audit, category: cloud, action: api_call, event_code: google.logging.v2.ConfigServiceV2.DeleteSink}]
+      quiet:
+        - [{source_type: gcp_audit, category: cloud, action: api_call, event_code: v1.compute.instances.list}]
+  - id: ORI-CLOU-037
+    name: Google Cloud firewall opened to the internet
+    severity: medium
+    confidence: 65
+    mitre: [T1562.007]
+    sources: [gcp_audit]
+    description: A firewall rule for all addresses was created or changed.
+    false_positives: A public web server.
+    investigation: See which ports are open, and on which machines.
+    response: Limit the addresses of the rule.
+    logic: {query: 'source_type:gcp_audit outcome:success event_code:*firewalls.insert,*firewalls.patch,*firewalls.update "0.0.0.0/0"', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: gcp_audit, category: cloud, action: api_call, event_code: v1.compute.firewalls.insert, raw: '0.0.0.0/0'}]
+      quiet:
+        - [{source_type: gcp_audit, category: cloud, action: api_call, event_code: v1.compute.firewalls.insert, raw: other}]
+  - id: ORI-CLOU-038
+    name: Owner role given in Google Cloud
+    severity: high
+    confidence: 75
+    mitre: [T1098.003]
+    sources: [gcp_audit]
+    description: Somebody became owner of a project.
+    false_positives: The setup of a project.
+    investigation: Compare with the request.
+    response: Remove the role, and check the actions of the person.
+    logic: {query: 'source_type:gcp_audit outcome:success event_code:*setiampolicy* "roles/owner"', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: gcp_audit, category: cloud, action: api_call, event_code: SetIamPolicy, raw: roles/owner}]
+      quiet:
+        - [{source_type: gcp_audit, category: cloud, action: api_call, event_code: SetIamPolicy, raw: other}]

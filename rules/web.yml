@@ -133,3 +133,131 @@ rules:
         - [{source_type: postgresql, action: logon, outcome: failure, user: postgres, repeat: 10, every: 5}]
       quiet:
         - [{source_type: postgresql, action: logon, outcome: failure, user: postgres, repeat: 5, every: 5}]
+  - id: ORI-WEBA-009
+    name: Web server gave away a file outside its folder
+    severity: critical
+    confidence: 80
+    mitre: [T1190, T1083]
+    sources: [web, iis, haproxy, traefik, caddy, cloudflare_http]
+    description: A request with "../" or its encoded form was answered with success.
+    false_positives: A few applications use such addresses.
+    investigation: Ask for the same address yourself, and see what comes back.
+    response: Take the page offline, and update the application.
+    logic: {query: 'category:web http_status:200 url:*../../*,*..%2f..%2f*,*%2e%2e%2f*,*%2e%2e/*,*..%5c..%5c*', group_by: [src_ip, host]}
+    tests:
+      fires:
+        - [{url: '/dl?f=../../etc/passwd'}]
+      quiet:
+        - [{url: '/dl?f=../../etc/passwd', http_status: 404, outcome: failure}]
+  - id: ORI-WEBA-010
+    name: Secret file of a website opened
+    severity: critical
+    confidence: 85
+    mitre: [T1552.001, T1190]
+    sources: [web, iis, haproxy, traefik, caddy, cloudflare_http]
+    description: Somebody loaded a file with passwords or the source code from a website.
+    false_positives: A page with such a name that is public on purpose.
+    investigation: Open the address yourself.
+    response: Block the file, and change every password in it.
+    logic:
+      query: >-
+        category:web http_status:200
+        url:*/.env,*/.env?*,*/.git/config*,*/.git/head*,*/wp-config.php.*,*/.aws/credentials*,*/id_rsa*,*/web.config,*/.htpasswd*,*/config.php.bak*
+      group_by: [src_ip, host]
+    tests:
+      fires:
+        - [{url: '/.env'}]
+      quiet:
+        - [{url: '/.env', http_status: 404, outcome: failure}]
+  - id: ORI-WEBA-011
+    name: Attack on the web interface of Exchange
+    severity: critical
+    confidence: 85
+    mitre: [T1190]
+    sources: [iis, web]
+    description: A request that is only used to attack Microsoft Exchange.
+    false_positives: A scanner of your own.
+    investigation: Look for new files in the web folders of the server.
+    response: Install the updates, and check the server for web shells.
+    logic: {query: 'category:web url:*autodiscover.json*powershell*,*autodiscover.json*mapi*,*/ecp/*.js?*#*,*/owa/auth/*.aspx?*cmd=*', group_by: [src_ip, host]}
+    tests:
+      fires:
+        - [{url: '/autodiscover/autodiscover.json?@x.example/powershell/?X'}]
+      quiet:
+        - [{url: '/autodiscover/autodiscover.xml'}]
+  - id: ORI-WEBA-012
+    name: File uploaded with a request that should not exist
+    severity: high
+    confidence: 60
+    mitre: [T1505.003]
+    sources: [web, iis, haproxy, traefik, caddy, cloudflare_http]
+    description: A server accepted a file with the method PUT.
+    false_positives: Programs that use WebDAV or an interface for files.
+    investigation: See the file.
+    response: Turn the method off, and delete the file.
+    logic: {query: 'category:web http_method:PUT http_status:201,204 url:*.php*,*.jsp*,*.asp*,*.aspx*,*.cgi*,*.war*', group_by: [src_ip, host]}
+    tests:
+      fires:
+        - [{http_method: PUT, http_status: 201, url: '/x.jsp'}]
+      quiet:
+        - [{http_method: PUT, http_status: 201, url: '/api/items/1'}]
+  - id: ORI-WEBA-013
+    name: Administration page open to the internet
+    severity: medium
+    confidence: 55
+    mitre: [T1190, T1133]
+    sources: [web, iis, haproxy, traefik, caddy, cloudflare_http]
+    description: An administration page was opened from an external address.
+    false_positives: Administrators at home.
+    investigation: See whether a login is required.
+    response: Allow the page only from your own network.
+    logic:
+      query: >-
+        category:web http_status:200
+        url:*/phpmyadmin*,*/manager/html*,*/actuator/env*,*/actuator/heapdump*,*/solr/admin*,*/jenkins/script*,*/adminer.php*,*/_cat/indices*
+        -src_ip:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8
+      group_by: [src_ip, host]
+    tests:
+      fires:
+        - [{url: '/actuator/env'}]
+      quiet:
+        - [{url: '/actuator/env', src_ip: 10.0.5.20}]
+  - id: ORI-WEBA-014
+    name: Password guessing against WordPress
+    severity: medium
+    confidence: 65
+    mitre: [T1110.004]
+    sources: [web, iis, haproxy, traefik, caddy, cloudflare_http]
+    description: Twenty or more requests to an interface of WordPress that accepts many passwords at once.
+    false_positives: The mobile application of WordPress.
+    investigation: See the names that were tried.
+    response: Block the file xmlrpc.php.
+    logic: {query: 'category:web http_method:POST url:*/xmlrpc.php*', group_by: [src_ip, host], threshold: 20, window_minutes: 5}
+    tests:
+      fires:
+        - [{http_method: POST, url: '/xmlrpc.php', repeat: 20, every: 10}]
+      quiet:
+        - [{http_method: POST, url: '/wp-comments-post.php', repeat: 20, every: 10}]
+  - id: ORI-WEBA-015
+    name: Web firewall passed after many blocked attacks
+    severity: high
+    confidence: 65
+    mitre: [T1190]
+    sources: [f5_asm, aws_waf, modsecurity, cloudflare_http, web]
+    description: >-
+      A web application firewall blocked ten requests of an address, and then one was answered with
+      success. The attacker may have found a way.
+    false_positives: A user whose input looks like an attack.
+    investigation: Compare the last blocked request with the first successful one.
+    response: Block the address, and improve the rule.
+    logic:
+      type: sequence
+      window_minutes: 30
+      steps:
+        - {query: 'source_type:f5_asm,aws_waf,modsecurity,cloudflare_http,cef action:threat_detected outcome:failure', by: src_ip, count: 10}
+        - {query: 'category:web action:web_request outcome:success http_status:200 http_method:POST', by: src_ip}
+    tests:
+      fires:
+        - [{repeat: 10, every: 5, source_type: modsecurity, category: threat, action: threat_detected, outcome: failure, http_status: 403}, {after: 20, http_method: POST}]
+      quiet:
+        - [{repeat: 9, every: 5, source_type: modsecurity, category: threat, action: threat_detected, outcome: failure, http_status: 403}, {after: 20, http_method: POST}]

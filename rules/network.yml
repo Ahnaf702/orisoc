@@ -198,3 +198,318 @@ rules:
         - [{action: connection_denied, outcome: failure, repeat: 5000, every: 0.05}]
       quiet:
         - [{action: connection_denied, outcome: failure, repeat: 900, every: 0.3}]
+  - id: ORI-NETW-013
+    name: Address of a mining pool asked for
+    severity: high
+    confidence: 80
+    mitre: [T1496]
+    sources: [zeek, bind, dnsmasq, squid, cisco_umbrella]
+    description: A computer asked for the name of a pool for digital currencies.
+    false_positives: A user who reads about it.
+    investigation: Find the program that asks.
+    response: Isolate the computer, and look for the way in.
+    logic: {query: 'action:dns_query,web_request domain:*minexmr.com,*nanopool.org,*supportxmr.com,*f2pool.com,*nicehash.com,*2miners.com,*moneroocean.stream,*hashvault.pro', group_by: [src_ip]}
+    tests:
+      fires:
+        - [{category: dns, action: dns_query, source_type: zeek, dst_port: 53, protocol: udp, dst_ip: 10.0.0.2, domain: pool.minexmr.com}]
+      quiet:
+        - [{category: dns, action: dns_query, source_type: zeek, dst_port: 53, protocol: udp, dst_ip: 10.0.0.2, domain: example.com}]
+  - id: ORI-NETW-014
+    name: Directory service on the internet asked
+    severity: high
+    confidence: 70
+    mitre: [T1190]
+    description: >-
+      A connection to a directory service (LDAP) outside the network. Attacks such as Log4Shell use it
+      to load code.
+    false_positives: A cloud directory that is used on purpose.
+    investigation: See which program connects, and look for "jndi" in web logs.
+    response: Block the port to the internet, and check the computer.
+    logic: {query: 'category:network direction:outbound outcome:success dst_port:389,636,1389,3268', group_by: [src_ip, dst_ip]}
+    tests:
+      fires:
+        - [{dst_port: 1389}]
+      quiet:
+        - [{dst_port: 389, direction: internal, dst_ip: 10.0.0.2}]
+  - id: ORI-NETW-015
+    name: Search for remote administration in the network
+    severity: high
+    confidence: 70
+    mitre: [T1021.006, T1046]
+    description: >-
+      One computer tried the remote administration port of twenty or more others within ten minutes.
+    false_positives: A management server.
+    investigation: See which account and program it is.
+    response: Isolate the computer.
+    logic: {query: 'category:network direction:internal dst_port:5985,5986', group_by: [src_ip], metric: distinct, field: dst_ip, threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{direction: internal, dst_ip: 10.0.1.1, dst_port: 5985, repeat: 20, every: 5, vary: dst_ip}]
+      quiet:
+        - [{direction: internal, dst_ip: 10.0.1.1, dst_port: 5985, repeat: 19, every: 5, vary: dst_ip}]
+  - id: ORI-NETW-016
+    name: File sharing tried on many computers
+    severity: high
+    confidence: 75
+    mitre: [T1021.002, T1570]
+    description: >-
+      One computer connected to the file sharing port of fifty or more others within ten minutes.
+      Worms and ransomware do this.
+    false_positives: A backup server, or an inventory tool. Exclude its address.
+    investigation: See whether files were written to the others.
+    response: Isolate the computer at once.
+    logic: {query: 'category:network direction:internal dst_port:445', group_by: [src_ip], metric: distinct, field: dst_ip, threshold: 50, window_minutes: 10}
+    tests:
+      fires:
+        - [{direction: internal, dst_ip: 10.0.1.1, dst_port: 445, repeat: 50, every: 3, vary: dst_ip}]
+      quiet:
+        - [{direction: internal, dst_ip: 10.0.1.1, dst_port: 445, repeat: 49, every: 3, vary: dst_ip}]
+  - id: ORI-NETW-017
+    name: Search for databases in the network
+    severity: medium
+    confidence: 65
+    mitre: [T1046]
+    description: One computer tried database ports of ten or more others within ten minutes.
+    false_positives: A monitoring system.
+    investigation: See which program it is.
+    response: Isolate the computer if nobody knows the program.
+    logic: {query: 'category:network direction:internal dst_port:1433,1521,3306,5432,6379,9200,27017', group_by: [src_ip], metric: distinct, field: dst_ip, threshold: 10, window_minutes: 10}
+    tests:
+      fires:
+        - [{direction: internal, dst_ip: 10.0.1.1, dst_port: 3306, repeat: 10, every: 5, vary: dst_ip}]
+      quiet:
+        - [{direction: internal, dst_ip: 10.0.1.1, dst_port: 3306, repeat: 9, every: 5, vary: dst_ip}]
+  - id: ORI-NETW-018
+    name: Many kinds of attacks from one address
+    severity: high
+    confidence: 75
+    mitre: [T1595.002, T1190]
+    sources: [suricata, snort, fortigate, paloalto, cef]
+    description: >-
+      One address set off five or more different signatures within 30 minutes. Somebody tries a set of
+      tools.
+    false_positives: A vulnerability scanner of your own.
+    investigation: See whether one of the attacks worked.
+    response: Block the address.
+    logic: {query: 'action:threat_detected src_ip:* rule_name:*', group_by: [src_ip], metric: distinct, field: rule_name, threshold: 5, window_minutes: 30}
+    tests:
+      fires:
+        - [{source_type: suricata, category: threat, action: threat_detected, src_ip: 203.0.113.9, dst_ip: 10.0.1.10, rule_name: 'ET x', repeat: 5, every: 30, vary: rule_name}]
+      quiet:
+        - [{source_type: suricata, category: threat, action: threat_detected, src_ip: 203.0.113.9, dst_ip: 10.0.1.10, rule_name: 'ET x', repeat: 9, every: 30}]
+  - id: ORI-NETW-019
+    name: Attacked server connects to the internet
+    severity: critical
+    confidence: 75
+    mitre: [T1190, T1105]
+    sources: [suricata, snort, fortigate, paloalto, flow, zeek]
+    description: >-
+      A server was attacked from the internet, and within ten minutes it opened a connection to the
+      internet itself.
+    false_positives: A server that connects outside all the time.
+    investigation: Compare the address with the attacker, and see which program connects.
+    response: Isolate the server, keep its memory, and look for new files.
+    logic:
+      type: sequence
+      window_minutes: 10
+      steps:
+        - {query: 'action:threat_detected direction:inbound severity>=medium', by: dst_ip}
+        - {query: 'category:network direction:outbound outcome:success -dst_port:53,123', by: src_ip}
+    tests:
+      fires:
+        - [{source_type: suricata, category: threat, action: threat_detected, direction: inbound, severity: high, src_ip: 203.0.113.9, dst_ip: 10.0.1.10}, {after: 60, src_ip: 10.0.1.10, dst_port: 8443}]
+      quiet:
+        - [{source_type: suricata, category: threat, action: threat_detected, direction: inbound, severity: high, src_ip: 203.0.113.9, dst_ip: 10.0.1.10}, {after: 60, src_ip: 10.0.1.11, dst_port: 8443}]
+  - id: ORI-NETW-020
+    name: Many names that do not exist
+    severity: medium
+    confidence: 60
+    mitre: [T1568.002]
+    sources: [zeek, unbound, suricata]
+    description: >-
+      One computer asked for 100 or more names that do not exist within ten minutes. Malware with
+      calculated names does this.
+    false_positives: A browser without a network, or a wrong search domain.
+    investigation: 'Read the names: random letters are the sign.'
+    response: Isolate the computer if the names are random.
+    logic: {query: 'action:dns_query "NXDOMAIN"', group_by: [src_ip], threshold: 100, window_minutes: 10}
+    tests:
+      fires:
+        - [{category: dns, action: dns_query, source_type: zeek, dst_port: 53, protocol: udp, dst_ip: 10.0.0.2, domain: x.example, raw: 'rcode_name NXDOMAIN', repeat: 100, every: 4}]
+      quiet:
+        - [{category: dns, action: dns_query, source_type: zeek, dst_port: 53, protocol: udp, dst_ip: 10.0.0.2, domain: x.example, raw: 'rcode_name NXDOMAIN', repeat: 99, every: 4}]
+  - id: ORI-NETW-021
+    name: Wrong community tried on a device
+    severity: medium
+    confidence: 60
+    mitre: [T1602.001]
+    sources: [snmp_trap]
+    description: A device reported five or more SNMP requests with a wrong password within ten minutes.
+    false_positives: A monitoring system with old settings.
+    investigation: See which address asks.
+    response: Limit the addresses that may ask, and use version 3.
+    logic: {query: 'source_type:snmp_trap action:logon outcome:failure', group_by: [src_ip], threshold: 5, window_minutes: 10}
+    tests:
+      fires:
+        - [{source_type: snmp_trap, category: authentication, action: logon, outcome: failure, repeat: 5, every: 30}]
+      quiet:
+        - [{source_type: snmp_trap, category: authentication, action: logon, outcome: failure, repeat: 4, every: 30}]
+  - id: ORI-NETW-022
+    name: Firewall administered from the internet
+    severity: critical
+    confidence: 80
+    mitre: [T1133, T1078]
+    sources: [fortigate, cisco, mikrotik, huawei]
+    description: Somebody signed in to the administration of a firewall or router from an external address.
+    false_positives: A provider who manages the device. Exclude its address.
+    investigation: Compare the configuration with the last backup.
+    response: Close the administration to the internet, and change all passwords of the device.
+    logic:
+      query: >-
+        source_type:fortigate,cisco,mikrotik,huawei,sonicwall,sophos_firewall,watchguard,checkpoint,stormshield
+        action:logon outcome:success src_ip:*
+        -src_ip:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8 -message:*vpn*,*tunnel*
+      group_by: [host, user]
+    tests:
+      fires:
+        - [{source_type: mikrotik, category: authentication, action: logon, user: admin, host: gw1, src_ip: 203.0.113.9}]
+      quiet:
+        - [{source_type: mikrotik, category: authentication, action: logon, user: admin, host: gw1, src_ip: 10.0.0.9}]
+  - id: ORI-NETW-023
+    name: Computer keeps trying forbidden connections
+    severity: low
+    confidence: 45
+    mitre: [T1071]
+    description: A firewall refused 100 or more outgoing connections of one computer within ten minutes.
+    false_positives: A program that looks for updates.
+    investigation: See the addresses and the program.
+    response: Remove the program, or allow it.
+    logic: {query: 'category:network action:connection_denied direction:outbound', group_by: [src_ip], threshold: 100, window_minutes: 10}
+    tests:
+      fires:
+        - [{action: connection_denied, outcome: failure, repeat: 100, every: 4}]
+      quiet:
+        - [{action: connection_denied, outcome: failure, repeat: 99, every: 4}]
+  - id: ORI-NETW-024
+    name: Computer attacks others on the internet
+    severity: critical
+    confidence: 80
+    mitre: [T1110, T1046]
+    description: >-
+      One computer connected to the remote logon port of twenty or more external addresses within ten
+      minutes.
+    false_positives: A tool of the administrators.
+    investigation: Find the program and how it came there.
+    response: Isolate the computer. Expect complaints to your address.
+    logic: {query: 'category:network direction:outbound dst_port:22,23,3389', group_by: [src_ip], metric: distinct, field: dst_ip, threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{dst_port: 22, repeat: 20, every: 5, vary: dst_ip}]
+      quiet:
+        - [{dst_port: 22, repeat: 19, every: 5, vary: dst_ip}]
+  - id: ORI-NETW-025
+    name: File sent to a site for anonymous sharing
+    severity: medium
+    confidence: 55
+    mitre: [T1567.002, T1567.003]
+    sources: [squid, zeek, netskope, bluecoat_proxysg, cisco_umbrella]
+    description: A request to a site where anybody can leave files or text without an account.
+    false_positives: A developer who shares an example.
+    investigation: See how much was sent, and by which program.
+    response: Block the category, and ask the user.
+    logic: {query: 'action:web_request,dns_query domain:pastebin.com,*transfer.sh,*anonfiles.com,*file.io,*gofile.io,*mega.nz,*temp.sh,*0x0.st,*wormhole.app', group_by: [src_ip, domain]}
+    tests:
+      fires:
+        - [{source_type: squid, category: web, action: web_request, domain: transfer.sh, user: alice}]
+      quiet:
+        - [{source_type: squid, category: web, action: web_request, domain: example.com, user: alice}]
+  - id: ORI-NETW-026
+    name: Tunnel service used
+    severity: high
+    confidence: 70
+    mitre: [T1572, T1102]
+    sources: [squid, zeek, netskope, bluecoat_proxysg, cisco_umbrella]
+    description: A computer talks to a service that opens a way into the network from outside.
+    false_positives: Developers who show their work to others.
+    investigation: Find the program, and which port it opens.
+    response: Block the service, and remove the program.
+    logic:
+      query: >-
+        action:web_request,dns_query
+        domain:*ngrok.io,*ngrok-free.app,*ngrok.com,*trycloudflare.com,*loca.lt,*serveo.net,*localhost.run,*pagekite.me,*devtunnels.ms
+      group_by: [src_ip, domain]
+    tests:
+      fires:
+        - [{source_type: squid, category: web, action: web_request, domain: a1b2.ngrok-free.app, user: alice}]
+      quiet:
+        - [{source_type: squid, category: web, action: web_request, domain: cloudflare.com, user: alice}]
+  - id: ORI-NETW-027
+    name: Name with a changing address asked for
+    severity: low
+    confidence: 40
+    mitre: [T1568]
+    sources: [squid, zeek, bind, dnsmasq, cisco_umbrella]
+    description: >-
+      A computer asked for a name of a service for changing addresses. Malware likes them, and so do
+      home users.
+    false_positives: Employees who reach their home.
+    investigation: See which program asks.
+    response: Block the name if nobody needs it.
+    logic: {query: 'action:web_request,dns_query domain:*.duckdns.org,*.no-ip.org,*.ddns.net,*.hopto.org,*.zapto.org,*.sytes.net,*.dynu.net', group_by: [src_ip, domain]}
+    tests:
+      fires:
+        - [{source_type: squid, category: web, action: web_request, domain: home.duckdns.org, user: alice}]
+      quiet:
+        - [{source_type: squid, category: web, action: web_request, domain: duckduckgo.com, user: alice}]
+  - id: ORI-NETW-028
+    name: Script talks to a chat service
+    severity: medium
+    confidence: 55
+    mitre: [T1102]
+    sources: [squid, netskope, bluecoat_proxysg, cef]
+    description: A request to the programming interface of a chat service. Malware sends stolen data there.
+    false_positives: A monitoring script that sends messages.
+    investigation: See which program sends, and how often.
+    response: Block the interface for everybody who does not need it.
+    logic: {query: 'action:web_request url:*api.telegram.org/bot*,*discord.com/api/webhooks/*,*discordapp.com/api/webhooks/*', group_by: [src_ip]}
+    tests:
+      fires:
+        - [{source_type: squid, category: web, action: web_request, domain: api.telegram.org, user: alice, url: 'https://api.telegram.org/bot123/sendDocument'}]
+      quiet:
+        - [{source_type: squid, category: web, action: web_request, domain: discord.com, user: alice, url: 'https://discord.com/channels/1'}]
+  - id: ORI-NETW-029
+    name: Program without a browser loads from the internet
+    severity: low
+    confidence: 40
+    mitre: [T1105, T1071.001]
+    sources: [cef, bluecoat_proxysg, netskope]
+    description: A request through the proxy by a script or a command line tool.
+    false_positives: Software updates and developers.
+    investigation: See what was loaded.
+    response: Check the file. Limit such programs to known addresses.
+    logic:
+      query: >-
+        source_type:bluecoat_proxysg,netskope,cef,cloudflare_http category:web
+        user_agent:*powershell*,*python-requests*,curl/*,*wget/*,*go-http-client*,*certutil*,*bitsadmin*
+      group_by: [src_ip, domain]
+    tests:
+      fires:
+        - [{source_type: cef, category: web, action: web_request, domain: files.example, user: alice, user_agent: 'Mozilla/5.0 (Windows NT) WindowsPowerShell/5.1'}]
+      quiet:
+        - [{source_type: cef, category: web, action: web_request, domain: files.example, user: alice, user_agent: 'Mozilla/5.0 Firefox/140'}]
+  - id: ORI-NETW-030
+    name: Settings of a network device changed
+    severity: low
+    confidence: 40
+    mitre: [T1562.004]
+    sources: [cisco, mikrotik, huawei, checkpoint, fortigate, paloalto]
+    description: Somebody changed the configuration of a firewall, router or switch.
+    false_positives: Planned work.
+    investigation: Compare with the change calendar.
+    response: Restore the configuration.
+    logic: {query: 'source_type:cisco,mikrotik,huawei,checkpoint,fortigate,paloalto,sonicwall,citrix_netscaler,stormshield action:config_changed', group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: huawei, category: configuration, action: config_changed, host: core-1, user: admin}]
+      quiet:
+        - [{source_type: huawei, category: network, host: core-1, user: admin}]

@@ -1,0 +1,161 @@
+# Databases. Format: docs/DETECTION_RULE_CATALOG.md
+defaults:
+  sources: [mariadb_audit, oracle_audit]
+  event: {category: database, action: database_query, outcome: success, user: app, src_ip: 10.0.1.5, host: db01, source_type: mariadb_audit}
+rules:
+  - id: ORI-DATA-001
+    name: Database opened after password guessing
+    severity: critical
+    confidence: 80
+    mitre: [T1110, T1078]
+    sources: [mariadb_audit, mysql, postgresql, oracle_audit, mssql_errorlog, mongodb]
+    description: >-
+      Five failed logons to a database and then a successful one from the same address within 30
+      minutes.
+    false_positives: A new application with a wrong password at first.
+    investigation: See what was read or changed in the session.
+    response: End the session, change the password, and limit the addresses that may connect.
+    logic:
+      type: sequence
+      window_minutes: 30
+      steps:
+        - {query: 'source_type:mariadb_audit,mysql,postgresql,oracle_audit,mssql_errorlog,mongodb,elasticsearch_audit action:logon outcome:failure', by: src_ip, count: 5}
+        - {query: 'source_type:mariadb_audit,mysql,postgresql,oracle_audit,mssql_errorlog,mongodb,elasticsearch_audit action:logon outcome:success', by: src_ip}
+    tests:
+      fires:
+        - [{repeat: 5, every: 5, category: authentication, action: logon, outcome: failure}, {after: 20, category: authentication, action: logon}]
+      quiet:
+        - [{repeat: 4, every: 5, category: authentication, action: logon, outcome: failure}, {after: 20, category: authentication, action: logon}]
+  - id: ORI-DATA-002
+    name: Database account created or changed
+    severity: medium
+    confidence: 50
+    mitre: [T1136, T1098]
+    description: An account of a database was created, or its rights were changed.
+    false_positives: The setup of an application.
+    investigation: Compare with the change calendar.
+    response: Remove the account or the right.
+    logic: {query: 'source_type:mariadb_audit,oracle_audit category:identity outcome:success', group_by: [host, user]}
+    tests:
+      fires:
+        - [{category: identity, action: account_changed, command_line: 'CREATE USER eve'}]
+      quiet:
+        - [{}]
+  - id: ORI-DATA-003
+    name: Table written to a file
+    severity: high
+    confidence: 75
+    mitre: [T1005, T1213.006]
+    sources: [mariadb_audit, oracle_audit, postgresql]
+    description: A database wrote the result of a query to a file or a program.
+    false_positives: An export that runs every night.
+    investigation: See where the file is, and who read it.
+    response: Delete the file, and take the right FILE from the account.
+    logic: {query: 'category:database command_line:"*into outfile*","*into dumpfile*","*copy * to program*","*copy * to ''/*"', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'SELECT * FROM users INTO OUTFILE ''/tmp/u.csv'''}]
+      quiet:
+        - [{command_line: 'SELECT * FROM users'}]
+  - id: ORI-DATA-004
+    name: Database started a command of the operating system
+    severity: critical
+    confidence: 85
+    mitre: [T1505.001, T1059.003]
+    sources: [mssql_errorlog, windows]
+    description: The procedure xp_cmdshell or a similar function was used or turned on.
+    false_positives: Old maintenance jobs.
+    investigation: Read the command, and what the service account started.
+    response: Turn the function off, and check the server.
+    logic: {query: 'source_type:mssql_errorlog,windows,json,mariadb_audit "xp_cmdshell"', group_by: [host]}
+    tests:
+      fires:
+        - [{source_type: mssql_errorlog, action: other, raw: 'Configuration option ''xp_cmdshell'' changed from 0 to 1. Run the RECONFIGURE statement to install.'}]
+      quiet:
+        - [{source_type: mssql_errorlog, action: other, raw: 'Configuration option ''show advanced options'' changed'}]
+  - id: ORI-DATA-005
+    name: Library loaded into a database
+    severity: critical
+    confidence: 80
+    mitre: [T1505.001]
+    description: >-
+      A function from a library file was added to a database. It runs with the rights of the server.
+    false_positives: A few extensions.
+    investigation: Find the library file, and when it was written.
+    response: Drop the function, and delete the file.
+    logic: {query: 'category:database command_line:"*create*function*soname*"', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'CREATE FUNCTION sys_exec RETURNS INT SONAME ''udf.so'''}]
+      quiet:
+        - [{command_line: 'CREATE FUNCTION add_tax(x INT) RETURNS INT RETURN x'}]
+  - id: ORI-DATA-006
+    name: Many failed queries by one account
+    severity: medium
+    confidence: 50
+    mitre: [T1213.006]
+    description: >-
+      Twenty or more queries of an account failed within ten minutes. This happens when somebody tries
+      names of tables.
+    false_positives: A new version of an application.
+    investigation: Read the queries.
+    response: Limit the rights of the account.
+    logic: {query: 'category:database action:database_query outcome:failure', group_by: [host, user], threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 20, every: 10, outcome: failure}]
+      quiet:
+        - [{repeat: 19, every: 10, outcome: failure}]
+  - id: ORI-DATA-007
+    name: Tables or databases deleted
+    severity: high
+    confidence: 70
+    mitre: [T1485]
+    description: Three or more commands that delete whole tables or databases within ten minutes.
+    false_positives: A migration.
+    investigation: Compare with the change calendar.
+    response: Stop the account, and restore from the backup.
+    logic: {query: 'category:database outcome:success command_line:"*drop table*","*drop database*","*truncate table*"', group_by: [host, user], threshold: 3, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 3, every: 10, command_line: 'DROP TABLE users'}]
+      quiet:
+        - [{repeat: 2, every: 10, command_line: 'DROP TABLE users'}]
+  - id: ORI-DATA-008
+    name: Audit log of a database turned off
+    severity: critical
+    confidence: 85
+    mitre: [T1562.008]
+    description: A command turned off the audit log of a database.
+    false_positives: Work on the audit settings.
+    investigation: See what the account did before.
+    response: Turn the audit log on again.
+    logic: {query: 'command_line:*server_audit_logging*off*,*server_audit_logging*0*,"*noaudit *","*alter system*audit_trail*none*"', group_by: [host, user]}
+    tests:
+      fires:
+        - [{command_line: 'SET GLOBAL server_audit_logging=OFF'}]
+      quiet:
+        - [{command_line: 'SET GLOBAL server_audit_logging=ON'}]
+  - id: ORI-DATA-009
+    name: Database account used from a new address
+    severity: medium
+    confidence: 45
+    mitre: [T1078]
+    sources: [mariadb_audit, postgresql, oracle_audit, mssql_errorlog, mongodb]
+    description: A database account signs in from an address that it did not use in the last 30 days.
+    false_positives: A new application server.
+    investigation: See which computer has the address.
+    response: Limit the addresses of the account.
+    logic:
+      type: first_seen
+      query: >-
+        source_type:mariadb_audit,mysql,postgresql,oracle_audit,mssql_errorlog,mongodb,elasticsearch_audit
+        action:logon outcome:success
+      field: src_ip
+      group_by: user
+      history_days: 30
+    tests:
+      fires:
+        - [{days_ago: 5, category: authentication, action: logon}, {category: authentication, action: logon, src_ip: 10.0.9.9}]
+      quiet:
+        - [{days_ago: 5, category: authentication, action: logon}, {category: authentication, action: logon}]

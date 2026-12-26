@@ -128,3 +128,339 @@ rules:
         - [{source_type: linux, action: privilege_use, outcome: failure, repeat: 5, every: 30}]
       quiet:
         - [{source_type: linux, action: privilege_use, outcome: success, repeat: 9, every: 30}]
+  - id: ORI-IDEN-009
+    name: New account that nobody uses
+    severity: low
+    confidence: 40
+    mitre: [T1136]
+    description: >-
+      An account was created, and nobody signed in with it for a day. Forgotten accounts are easy to
+      take over.
+    false_positives: A new employee who starts next week.
+    investigation: Ask who needs the account.
+    response: Turn the account off until it is needed.
+    logic: {type: absence, query: 'action:account_created outcome:success', by: target_user, expected: 'action:logon outcome:success', expected_by: user, direction: after, window_minutes: 1440}
+    tests:
+      fires:
+        - [{action: account_created}, {after: 90000, action: other, target_user: x}]
+      quiet:
+        - [{action: account_created}, {after: 3600, category: authentication, action: logon, user: newuser}, {after: 90000, action: other}]
+        - [{action: account_created}]
+  - id: ORI-IDEN-010
+    name: Rights given for a short time
+    severity: high
+    confidence: 70
+    mitre: [T1098.007, T1070]
+    description: An account was added to a group and removed again within two hours.
+    false_positives: A process that gives rights for one task.
+    investigation: Look at everything the account did in between.
+    response: >-
+      Ask the person who changed the group. Without an explanation, treat both accounts as
+      compromised.
+    logic: {type: sequence, window_minutes: 120, steps: [{query: 'action:group_member_added', by: target_user}, {query: 'action:group_member_removed', by: target_user}]}
+    tests:
+      fires:
+        - [{action: group_member_added}, {after: 1800, action: group_member_removed}]
+      quiet:
+        - [{action: group_member_removed}, {after: 1800, action: group_member_added}]
+        - [{action: group_member_added}, {after: 1800, action: group_member_removed, target_user: other}]
+  - id: ORI-IDEN-011
+    name: Many accounts created at once
+    severity: medium
+    confidence: 55
+    mitre: [T1136]
+    description: One person created five or more accounts within ten minutes.
+    false_positives: The start of a school year, or an import from the personnel system.
+    investigation: Compare the names with the list of new employees.
+    response: Turn the accounts off until somebody confirms them.
+    logic: {query: 'action:account_created outcome:success', group_by: [user], metric: distinct, field: target_user, threshold: 5, window_minutes: 10}
+    tests:
+      fires:
+        - [{action: account_created, repeat: 5, every: 20, vary: target_user}]
+      quiet:
+        - [{action: account_created, repeat: 4, every: 20, vary: target_user}]
+  - id: ORI-IDEN-012
+    name: Passwords of many users reset by one person
+    severity: high
+    confidence: 65
+    mitre: [T1098, T1531]
+    description: One person reset the passwords of ten or more users within 30 minutes.
+    false_positives: The service desk after an incident.
+    investigation: Ask the person. Check from where the account of this person was used.
+    response: Lock the account of the person who did it, and restore the access of the others.
+    logic: {query: 'action:password_changed outcome:success', group_by: [user], metric: distinct, field: target_user, threshold: 10, window_minutes: 30}
+    tests:
+      fires:
+        - [{action: password_changed, repeat: 10, every: 60, vary: target_user}]
+      quiet:
+        - [{action: password_changed, repeat: 20, every: 60}]
+  - id: ORI-IDEN-013
+    name: Old security identifier added to an account
+    severity: critical
+    confidence: 85
+    mitre: [T1134.005]
+    sources: [windows]
+    description: >-
+      The attribute SID history of an account was changed. It gives the rights of another account
+      without a visible group.
+    false_positives: A migration between domains.
+    investigation: Compare the added identifier with privileged groups.
+    response: Remove the entry, and look for the tool that wrote it.
+    logic: {query: 'source_type:windows event_code:4765,4766', group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: windows, event_code: '4765', action: other}]
+      quiet:
+        - [{source_type: windows, event_code: '4738', action: account_changed}]
+  - id: ORI-IDEN-014
+    name: Computer account created by a user
+    severity: medium
+    confidence: 55
+    mitre: [T1136.002]
+    sources: [windows]
+    description: >-
+      A person, not a computer, created a computer account in the domain. Several attacks on Active
+      Directory begin like this.
+    false_positives: An administrator who joins computers to the domain.
+    investigation: Check whether the computer exists, and who is allowed to create accounts.
+    response: Delete the account, and set ms-DS-MachineAccountQuota to 0.
+    logic: {query: 'source_type:windows event_code:4741 -user:*$', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: windows, event_code: '4741', action: other}]
+      quiet:
+        - [{source_type: windows, event_code: '4741', action: other, user: 'dc01$'}]
+  - id: ORI-IDEN-015
+    name: Account no longer needs Kerberos preauthentication
+    severity: high
+    confidence: 80
+    mitre: [T1558.004, T1556]
+    sources: [windows]
+    description: >-
+      The setting "do not require Kerberos preauthentication" was turned on. Anybody can then ask for
+      data that reveals the password.
+    false_positives: Old software that needs the setting.
+    investigation: See who changed it and why.
+    response: Turn the setting off and give the account a long password.
+    logic: {query: 'source_type:windows event_code:4738 fields.UserAccountControl:*%%2096*', group_by: [target_user, user]}
+    tests:
+      fires:
+        - [{source_type: windows, event_code: '4738', action: account_changed, fields: {UserAccountControl: '%%2096'}}]
+      quiet:
+        - [{source_type: windows, event_code: '4738', action: account_changed, fields: {UserAccountControl: '%%2048'}}]
+  - id: ORI-IDEN-016
+    name: Group policy changed
+    severity: medium
+    confidence: 50
+    mitre: [T1484.001]
+    sources: [windows]
+    description: >-
+      A group policy object in Active Directory was changed. A policy reaches every computer of the
+      domain.
+    false_positives: Planned work on policies.
+    investigation: Open the policy and compare it with the last backup.
+    response: Restore the policy, and check the computers that already applied it.
+    logic: {query: 'source_type:windows event_code:5136 fields.ObjectClass:groupPolicyContainer', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: windows, event_code: '5136', action: other, fields: {ObjectClass: groupPolicyContainer}}]
+      quiet:
+        - [{source_type: windows, event_code: '5136', action: other, fields: {ObjectClass: user}}]
+  - id: ORI-IDEN-017
+    name: Protected group template changed
+    severity: critical
+    confidence: 80
+    mitre: [T1098, T1484]
+    sources: [windows]
+    description: >-
+      The object AdminSDHolder was changed. Its permissions are copied to all privileged accounts
+      every hour.
+    false_positives: None are known.
+    investigation: Compare the permissions of the object with a clean domain.
+    response: Remove the unknown entry, and check all privileged groups.
+    logic: {query: 'source_type:windows event_code:5136 fields.ObjectDN:*cn=adminsdholder*', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: windows, event_code: '5136', action: other, fields: {ObjectDN: 'CN=AdminSDHolder,CN=System,DC=corp,DC=example'}}]
+      quiet:
+        - [{source_type: windows, event_code: '5136', action: other, fields: {ObjectDN: 'CN=alice,DC=corp'}}]
+  - id: ORI-IDEN-018
+    name: New trust between domains
+    severity: critical
+    confidence: 85
+    mitre: [T1484.002]
+    sources: [windows]
+    description: A trust to another domain was created.
+    false_positives: A merger or a migration that everybody knows about.
+    investigation: Find out who owns the other domain.
+    response: Remove the trust, and treat the domain as compromised until you know more.
+    logic: {query: 'source_type:windows event_code:4706', group_by: [host, user]}
+    tests:
+      fires:
+        - [{source_type: windows, event_code: '4706', action: other}]
+      quiet:
+        - [{source_type: windows, event_code: '4713', action: other}]
+  - id: ORI-IDEN-019
+    name: Administrator role given in Okta
+    severity: high
+    confidence: 70
+    mitre: [T1098.003]
+    sources: [okta]
+    description: A user or a group received an administrator role in Okta.
+    false_positives: A planned change of the identity team.
+    investigation: Compare with the request, and see what the new administrator does.
+    response: Remove the role, and check the account that gave it.
+    logic: {query: 'source_type:okta outcome:success event_code:user.account.privilege.grant,group.privilege.grant', group_by: [user, target_user]}
+    tests:
+      fires:
+        - [{source_type: okta, event_code: user.account.privilege.grant}]
+      quiet:
+        - [{source_type: okta, event_code: user.account.privilege.grant, outcome: failure}]
+  - id: ORI-IDEN-020
+    name: API token created in Okta
+    severity: medium
+    confidence: 55
+    mitre: [T1098.001]
+    sources: [okta]
+    description: A new token for the API of Okta. It works without a second factor.
+    false_positives: A new integration.
+    investigation: Ask what the token is for.
+    response: Revoke the token if nobody can explain it.
+    logic: {query: 'source_type:okta outcome:success event_code:system.api_token.create', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: okta, event_code: system.api_token.create}]
+      quiet:
+        - [{source_type: okta, event_code: system.api_token.revoke}]
+  - id: ORI-IDEN-021
+    name: Second factors of a user removed in Okta
+    severity: medium
+    confidence: 55
+    mitre: [T1556.006]
+    sources: [okta]
+    description: All second factors of a user were reset, or one was turned off by another person.
+    false_positives: A user with a new telephone.
+    investigation: Ask the user, and look for a logon soon after.
+    response: Let the user enroll again under supervision.
+    logic: {query: 'source_type:okta outcome:success event_code:user.mfa.factor.reset_all,user.mfa.factor.deactivate', group_by: [user, target_user]}
+    tests:
+      fires:
+        - [{source_type: okta, event_code: user.mfa.factor.reset_all}]
+      quiet:
+        - [{source_type: okta, event_code: user.mfa.factor.activate}]
+  - id: ORI-IDEN-022
+    name: New identity provider or federation
+    severity: critical
+    confidence: 80
+    mitre: [T1484.002]
+    sources: [okta, microsoft_cloud]
+    description: >-
+      Somebody added an identity provider, or changed the federation of a domain. Its owner can sign
+      in as any user.
+    false_positives: A planned move to another identity provider.
+    investigation: Check the address and the certificate of the provider.
+    response: Remove the provider, and end all sessions that came through it.
+    logic:
+      query: >-
+        source_type:okta,microsoft_cloud outcome:success
+        event_code:system.idp.lifecycle.create,system.idp.lifecycle.update,"*set federation
+        settings*","*set domain authentication*"
+      group_by: [user]
+    tests:
+      fires:
+        - [{source_type: okta, event_code: system.idp.lifecycle.create}]
+        - [{source_type: microsoft_cloud, event_code: 'Set domain authentication'}]
+      quiet:
+        - [{source_type: microsoft_cloud, event_code: 'Update user'}]
+  - id: ORI-IDEN-023
+    name: Rules for access changed or deleted
+    severity: high
+    confidence: 65
+    mitre: [T1556.009]
+    sources: [microsoft_cloud, okta]
+    description: A conditional access policy or a sign-on policy was changed, turned off or deleted.
+    false_positives: Planned work of the identity team.
+    investigation: Compare the policy before and after the change.
+    response: Restore the policy, and check the logons since the change.
+    logic:
+      query: >-
+        source_type:microsoft_cloud,okta outcome:success event_code:"*conditional access
+        policy*",policy.rule.update,policy.rule.deactivate,policy.rule.delete,policy.lifecycle.deactivate,policy.lifecycle.delete
+      group_by: [user]
+    tests:
+      fires:
+        - [{source_type: microsoft_cloud, event_code: 'Delete conditional access policy'}]
+        - [{source_type: okta, event_code: policy.rule.deactivate}]
+      quiet:
+        - [{source_type: okta, event_code: policy.evaluate_sign_on}]
+  - id: ORI-IDEN-024
+    name: Many privileged passwords taken from the vault
+    severity: high
+    confidence: 70
+    mitre: [T1555.005]
+    sources: [cef]
+    description: >-
+      One person used ten or more different privileged accounts from the password vault within 30
+      minutes.
+    false_positives: A maintenance window.
+    investigation: Compare with the change calendar, and look at the sessions.
+    response: Lock the person in the vault, and change the passwords that were taken.
+    logic: {query: 'action:privilege_use outcome:success vendor:Cyber-Ark,"Thycotic Software",BeyondTrust', group_by: [user], metric: distinct, field: target_user, threshold: 10, window_minutes: 30}
+    tests:
+      fires:
+        - [{repeat: 10, every: 60, vary: target_user, source_type: cef, vendor: Cyber-Ark, category: authentication, action: privilege_use}]
+      quiet:
+        - [{repeat: 20, every: 60, source_type: cef, vendor: Cyber-Ark, category: authentication, action: privilege_use}]
+  - id: ORI-IDEN-025
+    name: Many refused requests to a secrets vault
+    severity: medium
+    confidence: 60
+    mitre: [T1555.005]
+    sources: [hashicorp_vault]
+    description: Twenty or more refused requests to HashiCorp Vault from one identity within ten minutes.
+    false_positives: A service with an old token.
+    investigation: See which paths were asked for.
+    response: Revoke the token of the identity.
+    logic: {query: 'source_type:hashicorp_vault outcome:failure', group_by: [user, src_ip], threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 20, every: 10, source_type: hashicorp_vault, outcome: failure, src_ip: 10.0.5.20}]
+      quiet:
+        - [{repeat: 19, every: 10, source_type: hashicorp_vault, outcome: failure, src_ip: 10.0.5.20}]
+  - id: ORI-IDEN-026
+    name: Audit log of a secrets vault turned off
+    severity: critical
+    confidence: 90
+    mitre: [T1562.008]
+    sources: [hashicorp_vault]
+    description: An audit device of HashiCorp Vault was removed.
+    false_positives: A move to another log server.
+    investigation: Check which audit devices are left, and what the same identity did before.
+    response: Turn the audit log on again, and rotate the secrets that were read.
+    logic: {query: 'source_type:hashicorp_vault file_path:sys/audit* event_code:delete outcome:success', group_by: [user]}
+    tests:
+      fires:
+        - [{source_type: hashicorp_vault, file_path: sys/audit/file, event_code: delete}]
+      quiet:
+        - [{source_type: hashicorp_vault, file_path: sys/audit, event_code: read}]
+  - id: ORI-IDEN-027
+    name: New account became administrator and was used
+    severity: critical
+    confidence: 85
+    mitre: [T1136, T1098.007, T1078]
+    description: An account was created, added to a group, and used within one hour.
+    false_positives: The setup of a new administrator.
+    investigation: 'Look at the first logon: address, computer, and commands.'
+    response: Turn the account off, and check the account that created it.
+    logic:
+      type: sequence
+      window_minutes: 60
+      steps:
+        - {query: 'action:account_created outcome:success', by: target_user}
+        - {query: 'action:group_member_added outcome:success', by: target_user}
+        - {query: 'action:logon outcome:success', by: user}
+    tests:
+      fires:
+        - [{action: account_created}, {after: 60, action: group_member_added}, {after: 600, category: authentication, action: logon, user: newuser}]
+      quiet:
+        - [{action: account_created}, {after: 600, category: authentication, action: logon, user: newuser}]

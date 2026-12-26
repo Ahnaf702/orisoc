@@ -572,7 +572,10 @@ def test_detector_notifies(settings: Settings, services: Services) -> None:
     notifier.send(low)
     assert len(sent) == 1
     assert f"https://siem.example/alerts/{high.id}" in json.dumps(sent[0][1])
-    assert Worker(settings, services.db, services.pg).tick() == []
+    worker = Worker(settings, services.db, services.pg)
+    # The alerts of the demo tell a story, and that is the only thing that was not known yet.
+    assert [a.rule_name for a in worker.tick()] == ["Attack chain"]
+    assert worker.tick() == []
 
 
 # --- threat intelligence ---------------------------------------------------------------------

@@ -1,0 +1,185 @@
+# Containers and Kubernetes. Format: docs/DETECTION_RULE_CATALOG.md
+defaults:
+  sources: [kubernetes_audit]
+  event: {category: cloud, action: api_call, outcome: success, user: alice, src_ip: 10.0.5.20, host: shop, source_type: kubernetes_audit, event_code: create, rule_name: pods}
+rules:
+  - id: ORI-CONT-001
+    name: Command run inside a pod
+    severity: medium
+    confidence: 50
+    mitre: [T1609]
+    description: Somebody opened a shell or ran a command in a running container.
+    false_positives: Developers who look for an error.
+    investigation: Read the command in the address of the request.
+    response: Replace the pod with a fresh one.
+    logic: {query: 'source_type:kubernetes_audit action:process_start outcome:success', group_by: [user, host]}
+    tests:
+      fires:
+        - [{action: process_start, category: process}]
+      quiet:
+        - [{}]
+  - id: ORI-CONT-002
+    name: Anonymous request to Kubernetes was allowed
+    severity: critical
+    confidence: 85
+    mitre: [T1190, T1078.001]
+    description: A request without any login was answered by the API server.
+    false_positives: Health checks of a load balancer.
+    investigation: See what was asked for.
+    response: Turn off anonymous access, and check the role bindings of system:anonymous.
+    logic: {query: 'source_type:kubernetes_audit outcome:success user:system:anonymous -url:/healthz*,/livez*,/readyz*,/version*', group_by: [src_ip]}
+    tests:
+      fires:
+        - [{user: 'system:anonymous', url: '/api/v1/namespaces'}]
+      quiet:
+        - [{user: 'system:anonymous', url: '/livez'}]
+        - [{url: '/api/v1/pods'}]
+  - id: ORI-CONT-003
+    name: Many secrets read in Kubernetes
+    severity: high
+    confidence: 70
+    mitre: [T1552.007]
+    description: One identity read secrets ten times or more within five minutes.
+    false_positives: A controller that manages secrets. Exclude its account.
+    investigation: See which namespaces were read.
+    response: Rotate the secrets, and limit the role.
+    logic: {query: 'source_type:kubernetes_audit outcome:success rule_name:secrets event_code:get,list -user:system:*', group_by: [user], threshold: 10, window_minutes: 5}
+    tests:
+      fires:
+        - [{repeat: 10, every: 10, rule_name: secrets, event_code: get}]
+      quiet:
+        - [{repeat: 9, every: 10, rule_name: secrets, event_code: get}]
+        - [{repeat: 20, every: 10, rule_name: secrets, event_code: get, user: 'system:kube-controller-manager'}]
+  - id: ORI-CONT-004
+    name: Cluster role given
+    severity: high
+    confidence: 65
+    mitre: [T1098.006]
+    description: A role for the whole cluster was given to somebody.
+    false_positives: The installation of an operator.
+    investigation: See who received which role.
+    response: Delete the binding.
+    logic: {query: 'source_type:kubernetes_audit outcome:success rule_name:clusterrolebindings event_code:create,patch,update -user:system:*', group_by: [user]}
+    tests:
+      fires:
+        - [{rule_name: clusterrolebindings}]
+      quiet:
+        - [{rule_name: clusterrolebindings, event_code: list}]
+  - id: ORI-CONT-005
+    name: Pod with full rights on its node
+    severity: high
+    confidence: 75
+    mitre: [T1611, T1610]
+    description: A pod was created as privileged, or with the processes, the network or the disk of the node.
+    false_positives: Agents for monitoring, storage or networking.
+    investigation: Check the image and who created the pod.
+    response: Delete the pod, check the node, and forbid such pods with a policy.
+    logic: {query: 'source_type:kubernetes_audit outcome:success event_code:create "\"privileged\":true"', group_by: [user, host]}
+    tests:
+      fires:
+        - [{raw: '{"securityContext":{"privileged":true}}'}]
+      quiet:
+        - [{raw: '{"securityContext":{"privileged":false}}'}]
+  - id: ORI-CONT-006
+    name: Pod with a folder of its node
+    severity: medium
+    confidence: 60
+    mitre: [T1611]
+    description: A pod was created that sees a folder of the node.
+    false_positives: Agents for logs and storage.
+    investigation: >-
+      See which folder it is. The folders /, /etc and the socket of the container runtime are
+      dangerous.
+    response: Delete the pod, and forbid host folders with a policy.
+    logic: {query: 'source_type:kubernetes_audit outcome:success event_code:create "\"hostPath\":"', group_by: [user, host]}
+    tests:
+      fires:
+        - [{raw: '{"volumes":[{"hostPath":{"path":"/"}}]}'}]
+      quiet:
+        - [{raw: '{"volumes":[{"emptyDir":{}}]}'}]
+  - id: ORI-CONT-007
+    name: Many refused requests to Kubernetes
+    severity: medium
+    confidence: 65
+    mitre: [T1613]
+    description: >-
+      One identity was refused twenty times or more within ten minutes. This is how somebody looks for
+      what a stolen token can do.
+    false_positives: A wrong role after an update.
+    investigation: See what was asked for.
+    response: Revoke the token of the identity.
+    logic: {query: 'source_type:kubernetes_audit outcome:failure http_status:403', group_by: [user, src_ip], threshold: 20, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 20, every: 10, outcome: failure, http_status: 403}]
+      quiet:
+        - [{repeat: 19, every: 10, outcome: failure, http_status: 403}]
+  - id: ORI-CONT-008
+    name: Many workloads deleted in Kubernetes
+    severity: critical
+    confidence: 70
+    mitre: [T1485]
+    description: One identity deleted twenty or more objects within ten minutes.
+    false_positives: The removal of a test environment.
+    investigation: Compare with the change calendar.
+    response: Block the identity, and deploy again from the repository.
+    logic:
+      query: >-
+        source_type:kubernetes_audit outcome:success event_code:delete,deletecollection
+        rule_name:deployments,statefulsets,daemonsets,namespaces,persistentvolumeclaims,services,secrets,configmaps
+        -user:system:*
+      group_by: [user]
+      threshold: 20
+      window_minutes: 10
+    tests:
+      fires:
+        - [{repeat: 20, every: 10, event_code: delete, rule_name: deployments}]
+      quiet:
+        - [{repeat: 19, every: 10, event_code: delete, rule_name: deployments}]
+  - id: ORI-CONT-009
+    name: Scheduled job created in Kubernetes
+    severity: low
+    confidence: 40
+    mitre: [T1053.007]
+    description: A cron job was created.
+    false_positives: A deployment.
+    investigation: Check the image and the command.
+    response: Delete the job if nobody knows it.
+    logic: {query: 'source_type:kubernetes_audit outcome:success event_code:create rule_name:cronjobs -user:system:*', group_by: [user, host]}
+    tests:
+      fires:
+        - [{rule_name: cronjobs}]
+      quiet:
+        - [{rule_name: cronjobs, event_code: list}]
+  - id: ORI-CONT-010
+    name: Suspicious behaviour in a container
+    severity: high
+    confidence: 65
+    mitre: [T1059, T1610]
+    sources: [falco]
+    description: Falco reported behaviour of at least medium severity.
+    false_positives: A rule of Falco that does not fit the image.
+    investigation: 'Read the message of Falco: it names the program and the container.'
+    response: Stop the container, keep a copy of it, and start a fresh one.
+    logic: {query: 'source_type:falco severity>=medium', group_by: [host, rule_name]}
+    tests:
+      fires:
+        - [{source_type: falco, category: process, action: process_start, severity: medium, rule_name: 'Terminal shell in container'}]
+      quiet:
+        - [{source_type: falco, severity: low, rule_name: x}]
+  - id: ORI-CONT-011
+    name: Docker interface reached from another computer
+    severity: critical
+    confidence: 80
+    mitre: [T1610, T1133]
+    sources: [flow, zeek, fortigate, paloalto]
+    description: A connection to the unprotected interface of Docker. It gives full control of the server.
+    false_positives: A management tool in a protected network.
+    investigation: See which containers were started.
+    response: Close the port, and check the server for new containers.
+    logic: {query: 'category:network outcome:success dst_port:2375', group_by: [src_ip, dst_ip]}
+    tests:
+      fires:
+        - [{source_type: flow, category: network, action: connection_allowed, dst_ip: 10.0.1.10, dst_port: 2375}]
+      quiet:
+        - [{source_type: flow, category: network, action: connection_allowed, dst_ip: 10.0.1.10, dst_port: 2376}]

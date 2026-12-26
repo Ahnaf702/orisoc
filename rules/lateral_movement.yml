@@ -97,3 +97,103 @@ rules:
         - [{source_type: linux, repeat: 10, every: 10, vary: host}]
       quiet:
         - [{source_type: linux, repeat: 50, every: 10}]
+  - id: ORI-LATM-007
+    name: Password of a domain controller changed without a login
+    severity: critical
+    confidence: 95
+    mitre: [T1210]
+    sources: [windows]
+    description: >-
+      The account of a computer was changed by "anonymous logon". This is the sign of the attack
+      Zerologon.
+    false_positives: None are known.
+    investigation: Check whether the domain controller still works with its own password.
+    response: Treat the domain as compromised.
+    logic: {query: 'source_type:windows event_code:4742 user:"anonymous logon"', group_by: [host]}
+    tests:
+      fires:
+        - [{category: identity, action: other, event_code: '4742', user: 'anonymous logon', host: dc01}]
+      quiet:
+        - [{category: identity, action: other, event_code: '4742', user: admin1, host: dc01}]
+  - id: ORI-LATM-008
+    name: Program copied to an administrator share
+    severity: high
+    confidence: 75
+    mitre: [T1021.002, T1570]
+    sources: [windows]
+    description: A program was written to a hidden share of another computer.
+    false_positives: Software distribution. Exclude its server.
+    investigation: See which program it is, and whether it was started.
+    response: Isolate both computers.
+    logic: {query: 'source_type:windows event_code:5145 fields.ShareName:*admin$*,*c$* fields.RelativeTargetName:*.exe,*.dll,*.bat,*.ps1', group_by: [src_ip, host]}
+    tests:
+      fires:
+        - [{category: system, action: other, event_code: '5145', fields: {ShareName: '\\*\ADMIN$', RelativeTargetName: 'Temp\a.exe'}}]
+      quiet:
+        - [{category: system, action: other, event_code: '5145', fields: {ShareName: '\\*\Public', RelativeTargetName: a.exe}}]
+  - id: ORI-LATM-009
+    name: Command started through the management console
+    severity: high
+    confidence: 80
+    mitre: [T1021.003]
+    sources: [windows]
+    description: The management console started a command interpreter. This is remote control over DCOM.
+    false_positives: None are known.
+    investigation: Find the computer that asked for it.
+    response: Isolate both computers.
+    logic: {query: 'action:process_start parent_process:mmc.exe process:cmd.exe,powershell.exe,pwsh.exe,wscript.exe,rundll32.exe', group_by: [host, user]}
+    tests:
+      fires:
+        - [{category: process, action: process_start, parent_process: mmc.exe, process: cmd.exe}]
+      quiet:
+        - [{category: process, action: process_start, parent_process: explorer.exe, process: mmc.exe}]
+  - id: ORI-LATM-010
+    name: Task created on another computer
+    severity: high
+    confidence: 70
+    mitre: [T1053.005, T1021]
+    sources: [windows]
+    description: A scheduled task was created on another computer from the command line.
+    false_positives: Administrators and software distribution.
+    investigation: See what the task starts.
+    response: Delete the task, and check both computers.
+    logic: {query: 'action:process_start process:schtasks.exe command_line:"*/create*/s *","*/s */create*"', group_by: [host, user]}
+    tests:
+      fires:
+        - [{category: process, action: process_start, command_line: 'schtasks /create /s srv-02 /tn x /tr c:\a.exe /sc once /st 00:00', process: schtasks.exe}]
+      quiet:
+        - [{category: process, action: process_start, command_line: 'schtasks /create /tn x /tr c:\a.exe', process: schtasks.exe}]
+  - id: ORI-LATM-011
+    name: Session of another user taken over
+    severity: critical
+    confidence: 85
+    mitre: [T1563.002]
+    sources: [windows]
+    description: The program tscon switched to the desktop of another user.
+    false_positives: Support staff on terminal servers.
+    investigation: See whose session it was.
+    response: End both sessions, and reset the passwords.
+    logic: {query: 'action:process_start process:tscon.exe,cmd.exe command_line:*tscon*/dest:*', group_by: [host, user]}
+    tests:
+      fires:
+        - [{category: process, action: process_start, command_line: 'tscon 2 /dest:rdp-tcp#5', process: tscon.exe}]
+      quiet:
+        - [{category: process, action: process_start, command_line: 'query session', process: query.exe}]
+  - id: ORI-LATM-012
+    name: Remote shell turned on for a virtualization host
+    severity: medium
+    confidence: 60
+    mitre: [T1021.004]
+    sources: [vmware_vsphere]
+    description: >-
+      SSH was turned on on a VMware ESXi host. Ransomware needs it to reach the disks of virtual
+      machines.
+    false_positives: Support of VMware.
+    investigation: See who turned it on, and what was done.
+    response: Turn it off, and use the lockdown mode.
+    logic: {query: 'source_type:vmware_vsphere event_code:*ssh.enabled*,*hostsshenabled*', group_by: [host]}
+    tests:
+      fires:
+        - [{source_type: vmware_vsphere, category: configuration, action: config_changed, event_code: esx.audit.ssh.enabled, host: esx-07}]
+      quiet:
+        - [{source_type: vmware_vsphere, category: configuration, action: config_changed, event_code: esx.audit.ssh.disabled, host: esx-07}]
