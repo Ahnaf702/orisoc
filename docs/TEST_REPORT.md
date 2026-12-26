@@ -19,7 +19,7 @@ What was run for version 0.4.0, against what, and with which result. 26 December
 | Normalizer profiles | 103 profiles, all sample lines as expected |
 | Types and lint of the backend | No findings in 138 files |
 | Clean copy of the repository, built and started with Docker Compose | All services healthy |
-| Smoke test through nginx, 62 checks | All passed |
+| Smoke test through nginx, 59 checks | All passed |
 | Demonstration of one incident in 14 steps | All passed |
 | Backup and restore, encrypted | Works |
 | Restore of a backup of Vigitara 0.3 | Works. Users, alerts, cases, assets and rules were there. |
