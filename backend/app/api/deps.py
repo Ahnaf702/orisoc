@@ -28,6 +28,7 @@ from app.siem.alerts import AlertService
 from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
 from app.siem.cases import CaseService
+from app.siem.chains import ChainService
 from app.siem.detections import RuleService
 from app.siem.engine import Engine
 from app.siem.hunts import HuntService
@@ -86,6 +87,7 @@ class Services:
     roles: RoleService
     limiter: RateLimit
     credentials: CredentialService
+    chains: ChainService
 
 
 class Platform:
@@ -175,6 +177,7 @@ def _build(platform: Platform, tenant: str) -> Services:
         roles=RoleService(pg),
         limiter=RateLimit(0),
         credentials=CredentialService(pg, settings.credentials_key),
+        chains=ChainService(pg, alerts),
         settings=settings,
         db=db,
         users=platform.users,

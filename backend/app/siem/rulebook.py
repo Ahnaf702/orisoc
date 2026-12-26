@@ -19,10 +19,11 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import REPO_ROOT
-from app.siem.detections import FirstSeen, RuleInput, Threshold
-from app.siem.engine import Bucket, match_sequence, sliding_threshold
+from app.siem.detections import Absence, FirstSeen, RuleInput, Threshold
+from app.siem.engine import Bucket, match_sequence, sliding_threshold, without
 from app.siem.matcher import Event, compile_query
 from app.siem.parsers import REGISTRY
+from app.siem.profiles import PROFILES
 from app.siem.schema import FIELDS
 
 RULES_DIR = REPO_ROOT / "rules"
@@ -105,7 +106,7 @@ def _read(entry: dict[str, Any], defaults: dict[str, Any], category: str) -> Lib
         raise ValueError(f"{unknown[0]} is missing in mitre_attack/techniques.yml")
     if not rule.mitre:
         raise ValueError("a rule needs an ATT&CK technique")
-    if unknown := [s for s in rule.sources if s not in REGISTRY]:
+    if unknown := [s for s in rule.sources if s not in REGISTRY and s not in PROFILES]:
         raise ValueError(f"{unknown[0]} is not a source type")
     return rule
 
@@ -181,6 +182,8 @@ def evaluate(rule: RuleInput, events: list[dict[str, Any]], now: datetime = TEST
         )
     if isinstance(logic, FirstSeen):
         return _first_seen(logic, ordered, now)
+    if isinstance(logic, Absence):
+        return _absence(logic, ordered, now)
     steps = [(compile_query(s.query), s.by, s.count) for s in logic.steps]
     values: dict[str, list[list[Bucket]]] = {}
     for event in ordered:
@@ -212,6 +215,22 @@ def _first_seen(logic: FirstSeen, events: list[dict[str, Any]], now: datetime) -
         elif group in groups and (group, value) not in known:
             return True
     return False
+
+
+def _absence(logic: Absence, events: list[dict[str, Any]], now: datetime) -> bool:
+    seen, came = compile_query(logic.query), compile_query(logic.expected)
+    groups: dict[str, tuple[list[Bucket], list[Bucket]]] = {}
+    for event in events:
+        moment = Bucket(event["timestamp"], event["timestamp"], 1)
+        for index, (test, by) in enumerate(((seen, logic.by),
+                                            (came, logic.expected_by or logic.by))):  # fmt: skip
+            if test(event) and (value := str(event.get(by) or "")) not in ("", "0"):
+                groups.setdefault(value, ([], []))[index].append(moment)
+    window = timedelta(minutes=logic.window_minutes)
+    return any(
+        without(a, b, direction=logic.direction, window=window, until=now)
+        for a, b in groups.values()
+    )
 
 
 def check(rule: LibraryRule) -> list[str]:

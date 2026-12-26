@@ -24,6 +24,8 @@ from app.core.errors import (
     RateLimitedError,
 )
 from app.services.csv_export import csv_response
+from app.siem import trace
+from app.siem.alerts import Alert
 from app.siem.inputs import InputService
 from app.siem.logs import FieldValues, LogPage, LogQuery
 from app.siem.pipeline import NAMESPACE, Incoming, Source, split_body
@@ -245,6 +247,16 @@ def fields(context: Reader) -> list[dict[str, Any]]:
         {"name": name, "type": f.type, "description": f.description, "groupable": f.groupable}
         for name, f in FIELDS.items()
     ]
+
+
+@router.get("/{event_id}/alerts")
+def alerts_of_event(
+    context: Annotated[Context, Depends(require("alerts:read"))], event_id: UUID,
+    timestamp: datetime | None = None,
+) -> list[Alert]:  # fmt: skip
+    """The alerts that this event is evidence for."""
+    event = context.services.logs.get(event_id, timestamp)
+    return trace.alerts_of_event(context.services.alerts, event)
 
 
 @router.get("/{event_id}")

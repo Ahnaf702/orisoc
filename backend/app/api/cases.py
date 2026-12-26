@@ -9,9 +9,11 @@ from app.api.deps import Context, require
 from app.core.config import Severity
 from app.core.errors import BadRequestError, ForbiddenError
 from app.services.semantic import TimeRange
+from app.siem import trace
 from app.siem.cases import Case, CaseInput, CasePage, CaseStatus, CaseUpdate, EvidenceInput
 from app.siem.investigation import Analysis
 from app.siem.reports import ReportInfo
+from app.siem.trace import RelatedCase
 
 router = APIRouter(prefix="/cases", tags=["cases"])
 Reader = Annotated[Context, Depends(require("cases:read"))]
@@ -74,6 +76,13 @@ def update_case(context: Writer, case_id: UUID, change: CaseUpdate) -> Case:
     changed = change.model_dump(exclude_none=True, exclude={"note", "description"})
     context.audit("case.update", resource=f"#{case.number}", **changed, note=bool(change.note))
     return case
+
+
+@router.get("/{case_id}/related")
+def related_cases(context: Reader, case_id: UUID) -> list[RelatedCase]:
+    """Other cases with the same people, computers, addresses or indicators, and why."""
+    context.services.cases.get(case_id)
+    return trace.related_cases(context.services.cases, case_id)
 
 
 @router.post("/{case_id}/alerts")

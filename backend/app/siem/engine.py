@@ -19,7 +19,7 @@ from app.core.clickhouse import Database
 from app.core.config import IntelSettings
 from app.core.errors import AppError
 from app.siem.alerts import ENTITY_FIELDS, OPEN, Alert, AlertService, Evidence
-from app.siem.detections import FirstSeen, Rule, RuleService, Threshold
+from app.siem.detections import Absence, FirstSeen, Rule, RuleService, Threshold
 from app.siem.detections import Sequence as SequenceLogic
 from app.siem.matcher import compile_terms
 from app.siem.query import SqlBuilder, field_query, parse_query
@@ -144,6 +144,28 @@ def _reach(
     return None
 
 
+def without(
+    seen: Sequence[Bucket], expected: Sequence[Bucket], *, direction: str, window: timedelta,
+    until: datetime,
+) -> list[tuple[datetime, datetime]]:  # fmt: skip
+    """Moments at which something happened and the expected event did not come within the window.
+    A moment whose window is still open is left for a later run."""
+    times = sorted({t for b in expected for t in (b.first, b.last)})
+    found = []
+    for bucket in seen:
+        start, end = (
+            (bucket.first, bucket.last + window)
+            if direction == "after"
+            else (bucket.first - window, bucket.last)
+        )
+        if end > until:
+            continue
+        index = bisect.bisect_left(times, start)
+        if index == len(times) or times[index] > end:
+            found.append((bucket.first, bucket.last))
+    return found
+
+
 def merge_episodes(episodes: Iterable[Episode], gap: timedelta) -> list[Episode]:
     """Join episodes of one group that are closer together than the suppression time."""
     merged: dict[tuple[str, ...], list[Episode]] = defaultdict(list)
@@ -162,9 +184,10 @@ def merge_episodes(episodes: Iterable[Episode], gap: timedelta) -> list[Episode]
 class Evaluator:
     """Finds episodes for one rule in a period. Reads only."""
 
-    def __init__(self, db: Database) -> None:
+    def __init__(self, db: Database, lateness: timedelta = timedelta()) -> None:
         self.db = db
         self.table = f"{db.analytics}.security_events AS e"
+        self.lateness = lateness  # how long an expected event may still be on its way
 
     def evaluate(self, rule: Rule, start: datetime, end: datetime) -> list[Episode]:
         logic = rule.logic
@@ -172,6 +195,8 @@ class Evaluator:
             return self._threshold(logic, start, end)
         if isinstance(logic, SequenceLogic):
             return self._sequence(logic, start, end)
+        if isinstance(logic, Absence):
+            return self._absence(logic, start, end)
         return self._first_seen(logic, start, end)
 
     @staticmethod
@@ -268,6 +293,46 @@ class Evaluator:
             ]
         return episodes
 
+    def _absence(self, a: Absence, start: datetime, end: datetime) -> list[Episode]:
+        window = timedelta(minutes=a.window_minutes)
+        other = a.expected_by or a.by
+        earliest = start - window if a.direction == "before" else start
+        groups: dict[str, tuple[list[Bucket], list[Bucket]]] = defaultdict(lambda: ([], []))
+        sql = SqlBuilder()
+        trigger = (
+            f"{self._range(sql, start, end)} AND {sql.where(parse_query(a.query))} "
+            f"AND toString(e.{a.by}) NOT IN ('', '0')"
+        )
+        expected = (
+            f"{self._range(sql, earliest, end)} AND {sql.where(parse_query(a.expected))} "
+            f"AND toString(e.{other}) IN (SELECT toString(e.{a.by}) FROM {self.table} "
+            f"WHERE {trigger})"
+        )
+        rows = self.db.query(
+            " UNION ALL ".join(
+                f"SELECT toString(e.{by}) AS k, {part} AS part, min(e.timestamp) AS first, "
+                f"max(e.timestamp) AS last, count() AS n FROM {self.table} WHERE {condition} "
+                "GROUP BY k, toStartOfInterval(e.timestamp, INTERVAL 1 SECOND)"
+                for part, (by, condition) in enumerate(((a.by, trigger), (other, expected)))
+            )
+            + f" LIMIT {MAX_BUCKETS}",
+            sql.params,
+        ).rows
+        for key, part, first, last, count in rows:
+            groups[key][part].append(Bucket(first, last, int(count)))
+        episodes = []
+        for key, (seen, came) in groups.items():
+            seen.sort(key=lambda b: b.first)
+            query = f"{a.query} {field_query(a.by, key)}"
+            note = f"Expected {a.direction} it, but missing: {a.expected}"
+            episodes += [
+                Episode((key,), first, last, [(note, query)])
+                for first, last in without(
+                    seen, came, direction=a.direction, window=window, until=end - self.lateness
+                )
+            ]
+        return episodes
+
     def _first_seen(self, f: FirstSeen, start: datetime, end: datetime) -> list[Episode]:
         sql = SqlBuilder()
         condition = f"{sql.where(parse_query(f.query))} AND toString(e.{f.field}) != ''"
@@ -344,7 +409,7 @@ class Engine:
         self.behavior = behavior
         self.rules = RuleService(db)
         self.alerts = AlertService(db)
-        self.evaluator = Evaluator(db)
+        self.evaluator = Evaluator(db, timedelta(seconds=settings.detection_lateness_seconds))
         self.state_table = f"{db.app}.rule_state"
 
     def run_all(self, now: datetime | None = None) -> list[Alert]:

@@ -23,6 +23,7 @@ from app.api import (
     auth,
     behavior,
     cases,
+    chains,
     collection,
     dashboards,
     detections,
@@ -160,7 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for module in (
         auth, dashboards, events, ingest, assistant, admin,
         soc, logs, alerts, detections, intel, sources,
-        cases, assets, behavior, response, hunting, reports, collection, integrations,
+        cases, assets, behavior, response, hunting, reports, collection, integrations, chains,
     ):  # fmt: skip
         api.include_router(module.router)
     api.include_router(logs.hooks_router)

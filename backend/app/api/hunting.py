@@ -10,8 +10,10 @@ from pydantic import BaseModel, Field
 from app.api.deps import Context, require
 from app.core.errors import BadRequestError
 from app.services.semantic import TimeRange
+from app.siem.clusters import ClusterResult, ClusterService
 from app.siem.hunts import TEMPLATES, SavedSearch, SearchInput, Template
 from app.siem.investigation import Analysis
+from app.siem.ioc import describe
 from app.siem.logs import LogQuery
 from app.siem.rulebook import tactics, techniques
 
@@ -40,6 +42,23 @@ class Subject(BaseModel):
     kind: Literal["user", "host", "address", "indicator"]
     value: str = Field(min_length=1, max_length=2000)
     days: int = Field(default=7, ge=1, le=90)
+
+
+@router.post("/hunts/clusters")
+def clusters(context: Reader, hunt: Hunt) -> ClusterResult:
+    """Groups similar events, the most suspicious groups first, each with its reasons."""
+    return ClusterService(context.services.db).find(hunt.query, hunt.range)
+
+
+class FreeText(BaseModel):
+    text: str = Field(min_length=1, max_length=200_000)
+
+
+@router.post("/hunts/extract")
+def extract_indicators(context: Reader, data: FreeText) -> dict[str, list[str]]:
+    """Addresses, domains, hashes, mail addresses and vulnerabilities in a text, such as a report.
+    Values that were written as hxxp://bad[.]example are read too."""
+    return describe(data.text)
 
 
 @router.get("/hunts/templates")

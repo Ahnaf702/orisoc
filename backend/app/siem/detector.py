@@ -30,6 +30,7 @@ from app.core.tenants import TenantService, scoped
 from app.siem.alerts import Alert, AlertService
 from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
+from app.siem.chains import ChainService
 from app.siem.engine import Engine
 from app.siem.intel import IntelError, IntelService
 from app.siem.notify import Notifier
@@ -74,6 +75,7 @@ class Worker:
         self.assets = AssetService(pg, db)
         self.behavior = BehaviorService(db, settings)
         self.engine = Engine(db, settings, assets=self.assets, behavior=self.behavior)
+        self.chains = ChainService(pg, self.engine.alerts)
         self.intel = IntelService(db, settings)
         self.reports = ReportService(pg, db, settings)
         self.notifier = Notifier(settings)
@@ -84,6 +86,7 @@ class Worker:
         self.engine.rules.ensure_builtin()
         created = self.engine.run_all()
         created += self.engine.check_silent_sources()
+        created += self.chains.build()
         self._follow_up(created)
         return created
 

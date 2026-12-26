@@ -112,7 +112,47 @@ class FirstSeen(BaseModel):
         return _check_field(value) if value else value
 
 
-Logic = Annotated[Threshold | Sequence | FirstSeen, Field(discriminator="type")]
+class Absence(BaseModel):
+    """Raise an alert when something happens and what should come with it does not: an account
+    that nobody uses after it was created, or a change without an approval before it. This follows
+    the state of one value over time, across any sources."""
+
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["absence"]
+    query: Query
+    by: str
+    expected: Query
+    expected_by: str = ""  # empty: the same field
+    direction: Literal["after", "before"] = "after"
+    window_minutes: Window = 30
+
+    _query = field_validator("query", "expected")(_check_query)
+    _by = field_validator("by")(_check_field)
+
+    @field_validator("expected_by")
+    @classmethod
+    def _other(cls, value: str) -> str:
+        return _check_field(value) if value else value
+
+
+Logic = Annotated[Threshold | Sequence | FirstSeen | Absence, Field(discriminator="type")]
+
+
+def required_fields(logic: Logic) -> list[str]:
+    """The fields that a source has to fill, so that a rule can work at all."""
+    queries: list[str]
+    names: list[str]
+    if isinstance(logic, Sequence):
+        queries, names = [s.query for s in logic.steps], [s.by for s in logic.steps]
+    elif isinstance(logic, Absence):
+        queries, names = [logic.query, logic.expected], [logic.by, logic.expected_by]
+    elif isinstance(logic, FirstSeen):
+        queries, names = [logic.query], [logic.field, logic.group_by]
+    else:
+        queries, names = [logic.query], [*logic.group_by, logic.field]
+    terms = [t for q in queries for t in parse_query(q)]
+    found = [t.field or "raw" for t in terms if not t.negate] + [n for n in names if n]
+    return list(dict.fromkeys(found))
 
 
 class RuleInput(BaseModel):

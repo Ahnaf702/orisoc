@@ -16,7 +16,7 @@ from app.api.deps import current_user
 from app.core.config import REPO_ROOT, Settings
 from app.main import create_app
 from app.siem import rulebook
-from app.siem.detections import FirstSeen, Threshold
+from app.siem.detections import Absence, FirstSeen, Threshold
 from app.siem.parsers import REGISTRY
 
 DOCS = REPO_ROOT / "docs"
@@ -90,6 +90,8 @@ def _logic(rule: rulebook.LibraryRule) -> str:
         return f"{logic.threshold} {what} in {window}"
     if isinstance(logic, FirstSeen):
         return f"new `{logic.field}` in {logic.history_days} days"
+    if isinstance(logic, Absence):
+        return f"something missing {logic.direction} it, {logic.window_minutes} min"
     return f"{len(logic.steps)} steps in {logic.window_minutes} min"
 
 
