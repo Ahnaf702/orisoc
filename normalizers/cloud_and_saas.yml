@@ -224,3 +224,23 @@ profiles:
     samples:
       - line: {id: rf1, title: New reference of corp.example on a criminal forum, rule: {id: r1, name: Brand mentions}, log: {triggered: '2026-12-25T10:15:00.123Z'}, triggered_by: [{entity_paths: []}]}
         expect: {action: threat_detected, severity: medium, rule_name: Brand mentions, event_code: rf1}
+
+  - id: gelf
+    title: Graylog Extended Log Format (GELF)
+    vendor: Graylog
+    product: GELF sender
+    covers: Messages of programs and containers, with their extra fields
+    detect: '"short_message":'
+    normalize:
+      format: json
+      fields: {message: short_message, severity: level, process: _container_name, event_code: facility, src_ip: _src_ip, user: _user, user_agent: _user_agent, url: _url}
+      extract:
+        host: ['^(?P<machine>.+)$']
+      timestamp_field: timestamp
+      value_map: {severity: {'0': critical, '1': critical, '2': critical, '3': medium, '4': low, '5': informational, '6': informational, '7': informational}}
+      constants: {category: system, action: other}
+      when:
+        - {path: short_message, is: '(?i)(log ?in|authentication|password).*(fail|denied|invalid)|(fail|invalid).*(log ?in|authentication|password)', set: {category: authentication, action: logon, outcome: failure}}
+    samples:
+      - line: {version: '1.1', host: app01, short_message: 'Login failed for alice', timestamp: 1798193700.123, level: 4, _container_name: shop-web, _user: alice, _src_ip: 203.0.113.45}
+        expect: {action: logon, outcome: failure, host: app01, user: alice, src_ip: 203.0.113.45, severity: low, process: shop-web}

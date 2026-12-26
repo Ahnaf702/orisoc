@@ -86,6 +86,7 @@ profiles:
     vendor: HAProxy
     product: HAProxy
     covers: Requests in the format "option httplog"
+    verified: real  # HAProxy 2.8
     detect: '\bhaproxy\[\d+\]: \S+:\d+ \[\d\d/[A-Z][a-z]{2}/\d{4}:'
     normalize:
       format: regex
@@ -106,6 +107,7 @@ profiles:
     vendor: Squid
     product: Squid
     covers: Requests of users through a proxy, in the native Squid format
+    verified: real  # Squid 6.14
     detect: '\b\d{10}\.\d{3} +\d+ \S+ [A-Z_]+/\d{3} \d+ [A-Z]+ \S+ '
     normalize:
       format: regex

@@ -36,12 +36,12 @@ profiles:
       - line: 'CEF:0|Incapsula|SIEMintegration|1|1|SQL Injection|0| fileId=1 sourceServiceName=shop.example siteid=15 suid=50 requestClientApplication=sqlmap/1.8 deviceFacility=ams ccode=NL src=203.0.113.45 spt=51515 in=0 xff=203.0.113.45 cn1=403 act=REQ_BLOCKED_SECURITY request=shop.example/item requestMethod=GET start=1798193700000 rt=1798193700000'
         expect: {action: threat_detected, outcome: failure, src_ip: 203.0.113.45, http_status: 403, domain: shop.example, severity: medium}
 
-  - id: forepoint
-    title: Forepoint Web, Email and Data Security
-    vendor: Forepoint
+  - id: forcepoint
+    title: Forcepoint Web, Email and Data Security
+    vendor: Forcepoint
     product: Security
     covers: Web transactions and data loss incidents
-    detect: 'CEF:0\|(Forepoint|Websense)\|'
+    detect: 'CEF:0\|(Forcepoint|Websense)\|'
     normalize:
       format: cef
       extract:
@@ -53,7 +53,7 @@ profiles:
         - {path: product, is: '(?i)DLP|data', set: {category: threat, action: threat_detected, severity: medium}}
         - {path: rule_name, is: '(?i)malicious|phishing|botnet|exploit', set: {category: threat, action: threat_detected, severity: medium}}
     samples:
-      - line: 'CEF:0|Forepoint|Security|8.5.5|194|Transaction blocked|7| act=blocked app=https dvc=10.0.0.8 dst=198.51.100.23 dhost=login.bad.example dpt=443 src=10.0.5.20 spt=51515 suser=alice requestMethod=GET request=https://login.bad.example/ cat=76 rt=1798193700000'
+      - line: 'CEF:0|Forcepoint|Security|8.5.5|194|Transaction blocked|7| act=blocked app=https dvc=10.0.0.8 dst=198.51.100.23 dhost=login.bad.example dpt=443 src=10.0.5.20 spt=51515 suser=alice requestMethod=GET request=https://login.bad.example/ cat=76 rt=1798193700000'
         expect: {category: web, outcome: failure, user: alice, src_ip: 10.0.5.20, domain: login.bad.example, action: web_request}
 
   - id: thales_ciphertrust

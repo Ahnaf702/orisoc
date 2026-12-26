@@ -1,0 +1,729 @@
+# Ready settings for the inputs. A preset asks for a few values, and everything else is filled in.
+#
+#   settings   the settings of the input; ${name} is replaced by an answer
+#   ask        the questions; the credential is always asked for separately
+#   secret     what the credential holds, in words
+#   sample     an answer of the API for the tests: the records at the place that "items" names.
+#              "profile: name" takes the samples of a normalizer.
+#
+# The settings were written after the documentation of each vendor and tested against a small
+# server that answers in the same way. Nobody has tried them with an account at the vendor yet.
+presets:
+  - id: microsoft-entra-signins
+    title: Microsoft Entra ID sign-ins
+    kind: http
+    docs: https://learn.microsoft.com/graph/api/signin-list
+    needs: An app registration with the application permission AuditLog.Read.All, and Entra ID P1
+    secret: Client secret of the app registration
+    ask: {tenant: Directory (tenant) ID, client_id: Application (client) ID}
+    settings:
+      url: https://graph.microsoft.com/v1.0/auditLogs/signIns
+      params: {$filter: "createdDateTime ge {since}", $top: '500', $orderby: createdDateTime}
+      auth: oauth2
+      token_url: https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token
+      client_id: ${client_id}
+      scope: https://graph.microsoft.com/.default
+      items: value
+      id_field: id
+      pagination: next_url
+      next_path: '$["@odata.nextLink"]'
+      time_field: createdDateTime
+      overlap_seconds: 900
+      interval_seconds: 300
+      parser: microsoft_cloud
+    sample:
+      records:
+        - {id: s1, createdDateTime: '2026-12-25T10:15:00Z', userPrincipalName: alice@corp.example, appDisplayName: Office 365, ipAddress: 203.0.113.45, clientAppUsed: Browser, status: {errorCode: 50126, failureReason: Invalid username or password}, location: {countryOrRegion: NL}, deviceDetail: {}}
+      expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45}
+
+  - id: microsoft-entra-audits
+    title: Microsoft Entra ID directory audits
+    kind: http
+    docs: https://learn.microsoft.com/graph/api/directoryaudit-list
+    needs: An app registration with the application permission AuditLog.Read.All
+    secret: Client secret of the app registration
+    ask: {tenant: Directory (tenant) ID, client_id: Application (client) ID}
+    settings:
+      url: https://graph.microsoft.com/v1.0/auditLogs/directoryAudits
+      params: {$filter: "activityDateTime ge {since}", $top: '500', $orderby: activityDateTime}
+      auth: oauth2
+      token_url: https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token
+      client_id: ${client_id}
+      scope: https://graph.microsoft.com/.default
+      items: value
+      id_field: id
+      pagination: next_url
+      next_path: '$["@odata.nextLink"]'
+      time_field: activityDateTime
+      overlap_seconds: 900
+      interval_seconds: 300
+      parser: microsoft_cloud
+    sample:
+      records:
+        - {id: a1, category: UserManagement, activityDisplayName: Add user, activityDateTime: '2026-12-25T10:15:00Z', result: success, operationType: Add, initiatedBy: {user: {userPrincipalName: alice@corp.example, ipAddress: 203.0.113.45}}, targetResources: [{type: User, userPrincipalName: bob@corp.example}]}
+      expect: {action: account_created, outcome: success, user: alice, target_user: bob}
+
+  - id: microsoft-defender-alerts
+    title: Microsoft Defender XDR alerts
+    kind: http
+    docs: https://learn.microsoft.com/graph/api/security-list-alerts_v2
+    needs: An app registration with the application permission SecurityAlert.Read.All
+    secret: Client secret of the app registration
+    ask: {tenant: Directory (tenant) ID, client_id: Application (client) ID}
+    settings:
+      url: https://graph.microsoft.com/v1.0/security/alerts_v2
+      params: {$filter: "createdDateTime ge {since}", $top: '500'}
+      auth: oauth2
+      token_url: https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token
+      client_id: ${client_id}
+      scope: https://graph.microsoft.com/.default
+      items: value
+      id_field: id
+      pagination: next_url
+      next_path: '$["@odata.nextLink"]'
+      time_field: createdDateTime
+      overlap_seconds: 900
+      interval_seconds: 120
+      parser: microsoft_cloud
+    sample:
+      records:
+        - {'@odata.type': '#microsoft.graph.security.alert', id: d1, title: Suspicious PowerShell command line, severity: high, category: Execution, createdDateTime: '2026-12-25T10:15:00Z', serviceSource: microsoftDefenderForEndpoint, status: new, evidence: [{'@odata.type': '#microsoft.graph.security.deviceEvidence', deviceDnsName: ws-017.corp.example}]}
+      expect: {action: threat_detected, severity: high}
+
+  - id: okta-system-log
+    title: Okta System Log
+    kind: http
+    docs: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/SystemLog/
+    needs: An API token of a read-only administrator
+    secret: The token with its scheme, for example "SSWS 00abc"
+    ask: {domain: 'Domain of Okta, for example corp.okta.com'}
+    settings:
+      url: https://${domain}/api/v1/logs
+      params: {since: '{since}', limit: '1000', sortOrder: ASCENDING}
+      id_field: uuid
+      pagination: link_header
+      max_pages: 10
+      time_field: published
+      time_format: iso_ms
+      overlap_seconds: 120
+      parser: okta
+    sample: {profile: okta, add: {uuid: o1}}
+
+  - id: crowdstrike-alerts
+    title: CrowdStrike Falcon alerts
+    kind: http
+    docs: https://developer.crowdstrike.com/api-reference/collections/alerts/
+    needs: An API client with the scope "Alerts, read"
+    secret: Secret of the API client
+    ask: {cloud: 'API address, for example api.eu-1.crowdstrike.com', client_id: Client ID}
+    settings:
+      url: https://${cloud}/alerts/combined/alerts/v1
+      method: POST
+      body: '{"filter": "created_timestamp:>=''{since}''", "sort": "created_timestamp|asc", "limit": 1000}'
+      next_body: '{"filter": "created_timestamp:>=''{since}''", "sort": "created_timestamp|asc", "limit": 1000, "after": "{cursor}"}'
+      auth: oauth2
+      token_url: https://${cloud}/oauth2/token
+      client_id: ${client_id}
+      items: resources
+      id_field: composite_id
+      pagination: cursor
+      page_param: after
+      next_path: meta.pagination.after
+      time_field: created_timestamp
+      overlap_seconds: 300
+      parser: crowdstrike_alert
+    sample: {profile: crowdstrike_alert, add: {composite_id: c1}}
+
+  - id: sentinelone-threats
+    title: SentinelOne threats
+    kind: http
+    docs: https://community.sentinelone.com (API documentation in the console under Help)
+    needs: A service user with the role Viewer
+    secret: The token with its scheme, for example "ApiToken abc"
+    ask: {console: 'Address of the console, for example corp.sentinelone.net'}
+    settings:
+      url: https://${console}/web/api/v2.1/threats
+      params: {createdAt__gte: '{since}', limit: '1000', sortBy: createdAt, sortOrder: asc}
+      items: data
+      id_field: id
+      pagination: cursor
+      page_param: cursor
+      next_path: pagination.nextCursor
+      time_field: threatInfo.createdAt
+      overlap_seconds: 300
+      parser: sentinelone
+    sample: {profile: sentinelone}
+
+  - id: trend-vision-one
+    title: Trend Vision One workbench alerts
+    kind: http
+    docs: https://automation.trendmicro.com/xdr/api-v3
+    needs: An API key with a role that may view the workbench
+    secret: The key with its scheme, for example "Bearer eyJ"
+    ask: {domain: 'Regional address, for example api.eu.xdr.trendmicro.com'}
+    settings:
+      url: https://${domain}/v3.0/workbench/alerts
+      params: {startDateTime: '{since}', endDateTime: '{until}', orderBy: createdDateTime asc}
+      items: items
+      id_field: id
+      pagination: next_url
+      next_path: nextLink
+      max_pages: 100
+      time_field: createdDateTime
+      overlap_seconds: 300
+      parser: trendmicro_vision_one
+    sample: {profile: trendmicro_vision_one}
+
+  - id: carbon-black
+    title: Carbon Black Cloud alerts
+    kind: http
+    docs: https://developer.carbonblack.com/reference/carbon-black-cloud/
+    needs: An API key with the permission org.alerts (read)
+    secret: 'The secret and the ID with a slash between them, for example "ABCD/1234"'
+    ask: {host: 'API address, for example defense-eu.conferdeploy.net', org: Organization key}
+    settings:
+      url: https://${host}/api/alerts/v7/orgs/${org}/alerts/_search
+      method: POST
+      auth_header: X-Auth-Token
+      body: '{"time_range": {"start": "{since}", "end": "{until}"}, "rows": 1000, "start": 1, "sort": [{"field": "backend_timestamp", "order": "ASC"}]}'
+      items: results
+      id_field: id
+      time_field: backend_timestamp
+      overlap_seconds: 300
+      parser: carbon_black
+    sample: {profile: carbon_black}
+
+  - id: cisco-secure-endpoint
+    title: Cisco Secure Endpoint events
+    kind: http
+    docs: https://developer.cisco.com/docs/secure-endpoint/
+    needs: API credentials with read access
+    secret: API key
+    ask: {host: 'API address, for example api.eu.amp.cisco.com', client_id: Third-party API client ID}
+    settings:
+      url: https://${host}/v1/events
+      params: {start_date: '{since}', limit: '500'}
+      auth: basic
+      username: ${client_id}
+      items: data
+      id_field: id
+      pagination: next_url
+      next_path: metadata.links.next
+      time_field: date
+      overlap_seconds: 300
+      parser: cisco_secure_endpoint
+    sample: {profile: cisco_secure_endpoint}
+
+  - id: proofpoint-clicks
+    title: Proofpoint TAP, permitted clicks on bad links
+    kind: http
+    docs: https://help.proofpoint.com/Threat_Insight_Dashboard/API_Documentation/SIEM_API
+    needs: A service credential of the TAP dashboard
+    secret: Secret of the service credential
+    ask: {principal: Service principal}
+    settings:
+      url: https://tap-api-v2.proofpoint.com/v2/siem/clicks/permitted
+      params: {format: json, sinceSeconds: '3600'}
+      auth: basic
+      username: ${principal}
+      items: clicksPermitted
+      id_field: id
+      time_field: clickTime
+      interval_seconds: 600
+      parser: proofpoint_tap
+    sample: {profile: proofpoint_tap}
+
+  - id: netskope-alerts
+    title: Netskope alerts
+    kind: http
+    docs: https://docs.netskope.com/en/rest-api-v2-overview-312207/
+    needs: A REST API v2 token with read access to /api/v2/events/data/alert
+    secret: The token
+    ask: {tenant: 'Address of the tenant, for example corp.goskope.com'}
+    settings:
+      url: https://${tenant}/api/v2/events/data/alert
+      auth_header: Netskope-Api-Token
+      params: {starttime: '{since}', endtime: '{until}', limit: '1000'}
+      time_format: epoch
+      items: result
+      pagination: offset
+      page_param: offset
+      time_field: timestamp
+      overlap_seconds: 300
+      parser: netskope
+    sample: {profile: netskope}
+
+  - id: github-audit
+    title: GitHub organization audit log
+    kind: http
+    docs: https://docs.github.com/en/enterprise-cloud@latest/rest/orgs/orgs#get-the-audit-log-for-an-organization
+    needs: GitHub Enterprise Cloud, and a token with the scope read:audit_log
+    secret: The token with its scheme, for example "Bearer ghp_abc"
+    ask: {organization: Name of the organization}
+    settings:
+      url: https://api.github.com/orgs/${organization}/audit-log
+      headers: {X-GitHub-Api-Version: '2022-11-28'}
+      params: {phrase: 'created:>={since}', per_page: '100', order: asc, include: all}
+      id_field: _document_id
+      pagination: link_header
+      time_field: '$["@timestamp"]'
+      overlap_seconds: 300
+      interval_seconds: 120
+      parser: github_audit
+    sample: {profile: github_audit}
+
+  - id: gitlab-audit
+    title: GitLab audit events of the instance or a group
+    kind: http
+    docs: https://docs.gitlab.com/api/audit_events/
+    needs: GitLab Premium, and a token of an administrator with the scope read_api
+    secret: The token
+    ask: {host: 'Address of GitLab, for example gitlab.corp.example'}
+    settings:
+      url: https://${host}/api/v4/audit_events
+      auth_header: PRIVATE-TOKEN
+      params: {created_after: '{since}', per_page: '100'}
+      id_field: id
+      pagination: link_header
+      time_field: created_at
+      parser: gitlab_audit
+    sample: {profile: gitlab_audit}
+
+  - id: slack-audit
+    title: Slack audit log
+    kind: http
+    docs: https://docs.slack.dev/admins/audit-logs-api/
+    needs: Slack Enterprise, and an app with the scope auditlogs:read
+    secret: The token with its scheme, for example "Bearer xoxp-abc"
+    ask: {}
+    settings:
+      url: https://api.slack.com/audit/v1/logs
+      params: {oldest: '{since}', limit: '1000'}
+      time_format: epoch
+      items: entries
+      id_field: id
+      pagination: cursor
+      page_param: cursor
+      next_path: response_metadata.next_cursor
+      time_field: date_create
+      parser: slack_audit
+    sample: {profile: slack_audit}
+
+  - id: jira-audit
+    title: Jira audit records
+    kind: http
+    docs: https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-audit-records/
+    needs: An API token of a Jira administrator
+    secret: The API token
+    ask: {site: 'Address of the site, for example corp.atlassian.net', email: Email address of the account}
+    settings:
+      url: https://${site}/rest/api/3/auditing/record
+      params: {from: '{since}', limit: '1000'}
+      auth: basic
+      username: ${email}
+      items: records
+      id_field: id
+      pagination: offset
+      page_param: offset
+      time_field: created
+      parser: atlassian_audit
+    sample: {profile: atlassian_audit}
+
+  - id: auth0-logs
+    title: Auth0 tenant log
+    kind: http
+    docs: https://auth0.com/docs/api/management/v2/logs/get-logs
+    needs: A machine-to-machine application with the scope read:logs
+    secret: Client secret
+    ask: {domain: 'Domain of the tenant, for example corp.eu.auth0.com', client_id: Client ID}
+    settings:
+      url: https://${domain}/api/v2/logs
+      params: {q: 'date:[{since} TO *]', sort: 'date:1', per_page: '100'}
+      auth: oauth2
+      token_url: https://${domain}/oauth/token
+      client_id: ${client_id}
+      audience: https://${domain}/api/v2/
+      id_field: log_id
+      pagination: page
+      page_param: page
+      first_page: 0
+      max_pages: 10
+      time_field: date
+      time_format: iso_ms
+      parser: auth0
+    sample: {profile: auth0}
+
+  - id: pingone-activities
+    title: PingOne activities
+    kind: http
+    docs: https://apidocs.pingidentity.com/pingone/platform/v1/api/#audit-activities
+    needs: A worker application with the role Environment Admin or a custom read role
+    secret: Client secret of the worker application
+    ask: {region: 'Domain of the region, for example eu or com', environment: Environment ID, client_id: Client ID}
+    settings:
+      url: https://api.pingone.${region}/v1/environments/${environment}/activities
+      params: {filter: 'recordedat gt "{since}"', limit: '500'}
+      auth: oauth2
+      token_url: https://auth.pingone.${region}/${environment}/as/token
+      client_id: ${client_id}
+      items: _embedded.activities
+      id_field: id
+      pagination: next_url
+      next_path: _links.next.href
+      time_field: recordedAt
+      time_format: iso_ms
+      parser: pingone
+    sample: {profile: pingone}
+
+  - id: jumpcloud-events
+    title: JumpCloud Directory Insights
+    kind: http
+    docs: https://docs.jumpcloud.com/api/insights/directory/1.0/index.html
+    needs: An API key of a read-only administrator
+    secret: The API key
+    ask: {}
+    settings:
+      url: https://api.jumpcloud.com/insights/directory/v1/events
+      method: POST
+      auth_header: X-Api-Key
+      body: '{"service": ["all"], "start_time": "{since}", "limit": 10000, "sort": "ASC"}'
+      id_field: id
+      time_field: timestamp
+      parser: jumpcloud
+    sample: {profile: jumpcloud}
+
+  - id: onepassword-signins
+    title: 1Password sign-in attempts
+    kind: http
+    docs: https://www.1password.dev/events-api/reference/sign-in-attempt
+    needs: 1Password Business, and an Events Reporting integration
+    secret: The token with its scheme, for example "Bearer eyJ"
+    ask: {host: 'API address, for example events.1password.eu'}
+    settings:
+      url: https://${host}/api/v2/signinattempts
+      method: POST
+      body: '{"limit": 1000, "start_time": "{since}"}'
+      next_body: '{"cursor": "{cursor}"}'
+      items: items
+      id_field: uuid
+      pagination: cursor
+      page_param: cursor
+      next_path: cursor
+      keep_cursor: true
+      parser: onepassword
+    sample: {profile: onepassword}
+
+  - id: pagerduty-audit
+    title: PagerDuty audit records
+    kind: http
+    docs: https://developer.pagerduty.com/api-reference/f3ae64f9d1d5b-list-audit-records
+    needs: A read-only API key
+    secret: The key with its scheme, for example "Token token=abc"
+    ask: {}
+    settings:
+      url: https://api.pagerduty.com/audit/records
+      params: {since: '{since}', limit: '100'}
+      items: records
+      id_field: id
+      pagination: cursor
+      page_param: cursor
+      next_path: next_cursor
+      time_field: execution_time
+      parser: pagerduty
+    sample:
+      records:
+        - {id: p1, execution_time: '2026-12-25T10:15:00.123Z', execution_context: {request_id: r1, remote_address: 203.0.113.45}, actors: [{id: U1, summary: alice, type: user_reference}], method: {type: browser}, root_resource: {id: S1, type: schedule_reference, summary: Night}, action: update}
+      expect: {action: config_changed, user: alice, src_ip: 203.0.113.45, event_code: update}
+
+  - id: recorded-future-alerts
+    title: Recorded Future alerts
+    kind: http
+    docs: https://api.recordedfuture.com
+    needs: An API token
+    secret: The token
+    ask: {}
+    settings:
+      url: https://api.recordedfuture.com/v3/alerts
+      auth_header: X-RFToken
+      params: {triggered: '[{since},{until}]', limit: '100', statusInPortal: New}
+      items: data
+      id_field: id
+      pagination: offset
+      page_param: from
+      time_field: log.triggered
+      interval_seconds: 600
+      parser: recorded_future
+    sample: {profile: recorded_future}
+
+  - id: cloudflare-audit
+    title: Cloudflare audit log
+    kind: http
+    docs: https://developers.cloudflare.com/api/resources/audit_logs/
+    needs: An API token with the permission Account Settings, read
+    secret: The token with its scheme, for example "Bearer abc"
+    ask: {account: Account ID}
+    settings:
+      url: https://api.cloudflare.com/client/v4/accounts/${account}/audit_logs
+      params: {since: '{since}', per_page: '1000', direction: asc}
+      items: result
+      id_field: id
+      pagination: page
+      page_param: page
+      time_field: when
+      source_type: cloudflare_audit
+      fields: {user: actor.email, src_ip: actor.ip, event_code: action.type, message: action.type, target_user: metadata.member_email, host: resource.type}
+      constants: {category: configuration, action: config_changed, outcome: success, vendor: Cloudflare, product: Cloudflare, severity: informational}
+    sample:
+      records:
+        - {id: cf1, when: '2026-12-25T10:15:00Z', actor: {email: alice@corp.example, id: u1, ip: 203.0.113.45, type: user}, action: {result: true, type: delete}, resource: {id: r1, type: firewall_rule}, interface: UI}
+      expect: {action: config_changed, user: alice, src_ip: 203.0.113.45, event_code: delete, source_type: cloudflare_audit}
+
+  - id: sophos-central
+    title: Sophos Central alerts
+    kind: http
+    docs: https://developer.sophos.com/docs/common-v1/1/overview
+    needs: API credentials with the role Service Principal ReadOnly
+    secret: Client secret
+    ask: {region: 'Data region from "whoami", for example eu01', tenant: Tenant ID from "whoami", client_id: Client ID}
+    settings:
+      url: https://api-${region}.central.sophos.com/common/v1/alerts
+      headers: {X-Tenant-ID: '${tenant}'}
+      params: {from: '{since}', pageSize: '100', sort: 'raisedAt:asc'}
+      auth: oauth2
+      token_url: https://id.sophos.com/api/v2/oauth2/token
+      client_id: ${client_id}
+      scope: token
+      items: items
+      id_field: id
+      pagination: cursor
+      page_param: pageFromKey
+      next_path: pages.nextKey
+      time_field: raisedAt
+      time_format: iso_ms
+      source_type: sophos_central
+      fields: {rule_name: type, message: description, severity: severity, event_code: category, user: person.name, host: managedAgent.name}
+      constants: {category: threat, action: threat_detected, outcome: unknown, vendor: Sophos, product: Central}
+    sample:
+      records:
+        - {id: sc1, category: malware, description: Malware was cleaned up, groupKey: g, managedAgent: {id: m1, type: computer, name: WS-017}, person: {id: p1, name: alice}, product: endpoint, raisedAt: '2026-12-25T10:15:00.123Z', severity: medium, type: 'Event::Endpoint::Threat::CleanedUp'}
+      expect: {action: threat_detected, severity: medium, host: ws-017, user: alice, source_type: sophos_central}
+
+  - id: bitwarden-events
+    title: Bitwarden event log
+    kind: http
+    docs: https://bitwarden.com/help/public-api/
+    needs: An Enterprise or Teams organization, and its API key
+    secret: client_secret of the organization
+    ask: {client_id: 'client_id of the organization, for example organization.abc'}
+    settings:
+      url: https://api.bitwarden.com/public/events
+      params: {start: '{since}', end: '{until}'}
+      auth: oauth2
+      token_url: https://identity.bitwarden.com/connect/token
+      client_id: ${client_id}
+      scope: api.organization
+      items: data
+      pagination: cursor
+      page_param: continuationToken
+      next_path: continuationToken
+      time_field: date
+      source_type: bitwarden
+      fields: {event_code: type, user: actingUserId, src_ip: ipAddress, target_user: memberId, message: type}
+      constants: {category: identity, action: other, outcome: success, vendor: Bitwarden, product: Password Manager, severity: informational}
+      when:
+        - {path: type, is: '^1000$', set: {category: authentication, action: logon}}
+        - {path: type, is: '^100[56]$', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: type, is: '^1001$', set: {action: password_changed}}
+        - {path: type, is: '^11(07|08|11|14|17)$', set: {action: privilege_use}}
+    sample:
+      records:
+        - {object: event, type: 1005, itemId: null, memberId: null, actingUserId: u-1, date: '2026-12-25T10:15:00.123Z', device: 9, ipAddress: 203.0.113.45}
+      expect: {action: logon, outcome: failure, user: u-1, src_ip: 203.0.113.45, source_type: bitwarden}
+
+  - id: box-events
+    title: Box enterprise events
+    kind: http
+    docs: https://developer.box.com/reference/get-events/
+    needs: An app with client credentials and the scope "Manage enterprise properties"
+    secret: Client secret
+    ask: {client_id: Client ID, enterprise: Enterprise ID}
+    settings:
+      url: https://api.box.com/2.0/events
+      params: {stream_type: admin_logs, created_after: '{since}', limit: '500'}
+      auth: oauth2
+      token_url: https://api.box.com/oauth2/token
+      token_params: {box_subject_type: enterprise, box_subject_id: '${enterprise}'}
+      client_id: ${client_id}
+      items: entries
+      id_field: event_id
+      pagination: cursor
+      page_param: stream_position
+      next_path: next_stream_position
+      time_field: created_at
+      source_type: box
+      fields: {event_code: event_type, user: created_by.login, src_ip: ip_address, file_path: source.item_name, message: event_type}
+      constants: {category: file, action: file_changed, outcome: success, vendor: Box, product: Box, severity: informational}
+      when:
+        - {path: event_type, is: '^LOGIN$', set: {category: authentication, action: logon}}
+        - {path: event_type, is: '^FAILED_LOGIN$', set: {category: authentication, action: logon, outcome: failure}}
+        - {path: event_type, is: '^NEW_USER$', set: {category: identity, action: account_created}}
+        - {path: event_type, is: '^DELETE_USER$', set: {category: identity, action: account_deleted}}
+        - {path: event_type, is: 'GROUP_ADD_USER', set: {category: identity, action: group_member_added}}
+        - {path: event_type, is: '^SHIELD', set: {category: threat, action: threat_detected, severity: medium}}
+    sample:
+      records:
+        - {event_id: b1, event_type: FAILED_LOGIN, created_at: '2026-12-25T02:15:00-08:00', created_by: {type: user, id: '1', login: alice@corp.example}, ip_address: 203.0.113.45, source: null}
+      expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, source_type: box}
+
+  - id: terraform-audit
+    title: Terraform Cloud audit trail
+    kind: http
+    docs: https://developer.hashicorp.com/terraform/cloud-docs/api-docs/audit-trails
+    needs: An organization or audit trail token
+    secret: The token with its scheme, for example "Bearer abc"
+    ask: {}
+    settings:
+      url: https://app.terraform.io/api/v2/organization/audit-trail
+      params: {since: '{since}', 'page[size]': '1000'}
+      items: data
+      id_field: id
+      pagination: page
+      page_param: page[number]
+      time_field: timestamp
+      source_type: terraform_cloud
+      fields: {user: auth.description, event_code: resource.action, host: resource.type, message: resource.action, target_user: auth.impersonator_id}
+      constants: {category: configuration, action: config_changed, outcome: success, vendor: HashiCorp, product: Terraform Cloud, severity: informational}
+    sample:
+      records:
+        - {id: t1, version: '0', type: Resource, timestamp: '2026-12-25T10:15:00.000Z', auth: {accessor_id: u1, description: alice, type: Client, organization_id: o1}, request: {id: r1}, resource: {id: at-1, type: authentication_token, action: create, meta: null}}
+      expect: {action: config_changed, user: alice, event_code: create, source_type: terraform_cloud}
+
+  - id: tailscale-audit
+    title: Tailscale configuration audit log
+    kind: http
+    docs: https://tailscale.com/api#tag/logging
+    needs: An OAuth client with the scope logs:configuration:read
+    secret: Client secret
+    ask: {client_id: Client ID}
+    settings:
+      url: https://api.tailscale.com/api/v2/tailnet/-/logging/configuration
+      params: {start: '{since}', end: '{until}'}
+      auth: oauth2
+      token_url: https://api.tailscale.com/api/v2/oauth/token
+      client_id: ${client_id}
+      items: logs
+      id_field: eventGroupID
+      time_field: eventTime
+      source_type: tailscale
+      fields: {user: actor.loginName, event_code: action, host: target.name, rule_name: target.type, message: action}
+      constants: {category: configuration, action: config_changed, outcome: success, vendor: Tailscale, product: Tailscale, severity: informational}
+    sample:
+      records:
+        - {eventGroupID: ts1, origin: ADMIN_CONSOLE, actor: {id: u1, type: USER, loginName: alice@corp.example}, target: {id: n1, name: db-1, type: NODE}, action: DELETE, eventTime: '2026-12-25T10:15:00.123Z'}
+      expect: {action: config_changed, user: alice, host: db-1, event_code: DELETE, source_type: tailscale}
+
+  - id: tenable-audit
+    title: Tenable audit log
+    kind: http
+    docs: https://developer.tenable.com/reference/audit-log-events
+    needs: API keys of an administrator
+    secret: Both keys, for example "accessKey=abc;secretKey=def"
+    ask: {}
+    settings:
+      url: https://cloud.tenable.com/audit-log/v1/events
+      auth_header: X-ApiKeys
+      params: {f: 'date.gt:{since}', limit: '5000'}
+      items: events
+      id_field: id
+      time_field: received
+      interval_seconds: 600
+      source_type: tenable_audit
+      fields: {user: actor.name, event_code: action, target_user: target.name, message: description}
+      constants: {category: configuration, action: config_changed, outcome: success, vendor: Tenable, product: Vulnerability Management, severity: informational}
+      when:
+        - {path: action, is: '(?i)authenticate|login', set: {category: authentication, action: logon}}
+        - {path: is_failure, is: '(?i)true', set: {outcome: failure}}
+        - {path: action, is: '^user\.create', set: {category: identity, action: account_created}}
+        - {path: action, is: '^user\.delete', set: {category: identity, action: account_deleted}}
+    sample:
+      records:
+        - {id: tn1, action: user.authenticate.password, crud: c, is_failure: true, received: '2026-12-25T10:15:00.123Z', description: null, actor: {id: a1, name: alice@corp.example}, target: {id: a1, name: alice@corp.example, type: User}, fields: []}
+      expect: {action: logon, outcome: failure, user: alice, source_type: tenable_audit}
+
+  - id: zendesk-audit
+    title: Zendesk audit log
+    kind: http
+    docs: https://developer.zendesk.com/api-reference/ticketing/account-configuration/audit_logs/
+    needs: An API token, and the Enterprise plan
+    secret: The API token
+    ask: {subdomain: Subdomain of Zendesk, user: 'Email address with "/token" at the end'}
+    settings:
+      url: https://${subdomain}.zendesk.com/api/v2/audit_logs.json
+      params: {'filter[created_at][]': '{since}', sort_by: created_at, sort_order: asc}
+      auth: basic
+      username: ${user}
+      items: audit_logs
+      id_field: id
+      pagination: next_url
+      next_path: next_page
+      time_field: created_at
+      source_type: zendesk
+      fields: {user: actor_name, src_ip: ip_address, event_code: action, message: change_description, host: source_type, rule_name: source_label}
+      constants: {category: configuration, action: config_changed, outcome: success, vendor: Zendesk, product: Zendesk, severity: informational}
+    sample:
+      records:
+        - {id: 1, action: update, actor_id: 7, actor_name: alice, change_description: Role changed from Agent to Administrator, created_at: '2026-12-25T10:15:00Z', ip_address: 203.0.113.45, source_id: 9, source_label: 'User: bob', source_type: user}
+      expect: {action: config_changed, user: alice, src_ip: 203.0.113.45, source_type: zendesk}
+
+  - id: asana-audit
+    title: Asana audit log
+    kind: http
+    docs: https://developers.asana.com/reference/getauditlogevents
+    needs: Asana Enterprise, and a service account
+    secret: The token with its scheme, for example "Bearer abc"
+    ask: {workspace: ID of the workspace}
+    settings:
+      url: https://app.asana.com/api/1.0/workspaces/${workspace}/audit_log_events
+      params: {start_at: '{since}', limit: '100'}
+      items: data
+      id_field: gid
+      pagination: cursor
+      page_param: offset
+      next_path: next_page.offset
+      time_field: created_at
+      source_type: asana
+      fields: {user: actor.email, src_ip: context.client_ip_address, event_code: event_type, message: event_type, target_user: resource.email, user_agent: context.user_agent}
+      constants: {category: configuration, action: config_changed, outcome: success, vendor: Asana, product: Asana, severity: informational}
+      when:
+        - {path: event_type, is: 'login_succeeded', set: {category: authentication, action: logon}}
+        - {path: event_type, is: 'login_failed', set: {category: authentication, action: logon, outcome: failure}}
+    sample:
+      records:
+        - {gid: as1, created_at: '2026-12-25T10:15:00.123Z', event_type: user_login_failed, event_category: logins, actor: {actor_type: user, email: alice@corp.example, name: Alice}, resource: {resource_type: user, email: alice@corp.example}, context: {context_type: web, client_ip_address: 203.0.113.45, user_agent: Firefox}}
+      expect: {action: logon, outcome: failure, user: alice, src_ip: 203.0.113.45, source_type: asana}
+
+  - id: oracle-unified-audit
+    title: Oracle unified audit trail
+    kind: sql
+    docs: https://docs.oracle.com/en/database/oracle/oracle-database/
+    needs: A user with the role AUDIT_VIEWER and a view on AUDSYS.UNIFIED_AUDIT_TRAIL
+    secret: Password of the user
+    ask: {host: Address of the database, service: Service name, username: User}
+    settings:
+      engine: oracle
+      host: ${host}
+      database: ${service}
+      username: ${username}
+      table: UNIFIED_AUDIT_TRAIL
+      cursor_column: EVENT_TIMESTAMP_UTC
+      parser: oracle_audit
+    sample: {profile: oracle_audit}
+
+  - {id: feodo-tracker, title: abuse.ch Feodo Tracker, kind: indicator_list, docs: 'https://feodotracker.abuse.ch/blocklist/', needs: Nothing, secret: '', ask: {}, settings: {url: 'https://feodotracker.abuse.ch/downloads/ipblocklist.txt', score: 90, valid_days: 7, interval_seconds: 3600}, sample: {text: "# Feodo\n203.0.113.77\n198.51.100.9", expect: ['203.0.113.77', 198.51.100.9]}}
+  - {id: urlhaus, title: abuse.ch URLhaus, kind: indicator_list, docs: 'https://urlhaus.abuse.ch/api/', needs: Nothing for the text list, secret: '', ask: {}, settings: {url: 'https://urlhaus.abuse.ch/downloads/text_online/', score: 80, valid_days: 3, interval_seconds: 3600}, sample: {text: "# URLhaus\nhttp://files.bad.example/a.exe", expect: ['http://files.bad.example/a.exe']}}
+  - {id: blocklist-de, title: blocklist.de attack sources, kind: indicator_list, docs: 'https://www.blocklist.de/en/export.html', needs: Nothing, secret: '', ask: {}, settings: {url: 'https://lists.blocklist.de/lists/all.txt', score: 50, valid_days: 3, interval_seconds: 43200}, sample: {text: "203.0.113.77\n2001:db8::7", expect: ['203.0.113.77', '2001:db8::7']}}
+  - {id: cins-army, title: CINS Army list, kind: indicator_list, docs: 'https://cinsscore.com/#list', needs: Nothing, secret: '', ask: {}, settings: {url: 'https://cinsscore.com/list/ci-badguys.txt', score: 55, valid_days: 3, interval_seconds: 43200}, sample: {text: "203.0.113.77\n203.0.113.78", expect: ['203.0.113.77', 203.0.113.78]}}
+  - {id: emerging-threats, title: Emerging Threats compromised addresses, kind: indicator_list, docs: 'https://rules.emergingthreats.net/', needs: Nothing, secret: '', ask: {}, settings: {url: 'https://rules.emergingthreats.net/blockrules/compromised-ips.txt', score: 60, valid_days: 3, interval_seconds: 43200}, sample: {text: "203.0.113.77\n203.0.113.78", expect: ['203.0.113.77', 203.0.113.78]}}
+  - {id: spamhaus-drop, title: Spamhaus DROP, kind: indicator_list, docs: 'https://www.spamhaus.org/blocklists/do-not-route-or-peer/', needs: Nothing, secret: '', ask: {}, settings: {url: 'https://www.spamhaus.org/drop/drop.txt', score: 90, valid_days: 7, interval_seconds: 86400}, sample: {text: "; Spamhaus DROP List\n203.0.113.77/32 ; SBL1", expect: [203.0.113.77]}}
+  - {id: tor-exits, title: Tor exit addresses, kind: indicator_list, docs: 'https://check.torproject.org/api/bulk', needs: Nothing, secret: '', ask: {}, settings: {url: 'https://check.torproject.org/torbulkexitlist', score: 40, valid_days: 2, interval_seconds: 43200}, sample: {text: "203.0.113.77\n203.0.113.78", expect: ['203.0.113.77', 203.0.113.78]}}
+  - {id: openphish, title: OpenPhish community feed, kind: indicator_list, docs: 'https://openphish.com/phishing_feeds.html', needs: Nothing. Read the terms of use, secret: '', ask: {}, settings: {url: 'https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt', score: 75, valid_days: 3, interval_seconds: 43200}, sample: {text: "http://login.bad.example/", expect: ['http://login.bad.example/']}}

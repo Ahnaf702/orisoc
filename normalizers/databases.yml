@@ -5,6 +5,7 @@ profiles:
     vendor: MariaDB
     product: MariaDB Server
     covers: Connections, failed connections, queries and changes to tables (server_audit)
+    verified: real  # MariaDB 11.4
     detect: '(^|\s)\d{8} \d\d:\d\d:\d\d,[^,]*,[^,]*,[^,]*,\d+,\d+,(CONNECT|DISCONNECT|FAILED_CONNECT|QUERY|READ|WRITE|CREATE|ALTER|RENAME|DROP),|mysql-server_auditing: '
     normalize:
       format: regex

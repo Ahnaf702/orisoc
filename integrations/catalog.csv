@@ -1,0 +1,469 @@
+# vendor|product|category|via|format|normalizer|preset|support|verified|note
+# support: native, profile, generic, external, planned. verified: real, simulated, samples, no.
+# See docs/INTEGRATION_GUIDE.md for the meaning. docs/VENDOR_CATALOG.md is generated from this file.
+Absolute|Secure Endpoint|endpoint|https,syslog|CEF, JSON|||generic|no|Absolute's SIEM connector is a Windows program that sends CEF over syslog
+Acronis|Cyber Protect Cloud|endpoint|https|CEF|||generic|no|Export of alerts as CEF
+AhnLab|EPP and V3|endpoint|syslog|CEF, syslog|||generic|no|Syslog output of the management server
+AhnLab|TrusGuard|firewall|syslog|key-value|||generic|no|Reads time and host; map the fields with a format of your own
+Akamai|App and API Protector|waf|syslog|CEF|||external|no|Akamai's CEF connector fetches the events, because the API signs requests in its own way
+Alcatel-Lucent Enterprise|OmniSwitch|network|syslog,snmp_trap,flow|syslog|||generic|no|
+Amazon|AWS CloudTrail|cloud|https|JSON|aws_cloudtrail||native|samples|Delivery with Vector, Fluent Bit or an EventBridge API destination
+Amazon|AWS WAF|waf|https|JSON|aws_waf||profile|samples|Delivery with Firehose or Vector
+Amazon|GuardDuty|cloud|https,webhook|JSON|aws_guardduty||profile|samples|Delivery with an EventBridge API destination
+Amazon|VPC Flow Logs|network|https|text|aws_vpc_flow||profile|samples|Default format, delivery with Vector
+Amazon|CloudWatch Logs|cloud|https|JSON|||external|no|Vector or Fluent Bit reads the log groups
+Amazon|EKS audit log|container|https|JSON|kubernetes_audit||profile|samples|Through CloudWatch and Vector
+Amazon|Managed Streaming for Kafka|cloud|kafka|any|||native|simulated|Kafka input with TLS or SASL PLAIN
+Amazon|Security Hub|cloud|https|JSON|||generic|no|EventBridge API destination; severity and title are read by the JSON parser
+Amazon|Route 53 Resolver query logs|dns-dhcp|https|JSON|||external|no|Through CloudWatch or S3 and Vector
+Amazon|S3 access logs|storage|https|text|||external|no|Vector reads the bucket
+Apache Software Foundation|HTTP Server|application|syslog,file,https|combined|web||native|samples|
+Apache Software Foundation|Kafka|application|kafka|any|||native|real|Tested against Apache Kafka 4.1
+Apache Software Foundation|Tomcat access log|application|syslog,file|combined|web||native|samples|With the pattern "combined"
+Arista|EOS|network|syslog,flow,snmp,snmp_trap|syslog|||generic|no|
+Aruba|ArubaOS controllers and access points|network|syslog,snmp|text|aruba_controller||profile|samples|
+Aruba|ClearPass Policy Manager|identity|syslog|CEF|aruba_clearpass||profile|samples|Syslog export filter with the CEF template
+Aruba|CX and ProCurve switches|network|syslog,flow,snmp,snmp_trap|syslog|||generic|no|
+Asana|Audit log|saas|rest|JSON||asana-audit|profile|simulated|Enterprise plans
+Atlassian|Jira and Confluence audit records|saas|rest|JSON|atlassian_audit|jira-audit|profile|simulated|
+Atlassian|Bitbucket Data Center|application|file,https|JSON|||generic|no|audit.log
+Auth0|Tenant log|identity|rest,webhook|JSON|auth0|auth0-logs|profile|simulated|Now part of Okta
+Avigilon|Access Control Manager|other|syslog|syslog|||generic|no|
+Avigilon|Alta (Openpath)|other|webhook|JSON|||generic|no|Rules that call a web address
+Ayehu|NG|itsm|webhook,syslog|JSON|||generic|no|
+Barracuda Networks|CloudGen Firewall|firewall|syslog,flow|text|||generic|no|Reads time and host; map the fields with a format of your own
+Barracuda Networks|Email Security Gateway|email|syslog|text|||generic|no|
+Barracuda Networks|Web Application Firewall|waf|syslog|CEF|||generic|no|Choose the CEF format in the export settings
+BeyondTrust|Password Safe|privileged-access|syslog|CEF, LEEF|||generic|no|
+BeyondTrust|Remote Support and Privileged Remote Access|privileged-access|syslog|key-value|beyondtrust_pra||profile|samples|
+BeyondTrust|Endpoint Privilege Management|privileged-access|https|JSON|||external|no|Windows events with a forwarder
+Bitdefender|GravityZone|endpoint|https,syslog|CEF, JSON|||generic|no|Event push service with the CEF format
+Bitwarden|Event log|identity|rest|JSON||bitwarden-events|profile|simulated|
+Bloombase|StoreSafe and KeyCastle|data-security|syslog|syslog|||generic|no|
+BMC|Helix ITSM (Remedy)|itsm|webhook,rest|JSON|||generic|no|
+BMC|Defender agents for z/OS|os|syslog|CEF|||generic|no|The agents send CEF
+Box|Enterprise events|saas|rest|JSON||box-events|profile|simulated|
+Brinqa|Attack surface platform|vulnerability|file,rest|CSV, JSON|||generic|no|Import of vulnerabilities as CSV, or the universal connector
+Broadcom|Carbon Black Cloud|endpoint|rest|JSON|carbon_black|carbon-black|profile|simulated|
+Broadcom|Carbon Black EDR|endpoint|https|JSON|||external|no|The event forwarder of the product sends JSON
+Broadcom|Data Loss Prevention|data-security|syslog|CEF|||generic|no|A response rule that sends syslog in CEF
+Broadcom|Messaging Gateway|email|syslog|text|||generic|no|
+Broadcom|ProxySG and Edge SWG|web-proxy|syslog,file|ELFF|bluecoat_proxysg||profile|samples|Access log format "main"
+Broadcom|Symantec Endpoint Protection|endpoint|syslog|text|symantec_endpoint||profile|samples|
+Broadcom|SiteMinder|identity|file|text|||generic|no|
+Caddy|Caddy web server|application|https,file|JSON|caddy||profile|samples|
+Canonical|Ubuntu Server|os|syslog,https|syslog|linux||native|real|Tested with rsyslog and Fluent Bit
+Check Point|Quantum Security Gateway|firewall|syslog|key-value|checkpoint||profile|samples|Log Exporter with the format syslog
+Check Point|Quantum Security Gateway (CEF)|firewall|syslog|CEF, LEEF|cef||generic|no|Log Exporter with the format cef or leef
+Check Point|Harmony Endpoint|endpoint|syslog|CEF|||generic|no|Event forwarding of the Infinity Portal
+Cisco|ASA and Firepower Threat Defense|firewall|syslog|Cisco syslog|cisco||native|samples|
+Cisco|IOS, IOS XE and NX-OS|network|syslog,flow,snmp,snmp_trap|Cisco syslog|cisco||native|samples|
+Cisco|Duo|identity|https|JSON|duo||external|samples|Duo signs requests in its own way; its duo_log_sync program sends the records
+Cisco|Identity Services Engine|identity|syslog|text|cisco_ise||profile|samples|
+Cisco|Meraki|network|syslog|text|cisco_meraki||profile|samples|
+Cisco|Secure Email Gateway|email|syslog|CEF|cisco_secure_email||profile|samples|Consolidated event log
+Cisco|Secure Endpoint|endpoint|rest|JSON|cisco_secure_endpoint|cisco-secure-endpoint|profile|simulated|
+Cisco|Secure Firewall Management Center|firewall|syslog|CEF|||external|no|The eStreamer client of Cisco sends CEF
+Cisco|Secure Network Analytics (Stealthwatch)|network|syslog|CEF, LEEF|||generic|no|
+Cisco|Secure Web Appliance|web-proxy|syslog,ftp|Squid|squid||profile|samples|
+Cisco|Snort|ids|syslog,file|text|snort||profile|samples|
+Cisco|Umbrella|dns-dhcp|https,file|CSV|cisco_umbrella||external|samples|Vector or a copy of the S3 bucket delivers the files
+Cisco|Unified Communications Manager|application|syslog,snmp_trap|syslog|||generic|no|
+Citrix|NetScaler ADC and Gateway|network|syslog,flow,snmp|text|citrix_netscaler||profile|samples|
+Citrix|Virtual Apps and Desktops|virtualization|https|Windows events|windows||native|samples|Windows event log
+Claroty|Continuous Threat Detection|ot|syslog|CEF|claroty_ctd||profile|samples|
+Claroty|xDome|ot|syslog,webhook|CEF|||generic|no|
+ClickHouse|ClickHouse query log|database|sql|rows|||native|real|SQL input on system.query_log
+Cloudflare|Audit log|saas|rest|JSON||cloudflare-audit|profile|simulated|
+Cloudflare|HTTP requests and firewall events|waf|https|JSON|cloudflare_http||profile|samples|Logpush to an HTTP destination
+CloudPassage|Halo|cloud|rest|JSON|||generic|no|Now part of Fidelis; universal connector
+Cockroach Labs|CockroachDB|database|sql,https|rows, JSON|||native|real|SQL input tested against 23.1
+Commvault|Backup and Recovery|storage|syslog,webhook|CEF, syslog|||generic|no|
+ConnectWise|ScreenConnect|application|webhook|JSON|||generic|no|
+Corvil|Security Analytics|network|syslog|CEF|||generic|no|
+Cribl|Stream and Edge|siem-soar|https,syslog,kafka|JSON, HEC|||generic|simulated|Destination "Splunk HEC" or "Webhook"
+CrowdStrike|Falcon alerts|endpoint|rest|JSON|crowdstrike_alert|crowdstrike-alerts|profile|simulated|
+CrowdStrike|Falcon event stream|endpoint|syslog,https|JSON, CEF|crowdstrike_falcon||external|samples|The Falcon SIEM connector reads the stream
+CyberArk|Privileged Access Manager (Vault)|privileged-access|syslog|CEF|cyberark_vault||profile|samples|With the CEF translator file of the vault
+CyberArk|Privileged Threat Analytics|privileged-access|syslog|CEF|cyberark_vault||profile|samples|
+CyberArk|Identity|identity|rest|JSON|||generic|no|Universal connector with OAuth
+Darktrace|DETECT|ids|syslog,webhook|CEF, JSON|darktrace||profile|samples|
+Debian|Debian GNU/Linux|os|syslog,https|syslog|linux||native|samples|
+Deep Instinct|Prevention for Endpoints|endpoint|syslog|CEF|||generic|no|
+Delinea|Secret Server|privileged-access|syslog|CEF|delinea_secret_server||profile|samples|
+Delinea|Server Suite (Centrify)|privileged-access|syslog,https|syslog, Windows events|linux||generic|no|
+Dell|iDRAC and OpenManage|monitoring|syslog,snmp,snmp_trap|syslog|||generic|no|
+Dell|PowerScale and PowerStore|storage|syslog,snmp_trap|syslog|||generic|no|
+Docker|Docker Engine containers|container|syslog,https|text, GELF|gelf||generic|samples|Logging driver syslog, or Fluent Bit
+Dovecot|Dovecot|email|syslog|text|dovecot||profile|samples|
+Dragos|Platform|ot|syslog|CEF, LEEF|||generic|no|
+Edge Technologies|edgeCore|monitoring|syslog|syslog|||generic|no|
+Elastic|Elasticsearch audit log|database|https,file|JSON|elasticsearch_audit||profile|samples|
+Elastic|Elasticsearch and OpenSearch indices|database|elasticsearch|JSON|json||native|simulated|
+Elastic|Beats and Elastic Agent|os|kafka,https|JSON (ECS)|json||native|samples|Through Kafka or Logstash
+Elastic|Logstash|siem-soar|https,kafka,syslog|JSON|json||native|samples|Output plugin http
+Eltex|MES, ESR and MA series|network|syslog,flow,snmp,snmp_trap|syslog|||generic|no|
+Emerson|Ovation|ot|syslog|syslog|||generic|no|
+ESET|PROTECT|endpoint|syslog|JSON|eset_protect||profile|samples|Syslog with the format JSON
+ESET|Inspect|endpoint|syslog|JSON|eset_protect||profile|samples|
+Exim|Exim|email|syslog,file|text|||generic|no|
+ExtraHop|Reveal(x)|ids|syslog,webhook|CEF, JSON|||generic|no|Open data stream
+F5|BIG-IP Access Policy Manager|identity|syslog|text|f5_apm||profile|samples|
+F5|BIG-IP Advanced WAF (ASM)|waf|syslog|key-value|f5_asm||profile|samples|
+F5|BIG-IP Local Traffic Manager|network|syslog,flow,snmp|syslog|||generic|no|
+F5|NGINX|application|syslog,https,file|combined|web||native|real|Tested with Fluent Bit
+Fail2ban|Fail2ban|ids|syslog,file|text|fail2ban||profile|samples|
+Falco|Falco|container|webhook,syslog|JSON|falco||profile|samples|HTTP output of Falco or Falcosidekick
+Fastly|Next-Gen WAF and delivery logs|waf|https|JSON|||generic|no|HTTPS logging endpoint; choose field names of the JSON parser
+FireEye|Network Security, Email Security and HX|ids|syslog|CEF|fireeye||profile|samples|Now Trellix
+Firebird|Firebird Server|database|sql|rows|||native|real|SQL input tested against Firebird 5
+Fluent|Fluent Bit and Fluentd|os|https,syslog,kafka|JSON|||native|real|Tested with Fluent Bit 5.2
+Forcepoint|NGFW|firewall|syslog|CEF, LEEF|||generic|no|
+Forcepoint|Web, Email and Data Security|web-proxy|syslog|CEF|forcepoint||profile|samples|Also written Forepoint
+Forescout|eyeSight|network|syslog|CEF|||generic|no|
+Fortinet|FortiGate|firewall|syslog,flow,snmp_trap|key-value|fortigate||native|samples|
+Fortinet|FortiAnalyzer|siem-soar|syslog|key-value, CEF|fortigate||native|samples|Log forwarding
+Fortinet|FortiMail|email|syslog|key-value, CEF|||generic|no|
+Fortinet|FortiWeb|waf|syslog|key-value, CEF|||generic|no|
+Fortinet|FortiClient EMS|endpoint|syslog|key-value|||generic|no|
+Fortinet|FortiAuthenticator|identity|syslog|key-value|||generic|no|
+Fortinet|FortiSandbox|ids|syslog|CEF|||generic|no|
+FreeRADIUS|FreeRADIUS|identity|syslog|text|freeradius||profile|samples|
+Garland Technology|EdgeLens|network|syslog|syslog|||generic|no|
+Gigamon|GigaVUE|network|flow,syslog,snmp_trap|NetFlow, IPFIX|flow||native|simulated|
+GitHub|Enterprise audit log|saas|rest,https|JSON|github_audit|github-audit|profile|simulated|
+GitHub|Webhooks|saas|webhook|JSON|||generic|simulated|Signature in X-Hub-Signature-256
+GitLab|Audit events|saas|rest,https|JSON|gitlab_audit|gitlab-audit|profile|simulated|
+Google|Cloud audit logs|cloud|https|JSON|gcp_audit||native|samples|Pub/Sub push or Vector
+Google|Cloud VPC flow and firewall logs|network|https|JSON|gcp_network||profile|samples|Pub/Sub push or Vector
+Google|Kubernetes Engine audit log|container|https|JSON|gcp_audit||native|samples|
+Google|Security Command Center|cloud|https|JSON|||external|no|Pub/Sub push
+Google|Workspace|saas|https|JSON|||external|no|The API needs a signed service account; Vector or a script fetches the events
+Graylog|GELF senders|siem-soar|https,syslog|GELF|gelf||profile|samples|Not compressed
+HAProxy|HAProxy|network|syslog|text|haproxy||profile|real|Tested with HAProxy
+HashiCorp|Vault|privileged-access|https,file|JSON|hashicorp_vault||profile|samples|
+HashiCorp|Terraform Cloud audit trail|saas|rest|JSON||terraform-audit|profile|simulated|
+Hewlett Packard Enterprise|iLO|monitoring|syslog,snmp,snmp_trap|syslog|||generic|no|
+Hitachi Vantara|VSP|storage|syslog,snmp_trap|syslog|||generic|no|
+Honeywell|Experion PKS|ot|syslog|syslog|||generic|no|
+Huawei|USG firewalls|firewall|syslog,flow|text|huawei||profile|samples|
+Huawei|CloudEngine, S and AR series|network|syslog,flow,snmp,snmp_trap|text|huawei||profile|samples|
+Huawei|OceanStor|storage|syslog,snmp_trap|syslog|||generic|no|
+IBM|AIX|os|syslog|syslog|linux||generic|no|
+IBM|Db2|database|https|text|||external|no|Export of the audit log with a forwarder
+IBM|Guardium|data-security|syslog|LEEF, CEF|||generic|no|
+IBM|IBM i (AS/400)|os|syslog|CEF|||external|no|A partner product or the IBM i syslog service
+IBM|MQ|application|file,https|JSON|||generic|no|
+IBM|QRadar|siem-soar|syslog|LEEF|leef||native|samples|Forwarding of normalized events
+IBM|Security Verify Access|identity|syslog|LEEF, CEF|||generic|no|
+IBM|z/OS|os|syslog|CEF|||external|no|An agent such as zSecure sends the records
+Ideco|NGFW|firewall|syslog|CEF, syslog|||generic|no|
+Illumio|Policy Compute Engine|network|syslog,https|CEF, JSON|illumio_pce||profile|samples|
+Imperva|Cloud WAF (Incapsula)|waf|syslog|CEF|imperva_cloud_waf||external|samples|The log downloader of Imperva fetches the files
+Imperva|WAF Gateway and SecureSphere|waf|syslog|CEF|imperva_securesphere||profile|samples|
+Imperva|Data Security Fabric|data-security|syslog|CEF|imperva_securesphere||profile|samples|
+Infoblox|NIOS DNS and DHCP|dns-dhcp|syslog|text|bind, isc_dhcp||profile|samples|
+Infoblox|BloxOne Threat Defense|dns-dhcp|syslog|CEF|||generic|no|Data connector with CEF
+IntraLinks|VDRPro|saas|rest|JSON|||generic|no|Universal connector; no fixture
+Internet Systems Consortium|BIND|dns-dhcp|syslog|text|bind||profile|real|Tested with BIND 9
+Internet Systems Consortium|DHCP and Kea|dns-dhcp|syslog|text|isc_dhcp||profile|samples|
+Ivanti|Connect Secure (Pulse)|identity|syslog|text, WELF|||generic|no|
+Ivanti|Endpoint Manager|endpoint|sql|rows|||generic|no|SQL input on a view
+Jamf|Pro and Protect|endpoint|webhook,https|JSON|||generic|no|
+JumpCloud|Directory Insights|identity|rest|JSON|jumpcloud|jumpcloud-events|profile|simulated|
+Juniper Networks|SRX Series|firewall|syslog,flow|structured syslog|juniper_srx||profile|samples|Structured data format
+Juniper Networks|EX, QFX and MX series|network|syslog,flow,snmp,snmp_trap|syslog|||generic|no|
+Juniper Networks|Mist|network|webhook|JSON|||generic|no|
+Kemp Technologies|LoadMaster|network|syslog,snmp_trap|syslog|||generic|no|WAF events are ModSecurity lines
+Kerio|Kerio Control|firewall|syslog|text|kerio_control||profile|samples|
+Kerio|Kerio Connect|email|syslog|text|||generic|no|
+Keycloak|Keycloak|identity|syslog,https|key-value|keycloak||profile|samples|
+Kubernetes|API server audit log|container|webhook,https|JSON|kubernetes_audit||profile|samples|Audit webhook backend or Fluent Bit
+LastPass|Business|identity|https|JSON|||external|no|The API needs the secret inside the body
+Lieberman Software|Enterprise Random Password Manager|privileged-access|syslog|CEF, syslog|||generic|no|Now BeyondTrust
+LogRhythm|SIEM|siem-soar|syslog|CEF|||generic|no|
+ManageEngine|ADAudit Plus and ADManager Plus|identity|syslog|CEF, syslog|||generic|no|
+MariaDB|MariaDB Server audit plugin|database|syslog,file|CSV|mariadb_audit||profile|real|Tested with MariaDB 11.4
+MariaDB|MariaDB tables|database|sql|rows|||native|real|SQL input tested against 11.4
+MariaDB|MariaDB error log|database|syslog,file|text|mysql||native|samples|
+Menlo Security|Isolation|web-proxy|rest|JSON|||generic|no|
+Micro Focus|ArcSight SmartConnectors|siem-soar|syslog|CEF|cef||native|samples|Destination "CEF syslog"
+Micro Focus|Data Protector|storage|syslog|syslog|||generic|no|
+Microsoft|Windows event log|os|https,wec|JSON, XML|windows||native|samples|Winlogbeat, NXLog, Fluent Bit or the script of OriSOC
+Microsoft|Windows Event Collection|os|wec|XML|windows||external|samples|A Windows collector with the script orisoc-agent.ps1
+Microsoft|WMI|os|wmi|JSON|windows||external|no|Only through the script orisoc-agent.ps1 on Windows
+Microsoft|Sysmon|os|https,wec|JSON, XML|windows||native|samples|
+Microsoft|Active Directory|identity|https,wec|JSON, XML|windows||native|samples|Security log of the domain controllers
+Microsoft|Entra ID sign-ins|identity|rest,kafka|JSON|microsoft_cloud|microsoft-entra-signins|native|simulated|
+Microsoft|Entra ID directory audits|identity|rest,kafka|JSON|microsoft_cloud|microsoft-entra-audits|native|simulated|
+Microsoft|Defender XDR alerts|endpoint|rest|JSON|microsoft_cloud|microsoft-defender-alerts|native|simulated|
+Microsoft|Defender Antivirus|endpoint|https,wec|JSON, XML|windows||native|samples|
+Microsoft|Defender for Identity|identity|syslog|CEF|microsoft_defender_identity||profile|samples|
+Microsoft|Defender for Cloud Apps|saas|syslog|CEF|||external|no|The SIEM agent of Microsoft sends CEF
+Microsoft|Microsoft 365 audit log|saas|https|JSON|microsoft_cloud||external|samples|The Management Activity API delivers in two steps; Vector or a script fetches it
+Microsoft|Azure activity log|cloud|kafka,https|JSON|microsoft_cloud||native|samples|Diagnostic settings to Event Hubs
+Microsoft|Azure Event Hubs|cloud|kafka|JSON|||native|no|Kafka input with SASL PLAIN and the user $ConnectionString
+Microsoft|Azure Firewall and NSG flow logs|firewall|kafka|JSON|||generic|no|Through Event Hubs
+Microsoft|Sentinel|siem-soar|webhook|JSON|||generic|no|Automation rule with a web request
+Microsoft|Exchange Server|email|file,https|CSV|||generic|no|Message tracking logs with a CSV format of your own
+Microsoft|IIS|application|file,https|W3C|iis||profile|samples|
+Microsoft|SQL Server error log|database|file,https|text|mssql_errorlog||profile|samples|
+Microsoft|SQL Server tables|database|sql|rows|||native|no|The driver was only tested up to the connection; see docs/FEATURE_MATRIX.md
+Microsoft|Windows DHCP Server|dns-dhcp|file,https|CSV|windows_dhcp||profile|samples|
+Microsoft|Windows DNS Server|dns-dhcp|https|Windows events|windows||generic|no|Analytic log through a forwarder
+Microsoft|Intune|endpoint|kafka|JSON|||generic|no|Diagnostic settings to Event Hubs
+Microsoft|Hyper-V|virtualization|https,wec|JSON, XML|windows||native|samples|
+MikroTik|RouterOS|network|syslog,flow,snmp,snmp_trap|text|mikrotik||profile|samples|
+Mimecast|Email Security|email|https|JSON|||external|no|A script of Mimecast fetches the events
+Minerva Labs|Anti-Evasion Platform|endpoint|syslog|CEF|||generic|no|Now Rapid7
+MISP Project|MISP|threat-intel|taxii,indicators|STIX, text|||native|simulated|Text export of attributes, or TAXII
+MongoDB|MongoDB Server|database|syslog,file,https|JSON|mongodb||profile|samples|
+NATS|NATS JetStream|application|nats|any|||native|real|Tested against NATS 2
+NetApp|ONTAP|storage|syslog,snmp_trap|syslog|||generic|no|
+Netgate|pfSense|firewall|syslog,flow|CSV|pfsense||profile|samples|
+NetIQ|Access Manager and eDirectory|identity|syslog|CEF, syslog|||generic|no|
+NetIQ|Sentinel|siem-soar|syslog|CEF|||generic|no|
+NETSCOUT|Arbor Edge Defense and Sightline|network|syslog,snmp_trap|CEF, syslog|||generic|no|
+NETSCOUT|nGeniusONE|network|syslog,snmp_trap|CEF, syslog|||generic|no|
+Netskope|Security Cloud alerts|web-proxy|rest|JSON|netskope|netskope-alerts|profile|simulated|
+Netskope|Cloud Exchange|web-proxy|syslog|CEF|||generic|no|
+Nextcloud|Nextcloud|application|file,https,syslog|JSON|nextcloud||profile|samples|
+NIKSUN|NetDetector|network|syslog,flow|CEF, syslog|||generic|no|
+NLnet Labs|Unbound|dns-dhcp|syslog|text|unbound||profile|samples|
+Nozomi Networks|Guardian|ot|syslog|CEF|nozomi_guardian||profile|samples|
+Nutanix|Prism and AHV|virtualization|syslog|syslog|||generic|no|
+NXLog|NXLog Agent|os|https,syslog|JSON, XML|windows||native|samples|
+Okta|System Log|identity|rest,webhook|JSON|okta|okta-system-log|native|simulated|
+OneLogin|Events|identity|webhook|JSON|||generic|no|Event broadcaster
+OpenSSH|sshd|os|syslog|syslog|linux||native|real|
+OpenVPN|OpenVPN|identity|syslog|text|openvpn||profile|samples|
+OPNsense|OPNsense|firewall|syslog,flow|CSV|pfsense||profile|samples|
+Oracle|Database unified audit trail|database|sql|rows|oracle_audit|oracle-unified-audit|profile|samples|The driver was only tested up to the connection
+Oracle|Oracle Linux|os|syslog,https|syslog|linux||native|samples|
+Oracle|Cloud Infrastructure audit|cloud|kafka,https|JSON|||generic|no|OCI Streaming speaks the Kafka protocol
+Oracle|WebLogic|application|syslog,file|text|||generic|no|
+osquery|osquery and Fleet|endpoint|https,kafka|JSON|osquery||profile|samples|
+OWASP|ModSecurity and Coraza|waf|syslog,https|text|modsecurity||profile|samples|
+PagerDuty|Webhooks|itsm|webhook|JSON|pagerduty||profile|simulated|Signature in X-PagerDuty-Signature
+PagerDuty|Audit records|itsm|rest|JSON|pagerduty|pagerduty-audit|profile|simulated|
+Palo Alto Networks|PAN-OS firewalls and Panorama|firewall|syslog,flow,snmp_trap|CSV|paloalto||native|samples|
+Palo Alto Networks|Cortex XDR|endpoint|syslog|CEF|||generic|no|Log forwarding to syslog
+Palo Alto Networks|Prisma Access and Strata Logging Service|cloud|syslog,https|CSV, CEF, JSON|paloalto||native|samples|Log forwarding app
+Palo Alto Networks|Prisma Cloud|cloud|webhook|JSON|||generic|no|
+Penta Security|WAPPLES|waf|syslog|syslog|||generic|no|
+Penta Security|D'Amo|data-security|syslog|syslog|||generic|no|
+Percona|Server for MySQL audit log|database|file,https|JSON|||generic|no|
+Ping Identity|PingOne|identity|rest|JSON|pingone|pingone-activities|profile|simulated|
+Ping Identity|PingFederate|identity|syslog,file|CEF|||generic|no|Audit log with the CEF template
+Postfix|Postfix|email|syslog|text|postfix||profile|samples|
+PostgreSQL|PostgreSQL server log|database|syslog,file|text|postgresql||native|samples|
+PostgreSQL|PostgreSQL tables|database|sql|rows|||native|real|
+Progress|WhatsUp Gold|monitoring|syslog,snmp_trap|syslog|||generic|no|
+Proofpoint|Targeted Attack Protection|email|rest|JSON|proofpoint_tap|proofpoint-clicks|profile|simulated|
+Proofpoint|Email Protection|email|syslog|text|||generic|no|
+Proofpoint|Insider Threat Management|data-security|syslog|CEF|||generic|no|
+Proxmox|Virtual Environment|virtualization|syslog|text|proxmox||profile|samples|
+QNAP|QTS and QuTS hero|storage|syslog|text|qnap||profile|samples|
+Qualys|VMDR|vulnerability|file|CSV|||generic|no|CSV import of vulnerabilities
+Radware|DefensePro|network|syslog|text|radware_defensepro||profile|samples|
+Radware|AppWall and Alteon|waf|syslog|CEF, syslog|||generic|no|
+Rapid7|InsightVM|vulnerability|file|CSV|||generic|no|CSV import of vulnerabilities
+Recorded Future|Alerts|threat-intel|rest|JSON|recorded_future|recorded-future-alerts|profile|simulated|
+Recorded Future|Risk lists|threat-intel|indicators|CSV|||native|no|Indicator list with the header X-RFToken
+Red Hat|Enterprise Linux|os|syslog,https|syslog|linux||native|samples|
+Red Hat|OpenShift|container|https|JSON|kubernetes_audit||profile|samples|Cluster log forwarder to HTTP
+Red Hat|Satellite|os|syslog|syslog|linux||generic|no|
+Red Hat|Ansible Automation Platform|application|https|JSON, HEC|||generic|no|Logging aggregator "Splunk" or "Other"
+Redis|Redis Server|database|syslog|text|||generic|no|
+ReversingLabs|TitaniumCloud and Spectra|threat-intel|taxii|STIX|||generic|no|TAXII feed
+Rockwell Automation|FactoryTalk|ot|syslog|syslog|||generic|no|
+RSA|SecurID Authentication Manager|identity|syslog|text|||generic|no|
+Rsyslog|rsyslog|os|syslog|syslog|syslog||native|real|
+SaltPoint|Access and Identity Platform|identity|syslog,rest|syslog, JSON|||generic|no|As written in the request; if you mean SailPoint, see the next entry
+SailPoint|Identity Security Cloud|identity|rest|JSON|||generic|no|Universal connector on the search API
+Salesforce|Event Monitoring|saas|https|JSON|||external|no|Two steps: a list of files, then the files
+Samsung|Knox|endpoint|webhook|JSON|||generic|no|
+Sangoma|Asterisk and FreePBX|application|syslog|text|asterisk||profile|samples|
+SAP|NetWeaver security audit log|application|file,https|text|||external|no|Export with a forwarder
+Schneider Electric|EcoStruxure|ot|syslog,snmp_trap|syslog|||generic|no|
+Securonix|SNYPR|siem-soar|syslog|CEF|||generic|no|
+SentinelOne|Singularity threats|endpoint|rest|JSON|sentinelone|sentinelone-threats|profile|simulated|
+SentinelOne|Singularity syslog|endpoint|syslog|CEF|||generic|no|Syslog integration with the format CEF2
+ServiceNow|ITSM|itsm|webhook,rest|JSON|||generic|no|Assets are read by the input "Asset inventory"
+Siemens|SCALANCE and SINEC|ot|syslog,snmp,snmp_trap|syslog|||generic|no|
+Slack|Enterprise audit log|saas|rest|JSON|slack_audit|slack-audit|profile|simulated|
+Snowflake|Account usage|database|https|JSON|||external|no|Export of LOGIN_HISTORY with a script
+SonarSource|SonarQube|application|webhook|JSON|||generic|no|
+SonicWall|SonicOS firewalls|firewall|syslog,flow|key-value|sonicwall||profile|samples|Enhanced or default syslog
+SonicWall|SMA|identity|syslog|key-value|sonicwall||generic|no|
+Sophos|Sophos Firewall|firewall|syslog,flow|key-value|sophos_firewall||profile|samples|
+Sophos|Sophos Central alerts|endpoint|rest|JSON||sophos-central|profile|simulated|
+Sophos|UTM|firewall|syslog|key-value|||generic|no|
+Splunk|HTTP Event Collector senders|siem-soar|https|HEC|||native|simulated|Programs that can send to Splunk HEC can send to OriSOC
+Splunk|Universal and heavy forwarders|siem-soar|syslog|syslog|||generic|no|Syslog output of a heavy forwarder
+Squid|Squid|web-proxy|syslog,file|Squid|squid||profile|real|Tested with Squid
+SQLite|SQLite files|database|sql|rows|||native|real|File in the import folder
+Stormshield|Network Security|firewall|syslog,flow|key-value|stormshield||profile|samples|
+SUSE|Linux Enterprise Server|os|syslog,https|syslog|linux||native|samples|
+SUSE|Rancher|container|https|JSON|kubernetes_audit||profile|samples|
+Suricata|Suricata|ids|syslog,https,file|EVE JSON|suricata||native|samples|
+Synacor|Zimbra Collaboration|email|syslog,file|text|zimbra||profile|samples|
+Synology|DSM|storage|syslog|text|synology||profile|samples|
+Syslog-ng|syslog-ng|os|syslog,https|syslog|syslog||native|samples|
+Tailscale|Configuration audit log|identity|rest|JSON||tailscale-audit|profile|simulated|
+Tanium|Threat Response|endpoint|syslog|CEF, JSON|||generic|no|Tanium Connect
+Tenable|Vulnerability Management and Nessus|vulnerability|file|CSV|||generic|no|CSV import of vulnerabilities
+Tenable|Audit log|vulnerability|rest|JSON||tenable-audit|profile|simulated|
+Tenable|OT Security|ot|syslog|CEF|||generic|no|
+Teleport|Teleport|privileged-access|https|JSON|||generic|no|Event handler with Fluentd output
+Thales|CipherTrust Manager|data-security|syslog|CEF|thales_ciphertrust||profile|samples|
+Thales|Luna HSM|data-security|syslog,snmp_trap|syslog|||generic|no|
+ThreatConnect|Platform|threat-intel|taxii|STIX|||generic|no|TAXII server of the product
+ThreatQuotient|ThreatQ|threat-intel|taxii,indicators|STIX, text|||generic|no|TAXII server or export as a text file
+Traefik Labs|Traefik|network|https,file|JSON|traefik||profile|samples|
+Trellix|ePolicy Orchestrator (McAfee ePO)|endpoint|syslog|XML|trellix_epo||profile|samples|Syslog over TLS
+Trellix|Endpoint Security HX|endpoint|syslog|CEF|fireeye||profile|samples|
+Trellix|Intrusion Prevention System|ids|syslog|text|||generic|no|
+Trend Micro|Vision One|endpoint|rest|JSON|trendmicro_vision_one|trend-vision-one|profile|simulated|
+Trend Micro|Deep Security and Workload Security|endpoint|syslog|CEF|trendmicro_deep_security||profile|samples|
+Trend Micro|Apex Central and Apex One|endpoint|syslog|CEF|||generic|no|
+Trend Micro|TippingPoint|ids|syslog|CEF|||generic|no|
+Trend Micro|Deep Discovery Inspector|ids|syslog|CEF, LEEF|||generic|no|
+Trustwave|Secure Web Gateway|web-proxy|syslog|CEF, syslog|||generic|no|
+Trustwave|ModSecurity rules|waf|syslog|text|modsecurity||profile|samples|
+Trustwave|DbProtect|data-security|syslog|CEF|||generic|no|
+Ubiquiti|UniFi|network|syslog,snmp|CEF, syslog|linux||generic|no|Newer versions send CEF
+Varonis|Data Security Platform|data-security|syslog|CEF|||generic|no|
+Vectra AI|Vectra Detect|ids|syslog|CEF|vectra||profile|samples|
+Veeam|Backup and Replication|storage|syslog|syslog|||generic|no|
+Vector|Vector|os|https,kafka,syslog|JSON|||native|real|Tested with Vector
+Veritas|NetBackup|storage|syslog|syslog|||generic|no|
+Versa Networks|Secure SD-WAN|network|syslog,flow|key-value|||generic|no|
+VMware|ESXi|virtualization|syslog,snmp_trap|text|vmware_vsphere||profile|samples|
+VMware|vCenter Server events|virtualization|vmware|API|||native|simulated|Tested with vcsim
+VMware|vCenter Server syslog|virtualization|syslog|text|vmware_vsphere||profile|samples|
+VMware|NSX distributed firewall|firewall|syslog,flow|text|vmware_nsx||profile|samples|
+VMware|Workspace ONE UEM|endpoint|syslog,webhook|syslog, JSON|||generic|no|
+Vormetric|Data Security Manager|data-security|syslog|CEF|thales_ciphertrust||profile|samples|Now Thales CipherTrust
+WatchGuard|Firebox|firewall|syslog|text|watchguard||profile|samples|
+Wazuh|Wazuh alerts|endpoint|https,file,syslog|JSON|wazuh||profile|samples|
+Wazuh|Wazuh indexer|endpoint|elasticsearch|JSON|wazuh||profile|simulated|Input Elasticsearch on wazuh-alerts-*
+Windchill|PRACAS|application|sql,file|rows, CSV|||generic|no|Part of PTC Windchill Quality; SQL input on a view
+WireGuard|WireGuard|identity|syslog|syslog|linux||generic|no|Kernel messages only
+Zabbix|Zabbix|monitoring|webhook|JSON|||generic|no|Media type webhook
+Zeek|Zeek|ids|https,file,kafka|JSON|zeek||profile|samples|With JSON logs
+Zendesk|Audit log|saas|rest|JSON||zendesk-audit|profile|simulated|
+Zettaset|XCrypt Data Encryption|data-security|syslog|syslog|||generic|no|
+Zoom|Operation log|saas|webhook|JSON|||generic|no|
+Zscaler|Internet Access (NSS)|web-proxy|syslog|CEF|zscaler||profile|samples|NSS feed with the CEF format
+Zscaler|Private Access|web-proxy|syslog|JSON|||generic|no|Log streaming service
+Zyxel|USG FLEX and ATP|firewall|syslog|key-value, CEF|||generic|no|Choose the format CEF
+1Password|Sign-ins and item usages|identity|rest|JSON|onepassword|onepassword-signins|profile|simulated|
+3Com|H3C Comware switches|network|syslog,flow,snmp,snmp_trap|syslog|||generic|no|
+A10 Networks|Thunder ADC|network|syslog,flow|CEF, syslog|||generic|no|
+Abnormal Security|Email Security|email|webhook,rest|JSON|||generic|no|
+Adobe|Experience Platform audit|saas|rest|JSON|||generic|no|
+Airlock Digital|Allowlisting|endpoint|syslog|CEF, JSON|||generic|no|
+AlgoSec|Firewall Analyzer|firewall|syslog|syslog|||generic|no|
+AlienVault|Open Threat Exchange|threat-intel|rest|JSON|||planned|no|The API answers with pulses that hold lists of indicators
+abuse.ch|Feodo Tracker|threat-intel|indicators|text||feodo-tracker|native|simulated|
+abuse.ch|URLhaus|threat-intel|indicators|text||urlhaus|native|simulated|Check the terms of use of abuse.ch
+blocklist.de|Attack sources|threat-intel|indicators|text||blocklist-de|native|simulated|
+CINS Army|Bad reputation list|threat-intel|indicators|text||cins-army|native|simulated|
+Proofpoint|Emerging Threats compromised addresses|threat-intel|indicators|text||emerging-threats|native|simulated|
+Spamhaus|DROP|threat-intel|indicators|text||spamhaus-drop|native|simulated|Networks, so only addresses inside a list of single addresses match
+Tor Project|Exit addresses|threat-intel|indicators|text||tor-exits|native|simulated|
+OpenPhish|Community feed|threat-intel|indicators|text||openphish|native|simulated|
+OASIS|STIX/TAXII 2.1 servers|threat-intel|taxii|STIX|||native|simulated|
+Filigran|OpenCTI|threat-intel|rest|GraphQL|||native|simulated|Settings OPENCTI_* of the server
+Google|VirusTotal|threat-intel|rest|JSON|||native|simulated|Lookups of single indicators
+EclecticIQ|Intelligence Center|threat-intel|taxii|STIX|||generic|no|
+Anomali|ThreatStream|threat-intel|taxii|STIX|||generic|no|
+Mandiant|Threat Intelligence|threat-intel|taxii|STIX|||generic|no|
+Any|NetFlow v5, v9 and IPFIX exporters|network|flow|NetFlow, IPFIX|flow||native|simulated|Packets that the tests build
+Any|sFlow agents|network|flow|sFlow 5|flow||native|simulated|Packets that the tests build
+Any|SNMP devices, polling|network|snmp|SNMP 2c, 3|snmp_poll||native|real|Tested with net-snmp
+Any|SNMP devices, traps|network|snmp_trap|SNMP 1, 2c|snmp_trap||native|simulated|
+Any|Web API with JSON|application|rest|JSON|||native|simulated|The universal connector
+Any|Webhook senders|application|webhook|JSON|||native|simulated|With or without a signature
+Any|FTP and FTPS servers|storage|ftp|files|||native|simulated|
+Any|Files, NFS and SMB shares|storage|file|files|||native|simulated|The share is mounted by the server
+Any|Data diodes|network|syslog,file|syslog, files|||external|no|One-way UDP syslog, or files that the diode drops into the import folder
+Any|systemd journal|os|https|JSON|linux||native|real|Fluent Bit
+Any|auditd|os|syslog|text|linux||native|samples|
+Any|dnsmasq and Pi-hole|dns-dhcp|syslog|text|dnsmasq||profile|real|Tested with dnsmasq
+AppOmni|SaaS Security|saas|webhook|JSON|||generic|no|
+Aqua Security|Aqua Platform|container|webhook,syslog|JSON|||generic|no|
+Armis|Centrix|ot|syslog|CEF|||generic|no|
+Axis|Network cameras|other|syslog,snmp_trap|syslog|||generic|no|
+Axway|SecureTransport|application|syslog,file|text|||generic|no|
+BlackBerry|CylancePROTECT|endpoint|syslog|CEF, text|||generic|no|
+Black Duck|Black Duck SCA|vulnerability|webhook|JSON|||generic|no|
+Check Point|Infinity Portal|cloud|syslog|CEF|||generic|no|
+Cato Networks|SASE Cloud|network|https|JSON|||external|no|The events API is GraphQL with markers
+Cofense|Triage|email|syslog|CEF|||generic|no|
+CoreDNS|CoreDNS|dns-dhcp|https|text|||generic|no|
+Couchbase|Couchbase Server|database|file,https|JSON|||generic|no|audit.log
+Cybereason|Defense Platform|endpoint|syslog|CEF|||generic|no|
+Cyera|Data Security|data-security|webhook|JSON|||generic|no|
+Cynet|360 AutoXDR|endpoint|syslog|CEF|||generic|no|
+Datadog|Cloud SIEM|siem-soar|webhook|JSON|||generic|no|
+DataSunrise|Database Security|data-security|syslog|CEF|||generic|no|
+Digital Guardian|DLP|data-security|syslog|CEF|||generic|no|
+DigitalOcean|Managed databases and Kubernetes|cloud|syslog|syslog|||generic|no|
+Dropbox|Business team log|saas|https|JSON|||external|no|The cursor needs a second address
+Dynatrace|Platform|monitoring|webhook|JSON|||generic|no|
+Endace|EndaceProbe|network|syslog|syslog|||generic|no|
+Ericom|Shield|web-proxy|syslog|syslog|||generic|no|
+Exabeam|New-Scale|siem-soar|syslog|CEF|||generic|no|
+Extreme Networks|ExtremeXOS and VOSS|network|syslog,flow,snmp,snmp_trap|syslog|||generic|no|
+Fidelis|Network and Endpoint|ids|syslog|CEF, LEEF|||generic|no|
+FileZilla|FileZilla Server|application|file,https|text|||generic|no|
+Fortra|Tripwire Enterprise|vulnerability|syslog|CEF, LEEF|||generic|no|
+Fortra|GoAnywhere MFT|application|syslog|syslog|||generic|no|
+Genetec|Security Center|other|syslog|syslog|||generic|no|
+Grafana Labs|Grafana|monitoring|webhook,file|JSON|||generic|no|
+H3C|SecPath firewalls|firewall|syslog,flow|text|||generic|no|
+Hillstone Networks|NGFW|firewall|syslog|syslog|||generic|no|
+HPE Nimble|Storage arrays|storage|syslog,snmp_trap|syslog|||generic|no|
+Imprivata|OneSign|identity|syslog|syslog|||generic|no|
+Istio|Service mesh and Envoy|network|https|JSON|||generic|no|Choose field names of the JSON parser in the access log format
+JFrog|Artifactory|application|https|JSON, HEC|||generic|no|Fluentd with the plugin of JFrog
+Kaseya|VSA|monitoring|webhook|JSON|||generic|no|
+KnowBe4|PhishER and KMSAT|email|webhook|JSON|||generic|no|
+Lacework|FortiCNAPP|cloud|webhook|JSON|||generic|no|
+Linux Foundation|Sigstore policy controller|container|https|JSON|kubernetes_audit||generic|no|
+Lookout|Mobile Endpoint Security|endpoint|syslog|CEF|||external|no|A client program of Lookout reads its API and sends syslog
+Malwarebytes|Nebula (ThreatDown)|endpoint|syslog|CEF|||generic|no|
+Mattermost|Audit log|saas|syslog,file|JSON|||generic|no|
+Nagios|Core and XI|monitoring|syslog,webhook|syslog|||generic|no|
+Netwrix|Auditor|identity|https|JSON|||external|no|Add-on for generic SIEM
+New Relic|Platform|monitoring|webhook|JSON|||generic|no|
+Obsidian Security|SaaS Security|saas|webhook|JSON|||generic|no|
+ObserveIT|Insider threat|data-security|syslog|CEF, LEEF|||generic|no|Now Proofpoint
+Omada (TP-Link)|SDN controller|network|syslog|syslog|||generic|no|
+One Identity|Safeguard|privileged-access|syslog|CEF, syslog|||generic|no|
+OpenLDAP|OpenLDAP|identity|syslog|text|||generic|no|
+OpenStack|Keystone|cloud|https|JSON|||generic|no|CADF records
+Orca Security|Cloud Security|cloud|webhook|JSON|||generic|no|
+Pentera|Automated validation|vulnerability|syslog|CEF|||generic|no|
+Plixer|Scrutinizer|network|syslog|CEF|||generic|no|
+Pure Storage|FlashArray|storage|syslog,snmp_trap|syslog|||generic|no|
+Quest|Change Auditor|identity|syslog|CEF|||generic|no|
+RabbitMQ|RabbitMQ|application|https|text|||generic|no|
+Riverbed|SteelHead and NetProfiler|network|syslog,flow|syslog|||generic|no|
+Rubrik|Security Cloud|storage|syslog,webhook|CEF, JSON|||generic|no|
+Ruckus|SmartZone|network|syslog,snmp_trap|syslog|||generic|no|
+Sangfor|NGAF|firewall|syslog|syslog|||generic|no|
+Silverfort|Identity Protection|identity|syslog|CEF|||generic|no|
+Snyk|Audit log|saas|rest|JSON|||generic|no|
+SolarWinds|Orion|monitoring|syslog,snmp_trap|syslog|||generic|no|
+Swimlane|Turbine|siem-soar|webhook|JSON|||generic|no|
+Sysdig|Secure|container|syslog,webhook|CEF, JSON|falco||generic|no|
+ThoughtSpot|Security audit log|saas|rest|JSON|||generic|no|
+Tufin|SecureTrack|firewall|syslog|syslog|||generic|no|
+Utimaco|HSM|data-security|syslog|syslog|||generic|no|
+Vade|Email security|email|syslog|syslog|||generic|no|
+Wallix|Bastion|privileged-access|syslog|key-value|||generic|no|
+Wiz|Cloud Security|cloud|webhook|JSON|||generic|no|
+Yokogawa|CENTUM VP|ot|syslog|syslog|||generic|no|

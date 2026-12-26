@@ -5,7 +5,8 @@ profiles:
     vendor: ISC
     product: BIND
     covers: DNS queries and refused queries (query log)
-    detect: 'client (@0x[0-9a-f]+ )?[0-9a-fA-F.:]+#\d+ .*(query: |query \(cache\) )'
+    verified: real  # BIND 9.18
+    detect: 'client (@0x[0-9a-f]+ )?[0-9a-fA-F.:]+#\d+ .*(query: |query \(cache\) |query failed )'
     normalize:
       format: regex
       pattern: 'client (?:@0x[0-9a-f]+ )?(?P<src_ip>[0-9a-fA-F.:]+)#(?P<src_port>\d+)(?: \([^)]*\))?: (?:view \S+: )?(?P<rest>.*)$'
@@ -13,9 +14,13 @@ profiles:
         rest:
           - "query: (?P<domain>\\S+) IN (?P<query_type>\\S+) (?P<flags>\\S+)(?: \\((?P<dst_ip>[0-9a-fA-F.:]+)\\))?"
           - "query \\(cache\\) '(?P<domain>[^/']+)/(?P<query_type>[^/']+)"
+          - 'query failed \(\w+\) for (?P<domain>[^/]+)/IN/(?P<query_type>\w+)'
+        message: ['^(?P<at>\d\d-[A-Z][a-z]{2}-\d{4} \d\d:\d\d:\d\d\.\d{3}) ']
+      timestamp_field: at
+      timestamp_format: '%d-%b-%Y %H:%M:%S.%f'
       constants: {category: dns, action: dns_query, outcome: success, process: named, severity: informational}
       when:
-        - {path: rest, is: '(?i)denied|refused', set: {outcome: failure}}
+        - {path: rest, is: '(?i)denied|refused|query failed', set: {outcome: failure}}
     samples:
       - line: '<30>Dec 25 10:15:00 ns1 named[600]: client @0x7f1c2c0 10.0.5.20#51515 (c2.bad.example): query: c2.bad.example IN A +E(0)K (10.0.0.2)'
         expect: {action: dns_query, outcome: success, src_ip: 10.0.5.20, domain: c2.bad.example, dst_ip: 10.0.0.2, host: ns1}
@@ -27,6 +32,7 @@ profiles:
     vendor: dnsmasq
     product: dnsmasq
     covers: DNS queries of clients and names on a block list
+    verified: real  # dnsmasq 2.91
     detect: 'dnsmasq(\[\d+\])?: (\d+ \S+ )?(query\[|gravity blocked|exactly blacklisted|regex blacklisted|config )'
     normalize:
       format: regex

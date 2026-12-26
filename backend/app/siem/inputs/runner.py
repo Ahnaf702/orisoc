@@ -25,7 +25,13 @@ from app.siem.assets import AssetService
 from app.siem.custom import CustomParser
 from app.siem.inputs.base import INPUTS, ErrorKind, InputError, Records, Setup
 from app.siem.inputs.service import InputService
-from app.siem.intel import IndicatorRecord, IntelService, classify_value, values_in_pattern
+from app.siem.intel import (
+    IndicatorRecord,
+    IntelService,
+    classify_network,
+    classify_value,
+    values_in_pattern,
+)
 from app.siem.pipeline import NAMESPACE, Incoming, Source, content_token, expand
 from app.siem.plugins import load_plugins
 from app.siem.schema import COLUMNS
@@ -129,7 +135,7 @@ class Runner:
         found = []
         for record in records:
             if isinstance(record, str):
-                if value := classify_value(record):
+                if value := classify_value(record) or classify_network(record):
                     found.append(IndicatorRecord(
                         type=value[0], value=value[1], source=self.name, score=settings.score,
                         valid_until=until))  # fmt: skip

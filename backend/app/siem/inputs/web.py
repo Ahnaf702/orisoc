@@ -16,7 +16,7 @@ import httpx
 from pydantic import Field, field_validator, model_validator
 
 from app.siem import json_path
-from app.siem.custom import NAME, CustomParserDefinition
+from app.siem.custom import NAME, Condition, CustomParserDefinition
 from app.siem.inputs.base import (
     Common,
     Fetched,
@@ -165,6 +165,7 @@ class HttpInput(HttpBase):
         params: dict[str, str] = Field(default_factory=dict, max_length=30)
         headers: dict[str, str] = Field(default_factory=dict, max_length=20)
         body: str = Field(default="", max_length=10_000)
+        next_body: str = Field(default="", max_length=10_000)  # when there is a cursor already
 
         # Login. "header" sends auth_file as auth_header.
         auth: Literal["header", "basic", "query", "oauth2", "none"] = "header"
@@ -173,6 +174,8 @@ class HttpInput(HttpBase):
         token_url: Url | Literal[""] = ""  # oauth2: client credentials, with auth_file as secret
         client_id: str = Field(default="", max_length=300)
         scope: str = Field(default="", max_length=500)
+        audience: str = Field(default="", max_length=500)
+        token_params: dict[str, str] = Field(default_factory=dict, max_length=10)
 
         # The answer
         items: str = Field(default="", pattern=json_path.PATTERN)  # where the list is
@@ -201,6 +204,7 @@ class HttpInput(HttpBase):
         fields: dict[str, str] = Field(default_factory=dict, max_length=60)
         constants: dict[str, str] = Field(default_factory=dict, max_length=30)
         value_map: dict[str, dict[str, str]] = Field(default_factory=dict, max_length=20)
+        when: list[Condition] = Field(default_factory=list, max_length=40)
         required: list[str] = Field(default_factory=list, max_length=20)
 
         @field_validator("items", "id_field", "next_path", "time_field")
@@ -237,10 +241,10 @@ class HttpInput(HttpBase):
             }.get(self.pagination, ())  # fmt: skip
             if missing := [n for n in needs if not getattr(self, n)]:
                 raise ValueError(f"pagination {self.pagination} also needs {', '.join(missing)}")
-            if self.method == "GET" and self.body:
+            if self.method == "GET" and (self.body or self.next_body):
                 raise ValueError("a body needs the method POST")
-            if self.body:
-                filled = self.body
+            for text in filter(None, (self.body, self.next_body)):
+                filled = text
                 for mark in _PLACEHOLDERS:
                     filled = filled.replace(mark, "0")
                 try:
@@ -255,7 +259,7 @@ class HttpInput(HttpBase):
                 return None
             return CustomParserDefinition(
                 format="json", fields=self.fields, constants=self.constants,
-                value_map=self.value_map, timestamp_field=self.time_field,
+                value_map=self.value_map, timestamp_field=self.time_field, when=self.when,
             )  # fmt: skip
 
     def __init__(self, settings: Any, setup: Setup) -> None:
@@ -271,8 +275,9 @@ class HttpInput(HttpBase):
             s = self.s
             form = {"grant_type": "client_credentials", "client_id": s.client_id,
                     "client_secret": self.setup.secret(s.auth_file)}  # fmt: skip
-            if s.scope:
-                form["scope"] = s.scope
+            form |= {"scope": s.scope} if s.scope else {}
+            form |= {"audience": s.audience} if s.audience else {}
+            form |= {k: v for k, v in s.token_params.items() if k not in form}
             answer = self._decode(self._send("POST", s.token_url, data=form))
             token = answer.get("access_token") if isinstance(answer, dict) else None
             if not isinstance(token, str) or not token:
@@ -352,11 +357,13 @@ class HttpInput(HttpBase):
             else:
                 url = _fill(s.url, marks)
                 params = {k: v for k, v in ((k, _fill(v, marks)) for k, v in s.params.items()) if v}
-                if s.pagination == "cursor" and cursor and "{cursor}" not in s.body:
+                in_body = "{cursor}" in s.body + s.next_body
+                if s.pagination == "cursor" and cursor and not in_body:
                     params[s.page_param] = cursor
                 elif s.pagination in ("page", "offset") and "{" + s.pagination + "}" not in s.body:
                     params[s.page_param] = str(page if s.pagination == "page" else offset)
-            reply = self._ask(url, params, _fill(s.body, marks))
+            body = s.next_body if cursor and s.next_body else s.body
+            reply = self._ask(url, params, _fill(body, marks))
             data = self._decode(reply)
             found = self._items(data)
             for item in found:
@@ -425,7 +432,7 @@ class HttpInput(HttpBase):
             value = json_path.first(data, self.s.next_path)
             if value in (None, "", False) or str(value) == cursor:
                 return "", cursor, False
-            return "", str(value), True
+            return "", str(value), found
         return "", cursor, found and style in ("page", "offset")
 
     def _same_server(self, url: str, target: Any) -> str:

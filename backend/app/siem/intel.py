@@ -53,6 +53,18 @@ def classify_value(value: str) -> tuple[IndicatorType, str] | None:
     return None
 
 
+def classify_network(value: str) -> tuple[IndicatorType, str] | None:
+    """Block lists also hold networks. Very large ones would match half of the internet."""
+    try:
+        network = ipaddress.ip_network(value.strip(), strict=False)
+    except ValueError:
+        return None
+    if network.prefixlen < (8 if network.version == 4 else 16):
+        return None
+    single = network.num_addresses == 1
+    return "ip", str(network.network_address) if single else str(network)
+
+
 class IntelResult(BaseModel):
     provider: str
     type: IndicatorType
@@ -225,7 +237,7 @@ def values_in_pattern(pattern: str) -> list[tuple[IndicatorType, str]]:
     found = []
     for match in _STIX.finditer(pattern):
         value = re.sub(r"\\(.)", r"\1", match["value"])
-        known = classify_value(value)
+        known = classify_value(value) or classify_network(value)
         wanted = {"file": "hash", "url": "url", "domain-name": "domain", "hostname": "domain"}.get(
             match["kind"], "ip"
         )

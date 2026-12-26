@@ -18,6 +18,7 @@ from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.siem.custom import CustomParser
+from app.siem.ioc import extract
 from app.siem.parsers import REGISTRY, Envelope, Parsed, Parser, open_envelope
 from app.siem.parsers.base import pick
 from app.siem.profiles import PROFILES, ProfileParser
@@ -100,12 +101,39 @@ class Pipeline:
         self.fallback = Source(UNASSIGNED, retention_days=default_retention_days)
         self.custom: dict[str, CustomParser] = {}
         self.private: dict[str, CustomParser] = {}  # the mapping of one input
-        self.indicators: dict[tuple[str, str], Indicator] = {}
+        self._indicators: dict[tuple[str, str], Indicator] = {}
+        # Networks of block lists: (version, prefix length) to the first bits of the address.
+        self._networks: dict[tuple[int, int], dict[int, Indicator]] = {}
         self.router = Router()
         self._syslog: list[Source] = []
         self._by_sender: dict[str, tuple[int, Source]] = {}
 
     # --- configuration ---
+
+    @property
+    def indicators(self) -> dict[tuple[str, str], Indicator]:
+        return self._indicators
+
+    @indicators.setter
+    def indicators(self, found: dict[tuple[str, str], Indicator]) -> None:
+        networks: dict[tuple[int, int], dict[int, Indicator]] = {}
+        for (kind, value), indicator in found.items():
+            if kind == "ip" and "/" in value:
+                network = ipaddress.ip_network(value, strict=False)
+                bits = int(network.network_address) >> (network.max_prefixlen - network.prefixlen)
+                networks.setdefault((network.version, network.prefixlen), {})[bits] = indicator
+        self._indicators, self._networks = found, networks
+
+    def _in_network(self, value: str) -> Indicator | None:
+        if not self._networks:
+            return None
+        address = ipaddress.ip_address(value)
+        for (version, length), networks in self._networks.items():
+            if version == address.version and (
+                found := networks.get(int(address) >> (address.max_prefixlen - length))
+            ):
+                return found
+        return None
 
     def set_sources(self, syslog_sources: Iterable[Source], fallback: Source | None = None) -> None:
         self._syslog = list(syslog_sources)
@@ -279,14 +307,18 @@ class Pipeline:
         return result
 
     def _match_indicators(self, row: dict[str, Any]) -> None:
-        if not self.indicators:
+        if not self._indicators:
             return
         best: Indicator | None = None
+        # A line that no parser understood can still name a known-bad value.
+        loose = [] if row["parse_status"] == "parsed" else extract(row["raw"], limit=20)
         for kind, value in (
             ("ip", row["src_ip"]), ("ip", row["dst_ip"]), ("hash", row["file_hash"]),
-            ("url", row["url"]), *(("domain", d) for d in _parents(row["domain"])),
+            ("url", row["url"]), *(("domain", d) for d in _parents(row["domain"])), *loose,
         ):  # fmt: skip
-            found = self.indicators.get((kind, value)) if value else None
+            found = self._indicators.get((kind, value)) if value else None
+            if found is None and value and kind == "ip":
+                found = self._in_network(value)
             if found and (best is None or found.score > best.score):
                 best = found
         if best:

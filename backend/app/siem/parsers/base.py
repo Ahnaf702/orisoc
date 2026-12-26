@@ -201,7 +201,9 @@ def open_envelope(
         timestamp = _bsd_time(match[1], match[2], match[3], (match[4], match[5], match[6]),
                               received_at, zone)  # fmt: skip
         rest = rest[match.end() :]
-        if not rest.startswith("%") and (split := patterns.match(r"(\S+) +", rest)):
+        # A program that writes to the local log often leaves out the host: "haproxy[812]: ...".
+        local = patterns.match(r"[\w./-]+\[\d+\]: ", rest)
+        if not rest.startswith("%") and not local and (split := patterns.match(r"(\S+) +", rest)):
             host = split[1].rstrip(":")
             rest = rest[split.end() :].removeprefix(": ")
     program = pid = ""
