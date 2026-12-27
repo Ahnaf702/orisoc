@@ -57,7 +57,12 @@ Docker 29.1.3, Compose 2.40.3, ansible-core 2.21.7.
 | 23 | **Restore of A's backup on the separate server B** | passed | 28 s for a backup of 0.5 MB. A's administrator, case, events and alert are on B, and new events raise alerts. |
 | 24 | A certificate and key of your own, made for the test | passed | `curl` verified it by its name |
 | 25 | Fresh deployment from the ZIP package on a third, empty server, with the settings copied from `local.yml.example` and a random first password; the same again; `acceptance.yml` | passed | `failed=0`, then `changed=0`, then 9 of 9 steps |
-| 26 | `ansible-lint` (profile production), syntax of all playbooks, `shellcheck`, `ruff` | passed | No findings |
+| 26 | Settings for production together, on a fourth server: certificate of a private CA with an intermediate, networks for the console and for log senders, `orisoc_monitoring: true`, backups with the settings | passed | 11 of 11 health checks, `acceptance.yml`, then `changed=0`. The chain is trusted from the root certificate. Prometheus reads all 3 targets. |
+| 27 | All other checks of the profile `production` | passed | Its clock was not synchronized, and CPU, memory and disk were too small. These lines were the only ones with `BLOCK`, some after lowering the limits for the test. |
+| 28 | Ports from a machine outside the two network lists | passed | None open |
+| 29 | UFW turned on next to OriSOC, and a reboot | passed | All checks pass |
+| 30 | Backup copied by the nightly service with rsync and a key that can do nothing else | passed | To an account on the same machine |
+| 31 | `ansible-lint` (profile production), syntax of all playbooks, `shellcheck`, `ruff` | passed | No findings |
 
 ## Not run
 
@@ -73,7 +78,6 @@ Docker 29.1.3, Compose 2.40.3, ansible-core 2.21.7.
 | Security test by somebody else | yes | |
 | Certificate of a public CA, and its renewal | yes | No public name |
 | Download of base images from Docker Hub inside the playbook | no | The test network cannot do it without a file. The address was reachable. |
-| `orisoc_monitoring: true` with this release of the playbooks | no | The same |
 | Ubuntu 22.04 with this release of the playbooks | no | Tested with [earlier ones](ANSIBLE_DEPLOYMENT.md#what-was-tested) |
 | arm64 | no | No machine |
 | Clicking through step 7 by hand | no | The same steps ran through the API that the console uses |
@@ -82,6 +86,7 @@ Docker 29.1.3, Compose 2.40.3, ansible-core 2.21.7.
 
 | Found by | Problem | Now |
 |---|---|---|
+| Check 26 | With a disk of its own for `/var/lib/docker`, the checks measured the system disk, and refused a correct server | They measure the data disk |
 | Check 1 | In a folder that everybody can write to, Ansible ignored its own settings and did not find the roles | `install.sh` names the settings file |
 | Check 21 | After a failed upgrade, rollback chose the newer, broken release. Its checks noticed, and went back. | Only older releases are chosen |
 | Check 24 | A relative path such as `files/siem.crt`, as in the examples, was not found | It begins in the folder `ansible` |

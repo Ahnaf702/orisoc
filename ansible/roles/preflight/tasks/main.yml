@@ -8,11 +8,13 @@
   ansible.builtin.shell:
     cmd: |
       set -o pipefail
-      echo "disk_gb=$(df --output=avail -BG /var/lib | tail -n 1 | tr -dc 0-9)"
+      data=/var/lib/docker; mountpoint -q "$data" || data=/var/lib   # a disk of its own for the data
+      echo "disk_path=$data"
+      echo "disk_gb=$(df --output=avail -BG "$data" | tail -n 1 | tr -dc 0-9)"
       echo "time_synced=$(timedatectl show -p NTPSynchronized --value 2>/dev/null)"
       echo "init=$(cat /proc/1/comm)"
       echo "sse42=$(grep -qw sse4_2 /proc/cpuinfo && echo yes || echo no)"
-      echo "rotating=$(lsblk -dnro ROTA "$(findmnt -nvo SOURCE -T /var/lib)" 2>/dev/null | head -n 1)"
+      echo "rotating=$(lsblk -dnro ROTA "$(findmnt -nvo SOURCE -T "$data")" 2>/dev/null | head -n 1)"
       echo "docker_snap=$(snap list docker 2>/dev/null | grep -c '^docker ')"
       echo "resolves=$(getent ahostsv4 "$ORISOC_NAME" | cut -d ' ' -f 1 | sort -u | xargs)"
       echo "ports=$(ss -Hlntu | awk '{print $1 "/" $5}' | sed -E 's#/.*:#/#' | sort -u | xargs)"

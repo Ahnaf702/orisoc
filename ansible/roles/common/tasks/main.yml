@@ -21,7 +21,10 @@
   register: orisoc_installed
 
 - name: Read the free space
-  ansible.builtin.command: df --output=avail -BG /var/lib
+  # The data can have a disk of its own.
+  ansible.builtin.shell: |
+    data=/var/lib/docker; mountpoint -q "$data" || data=/var/lib
+    df --output=avail -BG "$data"
   register: orisoc_space
   changed_when: false
   check_mode: false
@@ -29,7 +32,7 @@
 - name: Check the free space
   ansible.builtin.assert:
     that: (orisoc_space.stdout_lines | last | trim | replace('G', '') | int) >= orisoc_minimum_disk_gb | int
-    fail_msg: /var/lib has less than {{ orisoc_minimum_disk_gb }} GB of free space.
+    fail_msg: The disk for the data has less than {{ orisoc_minimum_disk_gb }} GB of free space.
     quiet: true
   when: not orisoc_installed.stat.exists
 

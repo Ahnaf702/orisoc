@@ -12,6 +12,7 @@
 - Guides: [step by step](docs/DEPLOY_UBUNTU_24_04.md), [operator runbook](docs/OPERATOR_RUNBOOK.md),
   [production readiness](docs/PRODUCTION_READINESS.md), [test report](docs/DEPLOYMENT_TEST_REPORT.md).
 - **Changed:** `playbooks/deploy.yml` is now `playbooks/release.yml`.
+- Corrected: with a disk of its own for `/var/lib/docker`, the checks measured the free space of the system disk.
 - Corrected: a relative path of a certificate, such as `files/siem.crt`, was not found.
 
 ## 0.4.0
