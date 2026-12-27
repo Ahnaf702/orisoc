@@ -15,7 +15,7 @@
 | You want | Use |
 |---|---|
 | To try it on a laptop | [Docker Compose](DOCKER_DEPLOYMENT.md), with demo data |
-| A server for your logs | [Ansible](ANSIBLE_DEPLOYMENT.md) on Ubuntu Server 22.04 or 24.04 |
+| A server for your logs | [Step by step on Ubuntu 24.04](DEPLOY_UBUNTU_24_04.md), or the [reference for Ansible](ANSIBLE_DEPLOYMENT.md) |
 | To collect at several sites, or handle more than one server can | [Option B](#option-b-several-servers) |
 
 ## Size of the server
@@ -39,7 +39,8 @@ sudo orisoc exec clickhouse sh -c 'clickhouse-client --password "$CLICKHOUSE_PAS
   --query "SELECT formatReadableSize(sum(bytes_on_disk)), sum(rows) FROM system.parts WHERE active AND table = '\''security_events'\''"'
 ```
 
-A backup needs as much space as the data.
+A backup needs as much space as the data. Each nightly one is a full copy, and 14 are kept by default, so set
+`orisoc_backup_keep_days` lower when you have much data.
 
 ## Ports
 
@@ -135,7 +136,7 @@ their replicated versions and ClickHouse Keeper, which is the next step of this 
 
    ```sh
    ansible-playbook -i inventory/hosts.ini playbooks/configure.yml
-   ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml
+   ansible-playbook -i inventory/hosts.ini playbooks/release.yml
    ansible-playbook -i inventory/hosts.ini playbooks/collectors.yml
    ```
 

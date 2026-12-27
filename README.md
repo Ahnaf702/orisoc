@@ -93,12 +93,12 @@ the [appliance guide](docs/APPLIANCE_GUIDE.md).
 | For | Read |
 |---|---|
 | Starting | [Quick start](docs/QUICKSTART.md), [Demonstration](docs/DEMO.md), [Feature matrix](docs/FEATURE_MATRIX.md), [Upload to GitHub](docs/GITHUB_GUIDE.md) |
-| Installing | [Deployment guide](docs/DEPLOYMENT_GUIDE.md), [Docker](docs/DOCKER_DEPLOYMENT.md), [Virtual appliance](docs/APPLIANCE_GUIDE.md), [Ansible](docs/ANSIBLE_DEPLOYMENT.md), [Configuration](docs/CONFIGURATION.md), [Security hardening](docs/SECURITY_HARDENING.md) |
+| Installing | [Step by step on Ubuntu 24.04](docs/DEPLOY_UBUNTU_24_04.md), [Proof of concept or production?](docs/PRODUCTION_READINESS.md), [Deployment guide](docs/DEPLOYMENT_GUIDE.md), [Docker](docs/DOCKER_DEPLOYMENT.md), [Virtual appliance](docs/APPLIANCE_GUIDE.md), [Ansible](docs/ANSIBLE_DEPLOYMENT.md), [Configuration](docs/CONFIGURATION.md), [Security hardening](docs/SECURITY_HARDENING.md) |
 | Connecting | [Integration guide](docs/INTEGRATION_GUIDE.md), [Vendor catalog](docs/VENDOR_CATALOG.md), [Formats, protocols and inputs](docs/CONNECTOR_CATALOG.md), [Onboard a log source](docs/LOG_SOURCE_ONBOARDING.md), [Normalizers](docs/NORMALIZER_GUIDE.md), [Threat intelligence](docs/THREAT_INTELLIGENCE_GUIDE.md), [API](docs/API_DOCUMENTATION.md) |
 | Using | [Guide for analysts](docs/ANALYST_GUIDE.md), [Incident response](docs/INCIDENT_RESPONSE_GUIDE.md), [Threat hunting](docs/THREAT_HUNTING_GUIDE.md), [Assistant](docs/ASSISTANT_GUIDE.md) |
 | Detecting | [Detection rule guide](docs/DETECTION_RULE_GUIDE.md), [Rule catalog](docs/DETECTION_RULE_CATALOG.md), [AI engine](docs/AI_ENGINE_DOCUMENTATION.md), [Language models](docs/AI_INTEGRATION_GUIDE.md) |
-| Running | [Guide for administrators](docs/ADMIN_GUIDE.md), [Backup and recovery](docs/BACKUP_RESTORE.md), [Upgrades](docs/UPGRADING.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
-| Building | [System architecture](docs/SYSTEM_ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Implementation inventory](docs/IMPLEMENTATION_INVENTORY.md), [Test report](docs/TEST_REPORT.md), [Benchmark](docs/BENCHMARK.md), [Contributing](CONTRIBUTING.md) |
+| Running | [Operator runbook](docs/OPERATOR_RUNBOOK.md), [Guide for administrators](docs/ADMIN_GUIDE.md), [Backup and recovery](docs/BACKUP_RESTORE.md), [Upgrades](docs/UPGRADING.md), [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Building | [System architecture](docs/SYSTEM_ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Implementation inventory](docs/IMPLEMENTATION_INVENTORY.md), [Test report](docs/TEST_REPORT.md), [Test report of the deployment](docs/DEPLOYMENT_TEST_REPORT.md), [Benchmark](docs/BENCHMARK.md), [Contributing](CONTRIBUTING.md) |
 
 Built with Python 3.12, FastAPI, ClickHouse 26.8, PostgreSQL 18, scikit-learn, React, TypeScript, nginx, Docker
 Compose and Ansible. Changes are in the [changelog](CHANGELOG.md).

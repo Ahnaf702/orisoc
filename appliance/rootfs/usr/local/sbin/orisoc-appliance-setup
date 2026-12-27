@@ -70,7 +70,7 @@ cd /opt/orisoc-source/ansible
 slow=(); [ -e "$STATE/slow-host" ] && \
     slow=(-e '{"orisoc_compose_files": ["/usr/share/orisoc-appliance/slow-host.yml"]}')
 for try in 1 2 3; do
-    ./install.sh -e "orisoc_domain=$name" -e orisoc_admin_email=admin@orisoc.local \
+    ./install.sh playbooks/install.yml -e "orisoc_domain=$name" -e orisoc_admin_email=admin@orisoc.local \
         -e orisoc_admin_name=Administrator -e "orisoc_start_retries=${ORISOC_START_RETRIES:-100}" \
         "${slow[@]}" && break
     diagnose

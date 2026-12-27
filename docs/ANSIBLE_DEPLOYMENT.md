@@ -1,5 +1,7 @@
 # Installation with Ansible
 
+The reference. For a first installation, follow the [step by step guide](DEPLOY_UBUNTU_24_04.md).
+
 - [What you need](#what-you-need)
 - [Fresh installation](#fresh-installation)
 - [All commands](#all-commands)
@@ -25,11 +27,12 @@
 ## Fresh installation
 
 **On the server itself.** The script installs Ansible into a folder of its own, because the version in
-Ubuntu 22.04 is too old, and then runs `playbooks/install.yml`.
+Ubuntu 22.04 is too old, and then runs `deploy.yml`: the read-only [preflight](DEPLOY_UBUNTU_24_04.md#preflight-messages), and the installation.
 
 ```sh
 git clone https://github.com/Ahnaf702/orisoc.git ~/orisoc
 cd ~/orisoc/ansible
+cp inventory/group_vars/local.yml.example inventory/group_vars/local.yml
 nano inventory/group_vars/local.yml
 sudo ./install.sh
 ```
@@ -42,7 +45,8 @@ orisoc_admin_email: you@company.example
 orisoc_syslog_networks: [10.0.0.0/8]
 ```
 
-**From your computer**, for one or more servers. Name them in `inventory/hosts.ini`:
+**From your computer**, for one or more servers. Name them in a file of your own, such as
+`inventory/production.ini`, which Git ignores. Use that name instead of `hosts.ini` in the commands below.
 
 ```ini
 [orisoc]
@@ -51,7 +55,8 @@ siem.company.example ansible_user=ubuntu
 
 ```sh
 cd ansible
-ansible-playbook -i inventory/hosts.ini playbooks/install.yml --ask-become-pass
+pip install -r requirements.txt
+ansible-playbook -i inventory/production.ini deploy.yml --ask-become-pass
 ```
 
 The run ends with checks that send two log lines and look for them in the database. Then read the
@@ -68,12 +73,15 @@ Run them in the folder `ansible`. Add `--ask-become-pass` when sudo asks for a p
 
 | Task | Command | Interruption |
 |---|---|---|
-| Fresh installation | `ansible-playbook -i inventory/hosts.ini playbooks/install.yml` | |
+| Fresh installation, or the same again | `ansible-playbook -i inventory/hosts.ini deploy.yml` | |
+| Check a server before the installation | `ansible-playbook -i inventory/hosts.ini playbooks/preflight.yml` | None, only reads |
 | Change settings, certificate or firewall | `ansible-playbook -i inventory/hosts.ini playbooks/configure.yml` | Only services whose settings changed restart, some seconds |
-| Bring this version to the server | `ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml` | Less than a minute when something changed |
-| See what would change | `ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml --check` | None |
+| Bring this version to the server | `ansible-playbook -i inventory/hosts.ini playbooks/release.yml` | Less than a minute when something changed |
+| See what would change | `ansible-playbook -i inventory/hosts.ini playbooks/release.yml --check` | None |
 | Check the installation | `ansible-playbook -i inventory/hosts.ini playbooks/verify.yml` | None |
+| Follow a test event to an alert and a case | `ansible-playbook -i inventory/hosts.ini playbooks/acceptance.yml` | None |
 | Upgrade, with backup and rollback | `ansible-playbook -i inventory/hosts.ini playbooks/upgrade.yml` | Less than a minute |
+| Go back to an earlier release | `ansible-playbook -i inventory/hosts.ini playbooks/rollback.yml -e confirm=yes` | Less than a minute |
 | Back up now | `ansible-playbook -i inventory/hosts.ini playbooks/backup.yml -e backup_to=/mnt/safe` | None |
 | Restore | `ansible-playbook -i inventory/hosts.ini playbooks/restore.yml -e backup_file=FILE -e confirm=yes` | While it restores. Syslog waits on disk. |
 | Move an installation of 0.3 (Vigitara) | `ansible-playbook -i inventory/hosts.ini playbooks/migrate-from-vigitara.yml -e confirm=yes` | [Some minutes](UPGRADING.md#from-03-vigitara) |
@@ -97,6 +105,7 @@ sudo orisoc restore FILE
 
 | Role | Does |
 |---|---|
+| `preflight` | Checks system, size, clock, ports, name, certificate and downloads. Changes nothing. |
 | `common` | Checks the Ubuntu version, memory and disk. Creates the service account `orisoc` (10001), and the folders with tight permissions. Raises the network buffers, so that bursts of UDP are not lost. |
 | `docker` | Installs Docker Engine and the Compose plugin from the Ubuntu archive, unless a working Docker is there. Limits the size of container logs. |
 | `aisoc` | Writes `/etc/orisoc/orisoc.env` with random secrets that never leave the server. Copies the release to `/opt/orisoc/releases/`, builds the images, starts the services, creates the first administrator, and installs the systemd unit. |
@@ -135,9 +144,11 @@ The most useful settings. All of them, with comments, are in `roles/settings/def
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `orisoc_profile` | `poc` | `production` makes the preflight [stricter](PRODUCTION_READINESS.md#the-stricter-check) |
+| `orisoc_offline` | false | The images are on the server, so downloads are not checked |
 | `orisoc_domain` | the server's name | Name in the certificate and in links |
 | `orisoc_admin_email` | empty | First administrator. Empty creates none. |
-| `orisoc_tls_cert`, `orisoc_tls_key` | empty | Files of your certificate |
+| `orisoc_tls_cert`, `orisoc_tls_key` | empty | Files of your certificate, on the machine with Ansible. A relative path begins in `ansible/`. |
 | `orisoc_syslog_networks` | private networks | Who may send syslog, flows and traps. `[]` allows everybody. |
 | `orisoc_web_networks` | `[]` | Who may open the web app. `[]` allows everybody. |
 | `orisoc_collector_networks` | `[]` | Servers with a [collector of their own](DEPLOYMENT_GUIDE.md#remote-collectors-with-ansible) |
@@ -188,12 +199,11 @@ The playbook makes a backup, adds new settings, builds the new images while the 
 and runs the checks. **If anything fails, it starts the earlier version again and says why.** Migrations
 only add tables and columns, so the earlier version works with the newer database.
 
-To go back later by hand:
+To go back later, see [the runbook](OPERATOR_RUNBOOK.md#roll-back):
 
 ```sh
-sudo ls -t /opt/orisoc/releases
-sudo ln -sfn /opt/orisoc/releases/OLD /opt/orisoc/current
-sudo orisoc up -d
+ansible-playbook -i inventory/hosts.ini playbooks/rollback.yml                    # shows the plan
+ansible-playbook -i inventory/hosts.ini playbooks/rollback.yml -e confirm=yes
 ```
 
 ## Behind a company proxy
@@ -223,6 +233,8 @@ Copy `/etc/orisoc/backup-passphrase` first if you want to keep the backups in `/
 
 ## What was tested
 
+The present playbooks: see the [test report of the deployment](DEPLOYMENT_TEST_REPORT.md). Earlier ones:
+
 On 26 December 2026, with version 0.4.0, inside privileged system containers with systemd:
 
 | Tested | On | Result |
@@ -234,7 +246,7 @@ On 26 December 2026, with version 0.4.0, inside privileged system containers wit
 | Move from Vigitara 0.3 with its data, settings, keys and a changed rule | 22.04 | Works |
 | Backup, and a restart of the server | 22.04 | Works |
 
-On 25 December 2026, with version 0.3.0, on 22.04 and 24.04, and not repeated since: `deploy.yml` and `configure.yml` with
+On 25 December 2026, with version 0.3.0, on 22.04 and 24.04, and not repeated since on 22.04: `deploy.yml` (now `release.yml`) and `configure.yml` with
 `--check`, one changed setting, download and restore of a backup with the playbooks, firewall rules, the nightly timer, and
 `collectors.yml` over SSH.
 

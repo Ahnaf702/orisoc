@@ -1,0 +1,17 @@
+# The one command that deploys OriSOC on a fresh Ubuntu Server 24.04 LTS:
+#
+#   ansible-playbook deploy.yml --ask-become-pass          # from a control machine, or on the server
+#   sudo ./install.sh                                      # on the server, installs Ansible first
+#
+# 1. preflight.yml   looks, and changes nothing. A blocker stops the run here.
+# 2. install.yml     Docker, settings, certificate, firewall, backup, databases, services, first
+#                    administrator, and the health checks.
+#
+# It can run again at any time. It then only changes what differs, and restarts only services whose
+# settings changed. To bring a new version to a server with data, use playbooks/upgrade.yml, which
+# makes a backup first and goes back when something fails.
+- name: Check everything before the first change
+  ansible.builtin.import_playbook: playbooks/preflight.yml
+
+- name: Install and start
+  ansible.builtin.import_playbook: playbooks/install.yml

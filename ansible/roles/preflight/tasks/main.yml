@@ -1,0 +1,76 @@
+# Everything here reads. Nothing is installed, written or restarted, also without --check.
+- name: Look for an installation
+  ansible.builtin.stat:
+    path: "{{ orisoc_home }}/current"
+  register: preflight_installed
+
+- name: Read what the server says about itself
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      echo "disk_gb=$(df --output=avail -BG /var/lib | tail -n 1 | tr -dc 0-9)"
+      echo "time_synced=$(timedatectl show -p NTPSynchronized --value 2>/dev/null)"
+      echo "init=$(cat /proc/1/comm)"
+      echo "sse42=$(grep -qw sse4_2 /proc/cpuinfo && echo yes || echo no)"
+      echo "rotating=$(lsblk -dnro ROTA "$(findmnt -nvo SOURCE -T /var/lib)" 2>/dev/null | head -n 1)"
+      echo "docker_snap=$(snap list docker 2>/dev/null | grep -c '^docker ')"
+      echo "resolves=$(getent ahostsv4 "$ORISOC_NAME" | cut -d ' ' -f 1 | sort -u | xargs)"
+      echo "ports=$(ss -Hlntu | awk '{print $1 "/" $5}' | sed -E 's#/.*:#/#' | sort -u | xargs)"
+    executable: /bin/bash
+  environment:
+    ORISOC_NAME: "{{ orisoc_domain }}"
+  register: preflight_read
+  changed_when: false
+  check_mode: false
+
+- name: Ask the addresses that the installation downloads from
+  ansible.builtin.uri:
+    url: "{{ item.url }}"
+    method: "{{ item.method | default('HEAD') }}"
+    # 403 is what a proxy says that blocks an address, so it does not count.
+    status_code: [200, 401]
+    timeout: 15
+  # The proxy that the image build uses, if one is set.
+  environment: >-
+    {{ dict((orisoc_build_args | select('match', '(?i)^https?_proxy=') | map('split', '=', 1)) | list) }}
+  loop: "{{ preflight_addresses }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: preflight_answers
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  when: not orisoc_offline
+
+- name: Read your certificate on this machine
+  ansible.builtin.command:
+    argv:
+      - sh
+      - "{{ role_path }}/files/certificate.sh"
+      - "{{ orisoc_tls_cert if orisoc_tls_cert is abs else role_path ~ '/../../' ~ orisoc_tls_cert }}"
+      - "{{ orisoc_tls_key if orisoc_tls_key is abs else role_path ~ '/../../' ~ orisoc_tls_key }}"
+      - "{{ orisoc_domain }}"
+  delegate_to: localhost
+  become: false
+  register: preflight_certificate
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  when: orisoc_tls_cert | length > 0 or orisoc_tls_key | length > 0
+
+- name: Judge
+  ansible.builtin.set_fact:
+    preflight_checks: "{{ lookup('ansible.builtin.template', role_path ~ '/templates/checks.yml.j2') | from_yaml }}"
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg: "{{ preflight_checks | map(attribute='line') | list }}"
+
+- name: Stop when something has to be corrected first
+  ansible.builtin.assert:
+    that: preflight_checks | selectattr('state', 'equalto', 'BLOCK') | length == 0
+    fail_msg: >-
+      {{ preflight_checks | selectattr('state', 'equalto', 'BLOCK') | length }} blockers. Nothing was
+      changed. Correct the lines that begin with BLOCK, and start again.
+      docs/DEPLOY_UBUNTU_24_04.md, "Preflight messages", explains each one.
+    success_msg: No blockers. Nothing was changed.
