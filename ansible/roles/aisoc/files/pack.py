@@ -18,7 +18,8 @@ PARTS = ("backend", "clickhouse", "postgres", "rules", "normalizers", "integrati
          "scripts", "monitoring",
          "docker-compose.yml", "docker-compose.tls.yml", "docker-compose.cold-s3.yml",
          "docker-compose.cold-local.yml", "docker-compose.remote.yml",
-         "docker-compose.collector.yml", "docker-compose.local-ai.yml", ".dockerignore", ".env.example", "LICENSE")  # fmt: skip
+         "docker-compose.collector.yml", "docker-compose.local-ai.yml", ".dockerignore",
+         ".env.example", "LICENSE")  # fmt: skip
 SKIP = {"node_modules", "dist", "__pycache__", ".venv", "venv", ".pytest_cache", ".mypy_cache",
         ".ruff_cache", ".coverage", "htmlcov", ".env", ".DS_Store", "tests",
         "benchmarks", "README.md"}  # fmt: skip
