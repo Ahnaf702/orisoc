@@ -78,3 +78,6 @@ orisoc_user_id: 10001
 orisoc_home: /opt/orisoc
 orisoc_config: /etc/orisoc
 orisoc_data: /var/lib/orisoc
+
+# How often to ask, 3 seconds apart, whether the web app answers after a start.
+orisoc_start_retries: 60

@@ -1,0 +1,55 @@
+#!/bin/bash
+# Prepares this OriSOC appliance: at its first start, or again when its name or address changed.
+#
+#   sudo orisoc-appliance-setup                 # address of the network card with the default route
+#   sudo orisoc-appliance-setup siem.corp.lan   # a name or address of your own
+#
+# Every copy of the appliance gets its own passwords, keys and certificate. Nothing secret is in the OVA.
+set -euo pipefail
+LOG=/var/log/orisoc-appliance-setup.log
+STATE=/var/lib/orisoc-appliance
+exec > >(tee -a "$LOG") 2>&1
+echo "== $(date -u +%FT%TZ) orisoc-appliance-setup ${*:-}"
+[ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
+mkdir -p "$STATE"; chmod 700 "$STATE"
+first=false; [ -e "$STATE/configured" ] || first=true
+
+if $first; then
+    # Keys that identify this machine.
+    rm -f /etc/ssh/ssh_host_*; ssh-keygen -A >/dev/null; systemctl restart ssh || true
+    # Use a disk that was made larger before the first start.
+    root=$(findmnt -no SOURCE /); disk=/dev/$(lsblk -no PKNAME "$root"); part=${root##*[!0-9]}
+    growpart "$disk" "$part" >/dev/null 2>&1 && resize2fs "$root" >/dev/null && echo "Disk enlarged."
+    # The account for the console and SSH, with a random first password that must be changed.
+    password=$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | cut -c1-14)
+    echo "socadmin:$password" | chpasswd; chage -d 0 socadmin
+    umask 077; echo "$password" > "$STATE/initial-os-password"
+    getent shadow socadmin | cut -d: -f2 > "$STATE/initial-os-password.hash"
+fi
+
+name=${1:-}
+if [ -z "$name" ]; then
+    for _ in $(seq 1 60); do
+        name=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')
+        [ -n "$name" ] && break; sleep 2
+    done
+fi
+name=${name:-orisoc.localdomain}
+echo "Name or address: $name"
+
+# A new name needs a new certificate. The installer makes one when there is none.
+if [ "$(cat "$STATE/name" 2>/dev/null)" != "$name" ]; then
+    rm -f /etc/orisoc/certs/server.crt /etc/orisoc/certs/server.key
+fi
+# The appliance has everything. This keeps the installer from asking the internet for package lists.
+touch /var/lib/apt/periodic/update-success-stamp 2>/dev/null || true
+
+cd /opt/orisoc-source/ansible
+./install.sh -e "orisoc_domain=$name" -e orisoc_admin_email=admin@orisoc.local \
+    -e orisoc_admin_name=Administrator -e "orisoc_start_retries=${ORISOC_START_RETRIES:-100}"
+echo "$name" > "$STATE/name"
+touch "$STATE/configured"
+rm -f "$STATE/failed"
+systemctl disable orisoc-appliance-setup.service >/dev/null 2>&1 || true
+/usr/local/sbin/orisoc-appliance-banner
+echo "OriSOC is ready at https://$name"

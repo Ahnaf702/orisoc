@@ -1,0 +1,30 @@
+#!/bin/bash
+# Runs once inside the build machine: installs OriSOC from the images in the disk image, then removes
+# everything that has to be different on each appliance, and switches the machine off.
+set -euxo pipefail
+exec > >(tee /dev/ttyS0 /var/log/orisoc-appliance-build.log) 2>&1
+zstd -dc /var/lib/orisoc-appliance/images.tar.zst | docker load
+rm /var/lib/orisoc-appliance/images.tar.zst
+touch /var/lib/apt/periodic/update-success-stamp
+/opt/orisoc-source/ansible/install.sh -e orisoc_start_retries=600
+orisoc ps
+
+# Seal: no data, secrets or keys of this build machine stay in the image.
+systemctl stop orisoc.service
+(cd /opt/orisoc/current && docker compose down --volumes --remove-orphans)
+docker builder prune -af >/dev/null || true
+rm -rf /etc/orisoc/orisoc.env /etc/orisoc/admin-password /etc/orisoc/.admin-created \
+    /etc/orisoc/backup-passphrase /etc/orisoc/certs/server.* /etc/orisoc/certs/clickhouse.* \
+    /var/backups/orisoc/* /etc/ssh/ssh_host_* /root/.ansible /opt/orisoc-source/ansible/.ansible
+find /etc/orisoc/secrets -type f -delete
+systemctl disable orisoc-appliance-build.service
+systemctl enable orisoc-appliance-setup.service
+apt-get clean
+journalctl --rotate && journalctl --vacuum-time=1s
+find /var/log -type f \( -name "*.gz" -o -name "*.1" \) -delete
+find /var/log -type f -exec truncate -s 0 {} +
+rm -rf /tmp/* /var/tmp/* /root/.bash_history
+truncate -s 0 /etc/machine-id; rm -f /var/lib/dbus/machine-id
+fstrim -av
+echo ORISOC-BUILD-DONE > /dev/ttyS0
+systemctl poweroff

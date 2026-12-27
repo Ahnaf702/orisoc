@@ -1,0 +1,11 @@
+[Unit]
+Description=Show the address of OriSOC on the console
+After=network-online.target
+Before=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/orisoc-appliance-banner
+
+[Install]
+WantedBy=multi-user.target
