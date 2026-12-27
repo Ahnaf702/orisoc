@@ -20,8 +20,8 @@
 {{- add('systemd', read.init == 'systemd', 'runs', 'does not run. Use a full Ubuntu Server, not a container image') -}}
 {{- add('CPUs', cpus >= need.cpus, cpus, cpus ~ ', but ' ~ orisoc_profile ~ ' needs ' ~ need.cpus) -}}
 {{- add('Memory', memory >= need.memory_mb, memory ~ ' MB', memory ~ ' MB, but ' ~ orisoc_profile ~ ' needs ' ~ need.memory_mb) -}}
-{{- add('Free disk', not fresh or read.disk_gb | int >= need.disk_gb, read.disk_gb ~ ' GB in /var/lib',
-        read.disk_gb ~ ' GB in /var/lib, but ' ~ orisoc_profile ~ ' needs ' ~ need.disk_gb ~ '. The Ubuntu installer often leaves part of the disk unused') -}}
+{{- add('Free disk', not fresh or read.disk_gb | int >= need.disk_gb, read.disk_gb ~ ' GB in ' ~ read.disk_path,
+        read.disk_gb ~ ' GB in ' ~ read.disk_path ~ ', but ' ~ orisoc_profile ~ ' needs ' ~ need.disk_gb ~ '. The Ubuntu installer often leaves part of the disk unused') -}}
 {{- add('Disk type', read.rotating != '1', 'SSD, or not known', 'the disk reports that it rotates. Use SSD storage', 'WARN') -}}
 {{- add('Clock', read.time_synced == 'yes', 'synchronized', 'not synchronized. Rules compare times: allow NTP (UDP 123), then see timedatectl',
         'BLOCK' if real else 'WARN') -}}
