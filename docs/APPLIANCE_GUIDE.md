@@ -13,6 +13,7 @@ start it, and open the address that its console shows. No internet is needed.
 - [More disk, memory or processors](#more-disk-memory-or-processors)
 - [Updates](#updates)
 - [Problems](#problems)
+- [What was tested](#what-was-tested)
 - [Build the OVA yourself](#build-the-ova-yourself)
 
 ## What is inside
@@ -26,7 +27,7 @@ start it, and open the address that its console shows. No internet is needed.
 | Virtual hardware | 4 processors, 12 GB of memory, a 120 GB disk that only uses what is written, one network card (E1000) |
 | Not inside | Passwords, keys, certificates, logs or demo data. Every appliance makes its own at its first start. |
 
-The disk file holds about 6 GB. The download is smaller, because the OVA is compressed.
+The OVA is 3.4 GB. The disk uses about 7 GB after the import, and grows with your data.
 
 ## Import
 
@@ -38,9 +39,10 @@ Leave *Power on automatically* on.
 Workstation reports that the file does not conform to the OVF specification, select **Retry**: it then imports with
 relaxed checks.
 
-**Oracle VirtualBox** (7 or newer): File, **Import Appliance**, choose the file, **Finish**. Then in the settings of the
-machine, Network, set *Attached to* **Bridged Adapter**, so that other computers can reach it. With the default NAT, only
-your own computer can, and only through a port forwarding rule (host port 8443 to guest port 443).
+**Oracle VirtualBox** (7 or newer): File, **Import Appliance**, choose the file, accept the license, **Finish**. The
+network card is attached as a **Bridged Adapter**, so other computers can reach the appliance. Check under Settings,
+Network that it is bridged to the right card of your computer. With NAT instead, only your own computer can reach it,
+through a port forwarding rule (host port 8443 to guest port 443).
 
 The appliance gets its address from DHCP. For a fixed address, see [below](#network-name-and-address).
 
@@ -170,9 +172,28 @@ An update needs the internet, to build the new images. [Upgrades](UPGRADING.md) 
 | The web console is not reachable from other computers | VirtualBox: use a bridged adapter. Elsewhere: check that the address is in your network, and that nothing blocks port 443. |
 | ClickHouse does not start | The processor needs SSE 4.2. Some hypervisors hide it with an old CPU compatibility mode; turn that off. |
 | Everything is slow | Give it more memory. `orisoc ps` and `docker stats` show what uses it. |
+| The first start fails because services are "unhealthy" on a very slow host | `sudo touch /var/lib/orisoc-appliance/slow-host`, then `sudo orisoc-appliance-setup`. The health checks then wait longer. |
 | Anything else | `sudo orisoc verify`, then [Troubleshooting](TROUBLESHOOTING.md) |
 
 `orisoc` is the command for the services: `sudo orisoc ps`, `sudo orisoc logs -f backend`, `sudo orisoc restart`.
+
+## What was tested
+
+On 27 December 2026, with the OVA of version 0.4.0:
+
+| Test | Result |
+|---|---|
+| Build: installation with the normal installer inside the image, its 11 checks | All passed |
+| Seal: no settings, secrets, keys, certificates, machine ID, volumes or backups left in the image | Checked on the disk |
+| First start of a copy: own keys, passwords, certificate for its DHCP address; 11 checks | All passed at the first try |
+| Second start, then use from outside: sign-in with the generated password, no demo accounts, 315 rules, catalog, syslog over TCP stored and parsed, a brute-force alert, an analyst account and its permissions, the assistant with evidence | 14 of 14 passed |
+| SSH with the console password | Works, and forces a new password |
+| VirtualBox 7.0: reading and importing the OVA | 4 CPUs, 12 GB, LSI Logic SCSI, bridged E1000, disk identical after import |
+| The disk in the OVA | Identical, block by block, to the tested image |
+
+Not tested: starting it in VMware ESXi, Workstation or VirtualBox. The tests ran in QEMU without hardware
+virtualization, which is about ten times slower than a real host; there the first start took an hour, and the services
+needed the [option for slow hosts](#problems). Expect 3 to 10 minutes on a real host.
 
 ## Build the OVA yourself
 
