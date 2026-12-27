@@ -24,7 +24,7 @@ OriSOC with Docker Compose, for a trial or for a server that you look after your
 ## Try it
 
 ```sh
-git clone https://github.com/YOUR-ACCOUNT/orisoc.git && cd orisoc
+git clone https://github.com/Ahnaf702/orisoc.git && cd orisoc
 ./scripts/init-env.sh                    # creates .env with random secrets
 docker compose up -d --build --wait      # the first build takes some minutes
 python3 scripts/smoke_test.py            # checks everything from the outside

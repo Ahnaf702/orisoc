@@ -28,7 +28,7 @@
 Ubuntu 22.04 is too old, and then runs `playbooks/install.yml`.
 
 ```sh
-git clone https://github.com/YOUR-ACCOUNT/orisoc.git ~/orisoc
+git clone https://github.com/Ahnaf702/orisoc.git ~/orisoc
 cd ~/orisoc/ansible
 nano inventory/group_vars/local.yml
 sudo ./install.sh

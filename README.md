@@ -1,5 +1,9 @@
 # OriSOC
 
+[![CI](https://github.com/Ahnaf702/orisoc/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahnaf702/orisoc/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-0.4.0-informational)
+![License](https://img.shields.io/github/license/Ahnaf702/orisoc)
+
 **AI-Powered Security Operations Center.** A SOC and SIEM that you host yourself. OriSOC collects logs, brings them into
 one language, finds attacks across all of them, and guides analysts from the alert to the closed case. Every score,
 summary and answer shows the events behind it.
@@ -21,6 +25,26 @@ only tested with simulated systems. Most commercial products in the catalog were
 or device was available.
 
 ![The assistant with its evidence](docs/images/assistant.png)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Alerts](docs/images/alerts.png) | ![Assistant](docs/images/assistant.png) |
+| **Alerts** with severity, risk and status | **Assistant** answers with event ids, times and sources |
+| ![Attack chain](docs/images/chain.png) | ![Case](docs/images/case.png) |
+| **Attack chain** across ATT&CK tactics | **Case** with analysis and evidence |
+| ![Integrations](docs/images/integrations.png) | ![Catalog](docs/images/catalog.png) |
+| **Integration health** | **Vendor catalog** with honest test states |
+| ![Detections](docs/images/detections.png) | ![ATT&CK coverage](docs/images/coverage.png) |
+| **315 detection rules** | **ATT&CK coverage** |
+| ![Logs](docs/images/logs.png) | ![Similar events](docs/images/clusters.png) |
+| **Log search** | **Hunting**: groups of similar events |
+| ![Behavior](docs/images/behavior.png) | ![Light theme](docs/images/overview-light.png) |
+| **Behavior analysis** | **Light theme** |
+
+On a phone: [overview](docs/images/phone-overview.png), [alerts](docs/images/phone-alerts.png), [assistant](docs/images/phone-assistant.png).
+All screenshots show invented demo data.
 
 ## Try it on your own computer
 

@@ -1,0 +1,25 @@
+name: Integration request
+description: A product that OriSOC should read, or a catalog entry that is wrong
+labels: [integration]
+body:
+  - type: input
+    id: product
+    attributes: {label: Vendor and product, placeholder: "Acme Firewall 9.2"}
+    validations: {required: true}
+  - type: dropdown
+    id: way
+    attributes:
+      label: How it sends or offers logs
+      options: [Syslog, HTTPS or webhook, REST API, Database, Files, Kafka or another queue, Other]
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample records
+      description: Three to five lines. Replace real names and addresses with invented ones. A normalizer needs these.
+      render: text
+  - type: checkboxes
+    id: test
+    attributes:
+      label: Testing
+      options:
+        - label: I can test a change against the real product

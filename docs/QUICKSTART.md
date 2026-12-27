@@ -13,7 +13,7 @@ five minutes, mostly for downloads. To try OriSOC on a laptop instead, use
 ## 1. Get the code
 
 ```sh
-git clone https://github.com/YOUR-ACCOUNT/orisoc.git ~/orisoc
+git clone https://github.com/Ahnaf702/orisoc.git ~/orisoc
 ```
 
 For a private repository, GitHub asks for a [deploy key or token](GITHUB_GUIDE.md#use-the-private-repository-on-a-server).
