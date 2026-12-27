@@ -67,6 +67,7 @@ touch "$R/etc/cloud/cloud-init.disabled"
 in_root sh -c 'echo orisoc > /etc/hostname
     useradd -m -s /bin/bash -G sudo,adm socadmin && passwd -l socadmin
     systemctl enable orisoc-appliance-build.service orisoc-appliance-banner.service docker.service
+    systemctl mask fwupd-refresh.timer
     ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
     for k in $(ls /boot/vmlinuz-* | sort -V | head -n -1 | sed "s#/boot/vmlinuz-##"); do
         apt-get purge -y -q linux-image-$k linux-modules-$k || true; done'
