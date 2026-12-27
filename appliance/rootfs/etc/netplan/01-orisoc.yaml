@@ -1,0 +1,9 @@
+# Every network card gets its address from DHCP. For a fixed address, see docs/APPLIANCE_GUIDE.md.
+network:
+  version: 2
+  ethernets:
+    all-cards:
+      match: {name: "e*"}
+      dhcp4: true
+      dhcp-identifier: mac
+      optional: true
