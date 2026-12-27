@@ -82,12 +82,18 @@ This installs Docker, HTTPS, firewall rules, nightly encrypted backups and the p
 everything works. The [quick start](docs/QUICKSTART.md) shows each step, and
 [Installation with Ansible](docs/ANSIBLE_DEPLOYMENT.md) every command.
 
+## Or import the virtual appliance
+
+An OVA with Ubuntu Server 24.04 and OriSOC installed, for VMware ESXi, Workstation and VirtualBox. Import it, start it,
+and open the address that its console shows. It makes its own passwords, keys and certificate at its first start. See
+the [appliance guide](docs/APPLIANCE_GUIDE.md).
+
 ## Documentation
 
 | For | Read |
 |---|---|
 | Starting | [Quick start](docs/QUICKSTART.md), [Demonstration](docs/DEMO.md), [Feature matrix](docs/FEATURE_MATRIX.md), [Upload to GitHub](docs/GITHUB_GUIDE.md) |
-| Installing | [Deployment guide](docs/DEPLOYMENT_GUIDE.md), [Docker](docs/DOCKER_DEPLOYMENT.md), [Ansible](docs/ANSIBLE_DEPLOYMENT.md), [Configuration](docs/CONFIGURATION.md), [Security hardening](docs/SECURITY_HARDENING.md) |
+| Installing | [Deployment guide](docs/DEPLOYMENT_GUIDE.md), [Docker](docs/DOCKER_DEPLOYMENT.md), [Virtual appliance](docs/APPLIANCE_GUIDE.md), [Ansible](docs/ANSIBLE_DEPLOYMENT.md), [Configuration](docs/CONFIGURATION.md), [Security hardening](docs/SECURITY_HARDENING.md) |
 | Connecting | [Integration guide](docs/INTEGRATION_GUIDE.md), [Vendor catalog](docs/VENDOR_CATALOG.md), [Formats, protocols and inputs](docs/CONNECTOR_CATALOG.md), [Onboard a log source](docs/LOG_SOURCE_ONBOARDING.md), [Normalizers](docs/NORMALIZER_GUIDE.md), [Threat intelligence](docs/THREAT_INTELLIGENCE_GUIDE.md), [API](docs/API_DOCUMENTATION.md) |
 | Using | [Guide for analysts](docs/ANALYST_GUIDE.md), [Incident response](docs/INCIDENT_RESPONSE_GUIDE.md), [Threat hunting](docs/THREAT_HUNTING_GUIDE.md), [Assistant](docs/ASSISTANT_GUIDE.md) |
 | Detecting | [Detection rule guide](docs/DETECTION_RULE_GUIDE.md), [Rule catalog](docs/DETECTION_RULE_CATALOG.md), [AI engine](docs/AI_ENGINE_DOCUMENTATION.md), [Language models](docs/AI_INTEGRATION_GUIDE.md) |

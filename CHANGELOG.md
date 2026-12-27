@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A virtual appliance: an OVA with Ubuntu Server 24.04 and OriSOC installed, for VMware ESXi, Workstation and
+  VirtualBox. It makes its own passwords, keys and certificate at its first start. `appliance/build.sh` builds it.
+  See the [appliance guide](docs/APPLIANCE_GUIDE.md).
+
 ## 0.4.0
 
 The project is now called **OriSOC — AI-Powered Security Operations Center**. It was Vigitara before.

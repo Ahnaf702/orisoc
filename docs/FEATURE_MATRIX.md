@@ -132,6 +132,7 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 | Monitoring with Prometheus and Grafana | Implemented | |
 | Encrypted backup and restore | Implemented | |
 | Ansible on Ubuntu 22.04 and 24.04 | Implemented | In system containers. No physical or virtual machine. |
+| Virtual appliance (OVA) for ESXi, Workstation and VirtualBox | Partial | Built and started in QEMU. Not yet imported into ESXi, Workstation or VirtualBox. |
 | arm64 | Partial | Should work, was never run |
 
 ## Milestones
