@@ -34,17 +34,26 @@ def test_migration_files_are_ordered() -> None:
     assert [n[:4] for n in names] == [f"{i:04d}" for i in range(1, len(names) + 1)]
 
 
-def test_settings_refuse_weak_secrets() -> None:
+def test_settings_refuse_weak_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Settings also read the environment, so a developer's own values must not change the result.
+    for name in ("CLICKHOUSE_INGEST_PASSWORD", "POSTGRES_APP_PASSWORD", "SEED_DEMO_USERS",
+                 "DEMO_PASSWORD", "APP_ENV"):  # fmt: skip
+        monkeypatch.delenv(name, raising=False)
+    strong = {
+        "app_env": "production", "jwt_secret": SECRET, "cookie_secure": True,
+        "clickhouse_rw_password": "a", "clickhouse_ro_password": "a",
+        "clickhouse_ai_password": "b", "clickhouse_ingest_password": "c",
+        "postgres_app_password": "d", "seed_demo_users": False,
+    }  # fmt: skip
+    Settings(**strong)  # every value is set, so nothing is refused
     with pytest.raises(ValidationError, match="JWT_SECRET"):
         Settings(jwt_secret="short")
     with pytest.raises(ValidationError, match="CLICKHOUSE_RW_PASSWORD"):
-        Settings(app_env="production", jwt_secret=SECRET, clickhouse_rw_password="change-me-rw",
-                 clickhouse_ro_password="a", clickhouse_ai_password="b", cookie_secure=True,
-                 seed_demo_users=False)  # fmt: skip
+        Settings(**strong | {"clickhouse_rw_password": "change-me-rw"})
+    with pytest.raises(ValidationError, match="POSTGRES_APP_PASSWORD"):
+        Settings(**strong | {"postgres_app_password": ""})
     with pytest.raises(ValidationError, match="SEED_DEMO_USERS"):
-        Settings(app_env="production", jwt_secret=SECRET, clickhouse_rw_password="a",
-                 clickhouse_ro_password="a", clickhouse_ai_password="b", cookie_secure=True,
-                 seed_demo_users=True, demo_password="demo-password")  # fmt: skip
+        Settings(**strong | {"seed_demo_users": True, "demo_password": "demo-password"})
 
 
 def test_roles_build_on_each_other() -> None:
