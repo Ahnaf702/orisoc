@@ -105,12 +105,12 @@ jobs:
           python-version: "3.13"
       - run: pip install ansible-core==2.22.1 ansible-lint==26.11.1 shellcheck-py==0.12.0.1
       - name: Shell scripts
-        run: shellcheck --severity=warning --exclude=SC2319 scripts/*.sh ansible/install.sh
+        run: shellcheck --severity=warning --exclude=SC2319 scripts/*.sh ansible/install.sh ansible/roles/preflight/files/certificate.sh
       - name: Ansible
         working-directory: ansible
         run: |
           ansible-lint --offline
-          ansible-playbook --syntax-check -i inventory/hosts.ini playbooks/*.yml
+          ansible-playbook --syntax-check -i inventory/hosts.ini deploy.yml playbooks/*.yml
       - name: Compose files
         run: |
           ./scripts/init-env.sh

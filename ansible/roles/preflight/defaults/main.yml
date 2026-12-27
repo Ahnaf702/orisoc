@@ -1,0 +1,14 @@
+# What each profile needs. "poc" and "production" are explained in docs/PRODUCTION_READINESS.md.
+preflight_profiles:
+  poc: {cpus: 2, memory_mb: 3700, disk_gb: 20}
+  production: {cpus: 4, memory_mb: 15000, disk_gb: 200}
+
+# Asked from the server, because the images are built there. A sign-in request (401) is an answer.
+preflight_addresses:
+  - {name: Ubuntu packages, url: "http://archive.ubuntu.com/ubuntu/dists/noble/Release"}
+  - {name: Docker Hub, url: "https://registry-1.docker.io/v2/"}
+  - {name: Docker Hub sign-in, url: "https://auth.docker.io/token?service=registry.docker.io", method: GET}
+  - {name: Python packages, url: "https://pypi.org/simple/fastapi/"}
+  - {name: Python files, url: "https://files.pythonhosted.org/packages/py3/w/wheel/wheel-0.45.1-py3-none-any.whl"}
+  - {name: npm packages, url: "https://registry.npmjs.org/react/latest"}
+  - {name: Alpine packages, url: "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/APKINDEX.tar.gz"}

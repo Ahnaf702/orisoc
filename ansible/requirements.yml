@@ -1,4 +1,4 @@
-# Nothing to install: the roles only use modules that come with ansible-core 2.17 or newer.
-#   ansible-galaxy install -r requirements.yml
+# No collections or roles are needed: only modules that come with ansible-core are used.
+# Ansible itself: pip install -r requirements.txt
 collections: []
 roles: []

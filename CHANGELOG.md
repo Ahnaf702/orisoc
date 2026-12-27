@@ -5,6 +5,14 @@
 - A virtual appliance: an OVA with Ubuntu Server 24.04 and OriSOC installed, for VMware ESXi, Workstation and
   VirtualBox. It makes its own passwords, keys and certificate at its first start. `appliance/build.sh` builds it.
   See the [appliance guide](docs/APPLIANCE_GUIDE.md).
+- `ansible/deploy.yml`, one command for a fresh Ubuntu Server 24.04. A read-only preflight comes first, and stops before
+  the first change when something is missing. `orisoc_profile: production` makes it stricter.
+- `playbooks/acceptance.yml` follows a test event to an alert and a closed case. `playbooks/rollback.yml` goes back to an
+  earlier release, with a backup and your consent.
+- Guides: [step by step](docs/DEPLOY_UBUNTU_24_04.md), [operator runbook](docs/OPERATOR_RUNBOOK.md),
+  [production readiness](docs/PRODUCTION_READINESS.md), [test report](docs/DEPLOYMENT_TEST_REPORT.md).
+- **Changed:** `playbooks/deploy.yml` is now `playbooks/release.yml`.
+- Corrected: a relative path of a certificate, such as `files/siem.crt`, was not found.
 
 ## 0.4.0
 

@@ -1,7 +1,8 @@
 # Quick start on a fresh Ubuntu server
 
 From an empty Ubuntu Server 22.04 or 24.04 to the first alert. The installation itself takes about
-five minutes, mostly for downloads. To try OriSOC on a laptop instead, use
+five minutes, mostly for downloads. **New to this?** [Step by step](DEPLOY_UBUNTU_24_04.md) also shows how to
+create the virtual machine and install Ubuntu. To try OriSOC on a laptop instead, use
 [Docker Compose](DEPLOYMENT_GUIDE.md#with-docker-compose).
 
 ## Before you start
@@ -23,7 +24,8 @@ You can also copy the folder to the server.
 
 ```sh
 cd ~/orisoc/ansible
-nano inventory/group_vars/local.yml
+cp inventory/group_vars/local.yml.example inventory/group_vars/local.yml
+nano inventory/group_vars/local.yml          # change these three
 ```
 
 ```yaml
@@ -35,10 +37,11 @@ orisoc_syslog_networks: [10.0.0.0/8, 192.168.0.0/16]    # only these can send lo
 ## 3. Install
 
 ```sh
-sudo ./install.sh
+sudo ./install.sh playbooks/preflight.yml    # looks, changes nothing
+sudo ./install.sh                            # stops at the first check that says BLOCK
 ```
 
-At the end you see the checks, and "Everything works". Run them again at any time with
+The [preflight messages](DEPLOY_UBUNTU_24_04.md#preflight-messages) say what to correct. At the end you see the checks, and "Everything works". Run them again at any time with
 `sudo orisoc verify`.
 
 ## 4. Sign in
@@ -77,8 +80,12 @@ done
 
 Within a minute, "Brute force from one address: 203.0.113.9" is under Alerts.
 
+To check the whole way from an event to a closed case: `sudo ./install.sh playbooks/acceptance.yml`.
+
 ## Next
 
+- Keep it running with the [operator runbook](OPERATOR_RUNBOOK.md), and read [production readiness](PRODUCTION_READINESS.md)
+  before you depend on it
 - [Connect your log sources](CONNECTOR_CATALOG.md)
 - [Add OpenCTI, VirusTotal or indicator lists](THREAT_INTELLIGENCE_GUIDE.md)
 - [Keep a copy of the backup passphrase](BACKUP_RESTORE.md#the-passphrase) somewhere else

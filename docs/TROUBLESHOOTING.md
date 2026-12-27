@@ -103,7 +103,9 @@ In the commands below, use `docker compose` instead of `sudo orisoc` if you inst
 | "Too many requests" from many people at once | They share one address. Raise the limits in `frontend/limits.conf`. |
 | Collector: "cannot reach the central server" | The message ends with the reason: the name is not in DNS, the firewall of the central server does not list the collector, or the certificate has another name |
 | You changed `orisoc_domain`, and the self-signed certificate has the old name | Remove `/etc/orisoc/certs/server.crt` and `server.key`, and run `playbooks/configure.yml` |
-| Ansible: "This server is not prepared" | Run `playbooks/install.yml` before `deploy.yml` |
+| Ansible: a line begins with BLOCK | See the [preflight messages](DEPLOY_UBUNTU_24_04.md#preflight-messages) |
+| `orisoc verify` fails right after a reboot | The services are still starting. Wait two minutes. |
+| Ansible: "This server is not prepared" | Run `deploy.yml` before `playbooks/release.yml` |
 | An upgrade says that the earlier version runs again | The message names the step that failed. Look at `sudo orisoc logs --since 15m`. |
 | A tenant stays "pending" | `sudo orisoc run --rm migrate` creates its databases |
 | Grafana refuses the password | `GRAFANA_ADMIN_PASSWORD` only works on the first start. Reset it: `sudo orisoc exec grafana grafana cli admin reset-admin-password NEW`. |

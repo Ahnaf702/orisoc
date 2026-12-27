@@ -1,5 +1,5 @@
 # Brings this checkout to the server and starts it. The same content changes nothing.
-#   ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml [--check]
+#   ansible-playbook -i inventory/hosts.ini playbooks/release.yml [--check]
 - name: Deploy OriSOC
   hosts: orisoc
   become: true

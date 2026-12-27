@@ -1,0 +1,87 @@
+# Starts an earlier release again. The data stays as it is: migrations only add things, so an earlier
+# version works with it. To bring back earlier data, use restore.yml.
+#   ansible-playbook playbooks/rollback.yml                  # lists the releases, changes nothing
+#   ansible-playbook playbooks/rollback.yml -e confirm=yes   # the release before the present one
+#   ansible-playbook playbooks/rollback.yml -e confirm=yes -e release=0.4.0-dac0007315ba
+- name: Roll back OriSOC
+  hosts: orisoc
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Look for the release that runs now
+      ansible.builtin.stat:
+        path: /opt/orisoc/current
+      register: orisoc_running
+    - name: Find the releases on the server
+      ansible.builtin.find:
+        paths: /opt/orisoc/releases
+        file_type: directory
+      register: orisoc_found
+    - name: Find the images
+      ansible.builtin.command: docker image ls --format {% raw %}{{.Repository}}:{{.Tag}}{% endraw %} orisoc-backend
+      register: orisoc_images
+      changed_when: false
+      check_mode: false
+    - name: Sort them
+      ansible.builtin.set_fact:
+        orisoc_now: "{{ orisoc_running.stat.lnk_source | default('') | basename }}"
+        orisoc_releases: >-
+          {{ orisoc_found.files | sort(attribute='mtime', reverse=true) | map(attribute='path') | map('basename')
+             | select('in', orisoc_images.stdout_lines | map('split', ':') | map('last') | list) | list }}
+    - name: Choose one
+      ansible.builtin.set_fact:
+        # Only what is older than the present one: a newer one is there after a failed upgrade.
+        orisoc_target: >-
+          {{ release | default((orisoc_releases[orisoc_releases.index(orisoc_now) + 1:] | first | default(''))
+             if orisoc_now in orisoc_releases else '') }}
+    - name: Show the plan
+      ansible.builtin.debug:
+        msg:
+          - "Runs now:  {{ orisoc_now }}"
+          - "Available: {{ orisoc_releases | join(', ') }}"
+          - "Target:    {{ orisoc_target or 'none, there is no earlier release' }}"
+          - "{{ 'Nothing was changed. To roll back, add: -e confirm=yes' if not confirm | default('no') | bool else 'Rolling back.' }}"
+    - name: Stop here without your consent
+      ansible.builtin.meta: end_host
+      when: not confirm | default('no') | bool
+    - name: Check the target
+      ansible.builtin.assert:
+        that:
+          - orisoc_target in orisoc_releases
+          - orisoc_target != orisoc_now
+        fail_msg: Nothing was changed. Choose a release from the list that does not run now, with -e release=
+        quiet: true
+    - name: Back up
+      ansible.builtin.command: /usr/local/bin/orisoc backup
+      changed_when: true
+      when: orisoc_rollback_backup | default(true) | bool
+    - name: Roll back, or return
+      block:
+        - name: Point to the target
+          ansible.builtin.file:
+            src: "/opt/orisoc/releases/{{ orisoc_target }}"
+            dest: /opt/orisoc/current
+            state: link
+            force: true
+        - name: Start it
+          ansible.builtin.command: /usr/local/bin/orisoc up -d --remove-orphans
+          changed_when: true
+        - name: Check it
+          ansible.builtin.command: /usr/local/bin/orisoc verify
+          changed_when: false
+      rescue:
+        - name: Point to the release that ran before
+          ansible.builtin.file:
+            src: "/opt/orisoc/releases/{{ orisoc_now }}"
+            dest: /opt/orisoc/current
+            state: link
+            force: true
+        - name: Start that one again
+          ansible.builtin.command: /usr/local/bin/orisoc up -d --remove-orphans
+          changed_when: true
+        - name: Say what happened
+          ansible.builtin.fail:
+            msg: "{{ orisoc_target }} did not pass the checks. {{ orisoc_now }} runs again."
+    - name: Say what runs
+      ansible.builtin.debug:
+        msg: "{{ orisoc_target }} runs now, with the present data."

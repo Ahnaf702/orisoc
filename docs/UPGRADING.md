@@ -9,7 +9,7 @@ cd ansible && ansible-playbook -i inventory/hosts.ini playbooks/upgrade.yml
 
 `sudo ./install.sh` does the same without the backup and the rollback. Details are in
 [Upgrade and rollback](ANSIBLE_DEPLOYMENT.md#upgrade-and-rollback). Syslog that arrives by UDP while the collector restarts
-is lost; TCP senders reconnect.
+is lost; TCP senders reconnect. The [runbook](OPERATOR_RUNBOOK.md#upgrade) shows each step.
 
 ## With Compose only
 

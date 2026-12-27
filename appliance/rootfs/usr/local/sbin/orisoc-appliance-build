@@ -31,7 +31,7 @@ touch /var/lib/apt/periodic/update-success-stamp
 slow=(); [ -e /var/lib/orisoc-appliance/slow-host ] && \
     slow=(-e '{"orisoc_compose_files": ["/usr/share/orisoc-appliance/slow-host.yml"]}')
 for try in 1 2 3; do
-    /opt/orisoc-source/ansible/install.sh -e orisoc_start_retries=600 "${slow[@]}" && break
+    /opt/orisoc-source/ansible/install.sh playbooks/install.yml -e orisoc_start_retries=600 "${slow[@]}" && break
     diagnose
     only_slow_health_checks && break
     [ "$try" = 3 ] && exit 1

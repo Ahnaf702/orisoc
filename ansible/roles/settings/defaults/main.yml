@@ -81,3 +81,11 @@ orisoc_data: /var/lib/orisoc
 
 # How often to ask, 3 seconds apart, whether the web app answers after a start.
 orisoc_start_retries: 60
+
+# --- Preflight ---
+# poc: a trial. production: more checks, and they are stricter. See docs/PRODUCTION_READINESS.md.
+orisoc_profile: poc
+# Lets the profile production run with a self-signed certificate, for a test of the installation.
+orisoc_accept_self_signed: false
+# The images are already on the server, so nothing has to be downloaded.
+orisoc_offline: false

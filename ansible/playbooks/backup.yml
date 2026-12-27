@@ -19,3 +19,10 @@
         flat: true
       loop: ["", .sha256]
       when: backup_to is defined
+    - name: Let only you read the copy
+      ansible.builtin.file:
+        path: "{{ backup_to }}/{{ (orisoc_backup.stdout_lines | last).split(' ')[1] | basename }}"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+      when: backup_to is defined

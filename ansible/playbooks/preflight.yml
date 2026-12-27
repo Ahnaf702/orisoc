@@ -1,0 +1,12 @@
+# Says whether OriSOC can be deployed. It only reads, on the server and on this machine.
+#   ansible-playbook playbooks/preflight.yml --ask-become-pass
+- name: Preflight
+  hosts: orisoc
+  become: true
+  gather_facts: true
+  pre_tasks:
+    - name: Read your settings
+      ansible.builtin.import_tasks: tasks/settings.yml
+  roles:
+    - role: preflight
+      tags: preflight

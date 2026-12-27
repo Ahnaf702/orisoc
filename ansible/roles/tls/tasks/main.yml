@@ -10,7 +10,8 @@
 
 - name: Copy your certificate
   ansible.builtin.copy:
-    src: "{{ item.src }}"
+    # A relative path begins in the folder ansible/.
+    src: "{{ item.src if item.src is abs else role_path ~ '/../../' ~ item.src }}"
     dest: "{{ orisoc_config }}/certs/{{ item.dest }}"
     owner: root
     group: orisoc
