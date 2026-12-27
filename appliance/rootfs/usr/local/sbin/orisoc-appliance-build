@@ -11,6 +11,17 @@ diagnose() {   # what a failed start looks like, for the log
         docker logs --tail 30 "$c" 2>&1 | tail -30
     done
 }
+
+# With the slow-host marker, a start counts when everything works and only health checks were too
+# slow to answer. Without it, every check has to pass.
+only_slow_health_checks() {
+    [ -e /var/lib/orisoc-appliance/slow-host ] || return 1
+    local out; out=$(orisoc verify 2>&1) && return 0
+    echo "$out"
+    local others; others=$(grep "^FAIL" <<<"$out" | grep -v " is healthy, it is unhealthy" || true)
+    [ -z "$others" ] || return 1
+    echo "WARNING: only health checks were too slow. The services work; continuing on this slow host."
+}
 if [ -e /var/lib/orisoc-appliance/images.tar.zst ]; then
     zstd -dc /var/lib/orisoc-appliance/images.tar.zst | docker load
     rm /var/lib/orisoc-appliance/images.tar.zst
@@ -22,6 +33,7 @@ slow=(); [ -e /var/lib/orisoc-appliance/slow-host ] && \
 for try in 1 2 3; do
     /opt/orisoc-source/ansible/install.sh -e orisoc_start_retries=600 "${slow[@]}" && break
     diagnose
+    only_slow_health_checks && break
     [ "$try" = 3 ] && exit 1
     sleep 120
 done

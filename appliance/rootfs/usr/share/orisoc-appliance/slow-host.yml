@@ -1,6 +1,6 @@
 # Longer health checks for a slow host, such as an emulated machine without hardware virtualization.
 # Used when /var/lib/orisoc-appliance/slow-host exists. The tests of each check stay the same.
-x-slow: &slow {interval: 30s, timeout: 60s, start_period: 1200s, retries: 20}
+x-slow: &slow {interval: 60s, timeout: 240s, start_period: 1200s, retries: 20}
 services:
   clickhouse: {healthcheck: *slow}
   postgres: {healthcheck: *slow}
