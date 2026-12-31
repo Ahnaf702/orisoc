@@ -33,6 +33,8 @@ Account = Literal["rw", "ro", "ai", "ingest"]
 
 _ERROR_CODE = re.compile(r"(?:Code:|error code)\s*(\d+)", re.IGNORECASE)
 _TIMEOUT_CODES = {159, 160, 209}
+# A server that lost the others: read-only tables, no coordination, or it is stopping.
+_SERVER_IN_TROUBLE = {242, 319, 394, 999, 225, 236}
 _LIMIT_CODES = {158, 191, 201, 202, 241, 307, 396}
 _LIMIT_MESSAGES = {
     158: "The query would read too many rows. Narrow the time range or add filters.",
@@ -63,6 +65,11 @@ def error_code(exc: Exception) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def _never_sent(exc: Exception) -> bool:
+    return bool(re.search(r"NewConnectionError|Connection refused|NameResolution|ConnectTimeout",
+                          str(exc)))  # fmt: skip
+
+
 def translate_error(exc: Exception) -> AppError:
     """Map a driver error to one that reveals no server internals."""
     code = error_code(exc)
@@ -82,12 +89,42 @@ class Database:
         self.app = settings.app_db
         self._clients: dict[Account, Client] = {}
         self._lock = threading.Lock()
+        # Of several servers, all work goes to one until it fails. So everybody reads what was
+        # written a moment before.
+        self.hosts = [h.strip() for h in settings.clickhouse_host.split(",") if h.strip()]
+        self._host = 0
 
     def client(self, account: Account) -> Client:
         with self._lock:
             if account not in self._clients:
-                self._clients[account] = self._connect(account)
+                self._clients[account] = self._connect_any(account)
             return self._clients[account]
+
+    def _connect_any(self, account: Account) -> Client:
+        for attempt in range(len(self.hosts)):
+            try:
+                return self._connect(account)
+            except DatabaseUnavailableError:
+                if attempt == len(self.hosts) - 1:
+                    raise
+                self._switch()
+        raise DatabaseUnavailableError("No server of ClickHouse is set.")
+
+    def _switch(self) -> None:
+        self._host = (self._host + 1) % len(self.hosts)
+        self._clients.clear()  # not closed: another thread can be in the middle of an answer
+        logger.warning("clickhouse_server_changed", extra={"host": self.hosts[self._host]})
+
+    def _failed(self, client: Client, exc: Exception) -> bool:
+        """After an error: is there another server to ask?"""
+        if len(self.hosts) < 2 or (not isinstance(
+            translate_error(exc), DatabaseUnavailableError
+        ) and error_code(exc) not in _SERVER_IN_TROUBLE):  # fmt: skip
+            return False
+        with self._lock:
+            if client in self._clients.values():  # nobody else has switched yet
+                self._switch()
+        return True
 
     def _connect(self, account: Account) -> Client:
         s = self.settings
@@ -103,7 +140,7 @@ class Database:
         }[account]
         try:
             return clickhouse_connect.get_client(
-                host=s.clickhouse_host,
+                host=self.hosts[self._host],
                 port=s.clickhouse_port,
                 secure=s.clickhouse_secure,
                 username=user,
@@ -131,7 +168,13 @@ class Database:
         account: Account = "ro",
     ) -> Result:
         try:
-            result = self.client(account).query(sql, parameters=parameters)
+            client = self.client(account)
+            try:
+                result = client.query(sql, parameters=parameters)
+            except ClickHouseError as exc:
+                if not self._failed(client, exc):
+                    raise
+                result = self.client(account).query(sql, parameters=parameters)
         except ClickHouseError as exc:
             logger.warning(
                 "clickhouse_query_failed",
@@ -174,7 +217,16 @@ class Database:
             # The server groups small writes into one part, and still confirms each one.
             settings = {"async_insert": 1, "wait_for_async_insert": 1}
         try:
-            self.client(account).insert(table, rows, column_names=list(columns), settings=settings)
+            client = self.client(account)
+            try:
+                client.insert(table, rows, column_names=list(columns), settings=settings)
+            except ClickHouseError as exc:
+                # Without a token, only what surely never arrived is sent again.
+                if not self._failed(client, exc) or not (dedup_token or _never_sent(exc)):
+                    raise
+                self.client(account).insert(
+                    table, rows, column_names=list(columns), settings=settings
+                )
         except ClickHouseError as exc:
             logger.error(
                 "clickhouse_insert_failed", extra={"table": table, "error": str(exc)[:500]}

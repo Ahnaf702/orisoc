@@ -10,7 +10,9 @@ import { formatDateTime, formatDay, presetRange } from "../../format";
 import { useCan } from "../../session";
 import { REPORT_KINDS, type ReportInfo, type Schedule } from "../../soc";
 import type { Preset } from "../../types";
+import { Controls } from "./Controls";
 import Report from "./Report";
+import { ServiceLevels } from "./ServiceLevels";
 
 function Saved() {
   const client = useQueryClient();
@@ -143,12 +145,13 @@ function Schedules() {
 export default function Reports() {
   const [params, setParams] = useSearchParams();
   const canRead = useCan("reports:read");
+  const canCases = useCan("cases:read");
   const tab = params.get("tab") ?? "period";
-  const options = [{ value: "period", label: "Figures" }, ...(canRead ? [{ value: "saved", label: "Saved reports" }, { value: "schedules", label: "Schedules" }] : [])];
+  const options = [{ value: "period", label: "Figures" }, ...(canCases ? [{ value: "times", label: "Service levels" }] : []), ...(canRead ? [{ value: "saved", label: "Saved reports" }, { value: "schedules", label: "Schedules" }, { value: "controls", label: "Controls" }] : [])];
   return (
     <>
       <div className="no-print"><Tabs label="Reports" value={tab} options={options} onChange={(value) => setParams({ tab: value })} /></div>
-      {tab === "saved" ? <><h1>Saved reports</h1><Saved /></> : tab === "schedules" ? <><h1>Schedules</h1><Schedules /></> : <Report />}
+      {tab === "saved" ? <><h1>Saved reports</h1><Saved /></> : tab === "schedules" ? <><h1>Schedules</h1><Schedules /></> : tab === "times" ? <><h1>Service levels</h1><ServiceLevels /></> : tab === "controls" ? <><h1>Controls</h1><Controls /></> : <Report />}
     </>
   );
 }

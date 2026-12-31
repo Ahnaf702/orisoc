@@ -26,7 +26,12 @@ Pool = ConnectionPool[Any]
 
 
 def _parameters(settings: PostgresSettings) -> dict[str, Any]:
+    more = {}
+    if "," in settings.postgres_host:
+        # Of several servers, only the one that takes writes. A standby is passed over.
+        more = {"target_session_attrs": "read-write"}
     return {
+        **more,
         "host": settings.postgres_host, "port": settings.postgres_port,
         "dbname": settings.postgres_db, "user": settings.postgres_app_user,
         "password": settings.postgres_app_password.get_secret_value(), "connect_timeout": 5,

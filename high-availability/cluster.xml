@@ -1,0 +1,35 @@
+<!-- A copy of every table on each server, coordinated by three keepers. -->
+<clickhouse>
+    <macros>
+        <shard>1</shard>
+        <replica from_env="REPLICA"/>
+    </macros>
+    <zookeeper>
+        <node><host>keeper1</host><port>9181</port></node>
+        <node><host>keeper2</host><port>9181</port></node>
+        <node><host>keeper3</host><port>9181</port></node>
+        <session_timeout_ms>10000</session_timeout_ms>
+    </zookeeper>
+    <remote_servers>
+        <orisoc>
+            <secret from_env="CLUSTER_SECRET"/>
+            <shard>
+                <internal_replication>true</internal_replication>
+                <replica><host>clickhouse1</host><port>9000</port></replica>
+                <replica><host>clickhouse2</host><port>9000</port></replica>
+            </shard>
+        </orisoc>
+    </remote_servers>
+    <interserver_http_credentials>
+        <user>orisoc</user>
+        <password from_env="CLUSTER_SECRET"/>
+    </interserver_http_credentials>
+    <!-- Accounts are the same on both servers. The first one comes from the environment. -->
+    <user_directories replace="replace">
+        <users_xml><path>users.xml</path></users_xml>
+        <replicated><zookeeper_path>/orisoc/access</zookeeper_path></replicated>
+    </user_directories>
+    <!-- Prometheus alerts on ClickHouseMetrics_ReadonlyReplica and on the delay. -->
+    <default_replica_path>/orisoc/tables/{uuid}/{shard}</default_replica_path>
+    <default_replica_name>{replica}</default_replica_name>
+</clickhouse>

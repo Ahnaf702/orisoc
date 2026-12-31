@@ -17,7 +17,7 @@ class ClickHouseSettings(BaseSettings):
 
     model_config = SettingsConfigDict(extra="ignore")
 
-    clickhouse_host: str = "localhost"
+    clickhouse_host: str = "localhost"  # several with commas, for a cluster
     clickhouse_port: int = 8123
     clickhouse_secure: bool = False
     clickhouse_ca_file: str = ""  # for a certificate of a private CA
@@ -50,7 +50,7 @@ class PostgresSettings(BaseSettings):
 
     model_config = SettingsConfigDict(extra="ignore")
 
-    postgres_host: str = "localhost"
+    postgres_host: str = "localhost"  # several with commas: the one that can be written to
     postgres_port: int = 5432
     postgres_db: str = Field(default="orisoc", pattern=IDENTIFIER)
     postgres_app_user: str = Field(default="orisoc_app", pattern=IDENTIFIER)
@@ -63,6 +63,8 @@ class AdminSettings(ClickHouseSettings, PostgresSettings):
     clickhouse_admin_user: str = "ch_admin"
     clickhouse_admin_password: SecretStr = SecretStr("")
     migrations_dir: Path = REPO_ROOT / "clickhouse" / "migrations"
+    # Tables with a copy on each server. Only for a new installation, see HIGH_AVAILABILITY.md.
+    clickhouse_replicated: bool = False
     postgres_admin_user: str = Field(default="orisoc_owner", pattern=IDENTIFIER)
     postgres_admin_password: SecretStr = SecretStr("")
     postgres_migrations_dir: Path = REPO_ROOT / "postgres" / "migrations"

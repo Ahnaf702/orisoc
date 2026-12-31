@@ -70,16 +70,37 @@ def split_statements(sql: str) -> list[str]:
 
 
 def render(sql: str, settings: AdminSettings) -> str:
-    return sql.replace("${ANALYTICS_DB}", settings.analytics_db).replace(
+    text = sql.replace("${ANALYTICS_DB}", settings.analytics_db).replace(
         "${APP_DB}", settings.app_db
     )
+    return replicated(text) if settings.clickhouse_replicated else text
+
+
+def replicated(text: str) -> str:
+    """The same tables, on every server of the cluster. One set of files describes both."""
+    text = re.sub(r"(ENGINE = )(\w*MergeTree)\b", r"\1Replicated\2", text)
+    text = text.replace("non_replicated_deduplication_window", "replicated_deduplication_window")
+    return re.sub(
+        r"(CREATE DATABASE IF NOT EXISTS (\w+))(?=\s*(?:;|$))",
+        r"\1 ENGINE = Replicated('/orisoc/databases/\2', '{shard}', '{replica}')", text,
+    )  # fmt: skip
+
+
+def prepare_replicas(settings: AdminSettings) -> None:
+    """The databases have to be created on each server. What is made inside of them afterwards
+    reaches all servers by itself."""
+    for host in settings.clickhouse_host.split(","):
+        client = connect(settings.model_copy(update={"clickhouse_host": host.strip()}))
+        for name in (settings.analytics_db, settings.app_db):
+            client.command(replicated(f"CREATE DATABASE IF NOT EXISTS {name}"))
+        client.close()
 
 
 def connect(settings: AdminSettings, attempts: int = 30) -> Client:
     for attempt in range(1, attempts + 1):
         try:
             return clickhouse_connect.get_client(
-                host=settings.clickhouse_host,
+                host=settings.clickhouse_host.split(",")[0].strip(),
                 port=settings.clickhouse_port,
                 secure=settings.clickhouse_secure,
                 ca_cert=settings.clickhouse_ca_file or None,
@@ -99,11 +120,14 @@ def connect(settings: AdminSettings, attempts: int = 30) -> Client:
 
 def apply_migrations(client: Client, settings: AdminSettings) -> list[str]:
     table = f"{settings.app_db}.schema_migrations"
-    client.command(f"CREATE DATABASE IF NOT EXISTS {settings.app_db}")
-    client.command(
+    if settings.clickhouse_replicated:
+        prepare_replicas(settings)
+    client.command(render("CREATE DATABASE IF NOT EXISTS ${APP_DB}", settings))
+    client.command(render(
         f"CREATE TABLE IF NOT EXISTS {table} (version String, checksum String, "
-        "applied_at DateTime('UTC') DEFAULT now()) ENGINE = MergeTree ORDER BY version"
-    )
+        "applied_at DateTime('UTC') DEFAULT now()) ENGINE = MergeTree ORDER BY version", settings,
+    ))  # fmt: skip
+    _check_kind(client, settings)
     rows = client.query(f"SELECT version, checksum FROM {table}").result_rows
     applied: dict[str, str] = {row[0]: row[1] for row in rows}
     done: list[str] = []
@@ -123,6 +147,20 @@ def apply_migrations(client: Client, settings: AdminSettings) -> list[str]:
         logger.info("migration_applied", extra={"version": path.name})
         done.append(path.name)
     return done
+
+
+def _check_kind(client: Client, settings: AdminSettings) -> None:
+    """Changing the setting does not change tables that exist, so that is refused loudly."""
+    found = client.query(
+        "SELECT countIf(engine LIKE 'Replicated%'), countIf(engine NOT LIKE 'Replicated%') "
+        "FROM system.tables WHERE database = {d:String} AND engine LIKE '%MergeTree'",
+        parameters={"d": settings.app_db},
+    ).result_rows[0]
+    if found[1 if settings.clickhouse_replicated else 0]:
+        raise RuntimeError(
+            "CLICKHOUSE_REPLICATED does not fit the tables that exist. A single server becomes a "
+            "cluster by a backup and a restore, see docs/HIGH_AVAILABILITY.md."
+        )
 
 
 def migration_files(directory: Path) -> list[Path]:

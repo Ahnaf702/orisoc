@@ -313,7 +313,8 @@ class ReportService:
         worst = self.pg.all(
             "SELECT a.name, a.owner, v.cve, v.title, v.cvss::float AS cvss, v.exploited, "
             "v.found_at FROM asset_vulnerabilities v JOIN assets a ON a.id = v.asset_id "
-            "WHERE v.status = 'open' ORDER BY v.exploited DESC, v.cvss DESC, a.criticality DESC, "
+            "WHERE v.status = 'open' AND v.confidence >= 50 "
+            "ORDER BY v.exploited DESC, v.cvss DESC, a.criticality DESC, "
             "a.name LIMIT 100"
         )
         return [

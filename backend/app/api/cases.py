@@ -110,7 +110,7 @@ def resume_case(context: Writer, case_id: UUID) -> None:
     context.audit("case.resume", resource=str(case_id))
 
 
-@router.post("/{case_id}/package")
+@router.get("/{case_id}/package")
 def evidence_package(context: Packager, case_id: UUID, redact: bool = False) -> Response:
     """A ZIP file with everything about the case and a list of check sums."""
     if "logs:read" not in context.permissions or "cases:read" not in context.permissions:
