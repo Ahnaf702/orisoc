@@ -55,7 +55,6 @@ Computers 1 and 2 need the memory and the disk of a [single server](DEPLOYMENT_G
 
    ```sh
    COMPOSE_FILE=docker-compose.yml:docker-compose.cluster.yml
-   CLICKHOUSE_REPLICATED=true
    CLUSTER_SECRET=...            # openssl rand -hex 24
    REPLICATION_PASSWORD=...      # openssl rand -hex 24
    ```

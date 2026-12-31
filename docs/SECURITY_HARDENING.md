@@ -23,7 +23,7 @@ The Ansible installation does the first group by itself.
 | No demo accounts | Delete `/etc/orisoc/admin-password` after the first sign-in |
 | Syslog only from private networks | List your real networks in `orisoc_syslog_networks` |
 | Encrypted backups every night | Keep the passphrase and the backups [somewhere else](BACKUP_RESTORE.md#the-passphrase) |
-| No database port to the outside | Put a VPN or a proxy with a second factor in front of the web app |
+| No database port to the outside | Require a [second factor](ADMIN_GUIDE.md#sign-in) or single sign-on, and put a VPN in front of the web app |
 | Response actions simulated | Fill `RESPONSE_PROTECTED` before you turn on live actions |
 | | Give each person an account with the smallest role that works |
 | | Use syslog over TLS where it matters |
@@ -48,7 +48,8 @@ permissions. Nobody can create a role or a user with more rights than their own.
 
 Passwords are hashed with Argon2. The web app uses an HttpOnly, SameSite=Strict cookie, and changes
 also need a custom header against cross-site requests. A new role, a new password, a disabled account
-or signing out ends sessions within 5 seconds. Failed sign-ins are limited per email and address, and nginx
+or signing out ends sessions within 5 seconds. A second factor, an end after idle time and a fresh proof before wide
+changes are [settings of the tenant](ADMIN_GUIDE.md#sign-in). Failed sign-ins are limited per email and address, and nginx
 limits every address to 2 sign-ins and 50 other requests a second.
 
 ## Tenants
@@ -172,10 +173,13 @@ instead, and the action still succeeds. The database administrator can alter the
 
 - Everything runs on one server. Whoever has root there can change or delete the logs. If you need logs
   that nobody can change, send a copy to a second system.
-- There is no second factor and no single sign-on.
+- The second factor is a code from an app. Somebody who copies the web page can still ask for it. Passkeys, which stop
+  that, are not built. Use single sign-on with a provider that has them.
+- Single sign-on was tested with a provider written for the tests, not with a product.
+- In a [cluster](HIGH_AVAILABILITY.md), the databases send their copies without encryption. Use an encrypted network.
 - Plugins in `plugins/` run with the rights of the services. Only root of the server can put files there. Read them first.
-- Replaced names and removed secrets are pattern matching. A name inside a free text can be missed. Turn on event data
-  for hosted models only when that is acceptable.
+- Replaced names and removed secrets are the known names of the tenant, and patterns. A name can still be missed. Free
+  text stays inside unless you allow it.
 - Users are in ClickHouse, which has no unique constraints. Checks such as "this email is new" hold within
   one API process, so create users with one `backend` running at a time.
 - The addresses of block lists contain a secret instead of a password, because firewalls cannot sign in.

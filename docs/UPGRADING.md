@@ -21,6 +21,33 @@ docker compose up -d --build --wait
 ./scripts/verify.sh
 ```
 
+## From 0.4
+
+The way above is all. The databases only get new tables and columns, and a second run changes nothing. Plan 100 MB more
+memory with monitoring, for Alertmanager.
+
+| Change | What to do |
+|---|---|
+| Second factor, single sign-on, end of idle sessions | Nothing. They are off until you [set them](ADMIN_GUIDE.md#sign-in). |
+| Mail, test event, lists of vulnerabilities, addresses for the monitoring | Off until you set them in `.env`. With Ansible: `orisoc_settings`. |
+| Hosted language models | They no longer get free text, such as messages and command lines. Answers can be shorter. **AI settings → Policy** allows it again. |
+| Approved cases for the assistant | Older conversations are checked again against your present rights |
+| Round brackets in searches | `( a OR b )` with spaces is now an alternative. A bracket as text needs quotes. |
+| UDP port 5163 | New, for the input for SNMP version 3 traps. Nothing answers there without one. |
+| Your own roles | Look at the new permissions under **Admin → Roles** |
+
+**Back to 0.4.** Version 0.4 starts with the databases of 0.5 and ignores what it does not know. It would not
+understand rules with brackets, and **it does not ask for a second factor or use single sign-on**. So:
+
+```sh
+./scripts/backup.sh
+docker compose exec backend python -m app.cli.prepare_rollback          # shows what would change
+docker compose exec backend python -m app.cli.prepare_rollback --yes    # turns off those rules, makes urgent ones ordinary
+```
+
+Then start the old release with the same `.env`, or run `playbooks/rollback.yml`. Close the web app to other networks first
+if you relied on the second factor. New documents, messages and controls stay in the database for the next upgrade.
+
 ## From 0.3 (Vigitara)
 
 The product has a new name, and so have its containers, volumes, folders and commands. OriSOC therefore does not find

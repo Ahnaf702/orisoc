@@ -16,7 +16,7 @@ missing, and how to check it.
 | Purpose | Learn, show, test rules with a few sources | Somebody depends on it |
 | Server | 2 to 4 vCPU, 4 to 8 GB | From 4 vCPU, 16 GB, SSD, [sized](DEPLOY_UBUNTU_24_04.md#size) for your logs |
 | Certificate | Self-signed | Your CA or a public one |
-| Who reaches the console | The whole network | Only analysts, behind a VPN or proxy with a second factor |
+| Who reaches the console | The whole network | Only analysts, with a second factor or single sign-on, and best behind a VPN |
 | Who sends logs | Private networks | Your real networks only |
 | Backups | On the same disk | Also on another system, and restored once as a test |
 | Monitoring | You look at it | Another system reports an outage |
@@ -42,8 +42,8 @@ when backups are off or not encrypted, or when everybody may send logs.
 **HTTPS.** Install [your certificate](ANSIBLE_DEPLOYMENT.md#https) with the whole chain. Syslog over TLS on port 6514 uses
 it too. Prefer that to port 514, where everybody on the way can read the logs.
 
-**Access.** OriSOC has passwords, roles and a sign-in limit. **It has no second factor and no single sign-on.** Put a VPN or
-an identity-aware proxy in front, and set `orisoc_web_networks`. One account for each person, with the smallest role that
+**Access.** Require a [second factor](ADMIN_GUIDE.md#sign-in) for everybody, or connect your identity provider with OpenID
+Connect, and test the emergency accounts. A VPN in front and `orisoc_web_networks` are still a good idea. One account for each person, with the smallest role that
 works. SSH with keys only. See [security hardening](SECURITY_HARDENING.md).
 
 **Storage.** The databases are in Docker volumes under `/var/lib/docker/volumes`, and survive restarts, upgrades and new
@@ -53,7 +53,8 @@ is not encrypted on disk: use LUKS or the encryption of the hypervisor if you ne
 **Retention.** 90 days by default. Set it by law, contract and disk, for each source. Longer storage at low cost:
 [cold storage](DEPLOYMENT_GUIDE.md#cold-storage).
 
-**Monitoring.** `orisoc_monitoring: true`, an Alertmanager so that somebody is told, and a check from outside.
+**Monitoring.** `orisoc_monitoring: true`, an address in `MONITORING_EMAIL_TO` so that somebody is told, `CANARY_MINUTES: 5`,
+and a check from outside. See [problems of the platform](ADMIN_GUIDE.md#problems-of-the-platform-itself).
 
 **Backup and recovery.** Nightly full copies, encrypted. By default you lose up to 24 hours of data when the server is lost.
 More often: `orisoc_backup_time`. Snapshots of the virtual machine are a help before an upgrade, and no backup.
@@ -72,13 +73,13 @@ decide which data may leave your network.
 | Limit | Consequence | What has to change |
 |---|---|---|
 | One machine | When it fails, there is no console, no detection and no UDP syslog until it is back | Restart by the hypervisor (vSphere HA) covers a failed host. It does not cover damaged data. |
-| One copy of each database | A lost disk means a restore, with the loss since the last backup | ClickHouse with Keeper and replicated tables, PostgreSQL with a replica and failover. **Planned, not in OriSOC today.** The migrations have to change for it. |
+| One copy of each database | A lost disk means a restore, with the loss since the last backup | [Databases on two servers](HIGH_AVAILABILITY.md). Built and tested on one computer, **not yet on three real ones**. |
 | One place that takes logs | Logs over UDP get lost during an outage | [Remote collectors](DEPLOYMENT_GUIDE.md#remote-collectors-with-ansible) with a disk spool, two behind a load balancer. Available today. |
 | CPU, memory and disk of one machine | Slow searches, late alerts | A larger machine first, then a separate database server, then shards |
 | One backend and one detector | A failed process | `--scale backend=2 --scale detector=2`, on the same server. Available today. |
 
-So today OriSOC is **not highly available**. If you cannot accept some hours of outage, plan the database cluster as a
-project of its own, or keep your present SIEM next to OriSOC.
+So an ordinary installation is **not highly available**. If you cannot accept some hours of outage, plan and test the
+database cluster as a project of its own, or keep your present SIEM next to OriSOC.
 
 ## Before you go live
 
@@ -96,7 +97,8 @@ Do these on **your** server, and write down the date and who did it. The project
 | ☐ | Your real log rate, or twice that, for at least 3 days: no loss, disk grows as planned, rules on time | yes |
 | ☐ | Your real log sources are understood: few events without a type | yes |
 | ☐ | An outage of the server reaches a person | yes |
-| ☐ | VPN or proxy with a second factor in front of the console | yes |
+| ☐ | Everybody has a second factor or uses single sign-on, and an emergency account was tried | yes |
+| ☐ | A test message of every channel, and one of the monitoring, reached a person | yes |
 | ☐ | A security test by somebody who did not build it | yes |
 | ☐ | An upgrade was tried on a test server | |
 | ☐ | Passphrase, settings and keys are stored elsewhere | yes |

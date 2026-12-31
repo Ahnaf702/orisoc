@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Read by scripts/backup.sh, high-availability/restore.sh and status.sh, from the main folder.
 # Finds the databases of the cluster that run on this computer.
 databases_do() { docker compose -f high-availability/compose.yml --env-file .env "$@"; }

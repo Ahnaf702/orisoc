@@ -1,6 +1,7 @@
 # Feature matrix
 
-What works, what works partly, and what is planned. Version 0.4.0. How this differs from the version before is in the
+What works, what works partly, and what is planned. Version 0.5.0. The [capability matrix](CAPABILITY_MATRIX.md) has all 220
+entries of the checklist with the evidence for each. How this differs from the version before is in the
 [implementation inventory](IMPLEMENTATION_INVENTORY.md), and what was run in the [test report](TEST_REPORT.md).
 
 | Status | Meaning |
@@ -19,7 +20,7 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 | Presets for vendor APIs | Partial | 39, all against simulated servers. No vendor account was available. |
 | Encrypted credentials | Implemented | |
 | Connection test, turn on and off, statistics, problems, last success | Implemented | |
-| Universal web API input: sign-in, pages, time windows, mapping, limits, retries, validation | Implemented | No Kerberos, no client certificates |
+| Universal web API input: sign-in, pages, time windows, mapping, limits, retries, validation | Implemented | With client certificates. No Kerberos: it needs a system library and a key distribution center to test. |
 | Webhooks with signatures | Implemented | Simulated senders |
 | HTTP event collector | Implemented | Without acknowledgements |
 | Plugins for parsers and inputs | Implemented | |
@@ -32,7 +33,7 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 | HTTPS intake with a key per source | Implemented | |
 | JSON, XML, CSV, CEF, LEEF, key=value, expressions, SQL rows, plain text | Implemented | |
 | NetFlow 5 and 9, IPFIX, sFlow 5 | Implemented | With packets built by the tests, not from a real router |
-| SNMP traps | Partial | Versions 1 and 2c. No version 3. |
+| SNMP traps | Implemented | Versions 1 and 2c, and version 3 with sign-in and encryption. Sent by the tests and by net-snmp, not by a device. |
 | SNMP polling | Implemented | Versions 2c and 3, with net-snmp |
 | Kafka, NATS JetStream | Implemented | Real servers |
 | PostgreSQL, MariaDB, CockroachDB, Firebird, ClickHouse, SQLite | Implemented | Real servers |
@@ -41,7 +42,7 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 | Elasticsearch, OpenSearch | Partial | Simulated |
 | VMware vCenter and ESXi | Partial | VMware's simulator |
 | Windows event log, Windows Event Collection, WMI | Partial | A script, or Fluent Bit, Winlogbeat, NXLog. Not run on Windows. |
-| ETW | Planned | |
+| ETW | Planned | Needs a Windows computer to build and test |
 | AWS, Azure, Microsoft 365, Google Cloud, Okta | Partial | Documented records and simulated servers |
 | Data diodes | Partial | [Described](INTEGRATION_GUIDE.md#where-a-data-diode-is-in-between), not tested |
 | 300 source types, 200 normalizers | Partial | 123 normalizers: 20 parsers and 103 profiles. The lines of 5 profiles come from running products, the others from documentation. |
@@ -53,17 +54,20 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 
 | Feature | Status | Remark |
 |---|---|---|
-| Threshold, signature, sequence, first-seen and state-based rules across sources | Implemented | Once a minute, not within a second |
+| Threshold, signature, sequence, first-seen and state-based rules across sources | Implemented | Once a minute, urgent ones every 10 seconds. The delay is measured. |
 | Late and historical events | Implemented | |
 | Rule library with id, logic, fields, ATT&CK, guidance and tests | Implemented | |
 | 800 rules | Partial | 315 rules with 671 tests |
 | Validation, versions, coverage report | Implemented | |
+| Coverage of today: live, weak, not running, no logs | Implemented | From the events of the last day |
+| Urgent rules, alternatives in brackets, exceptions with an end | Implemented | |
+| Proposals: comparison on past events, trial without alerts, second person, take back | Implemented | |
 | Attack chains, related cases | Implemented | |
 | Groups of similar events | Implemented | By the pattern of the text, without machine learning |
 | Statistical baselines, first-time and peer analysis (UEBA) | Implemented | |
 | Risk and confidence scores with reasons | Implemented | |
-| Learning from the decisions of analysts | Planned | |
-| Sigma import | Planned | |
+| Learning from the decisions of analysts | Partial | Proposes narrow exceptions from false positives, for a person to decide. Nothing changes by itself. |
+| Sigma import | Partial | A [named part](DETECTION_RULE_GUIDE.md#import-sigma-rules) of the format. Other rules stay candidates with the reason. No public collection was imported. |
 
 ## Investigation
 
@@ -76,6 +80,8 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 | Search across hot and cold storage | Implemented | |
 | Network page: traffic, scans, protocols, relations | Implemented | |
 | Cases with evidence, notes, timeline, escalation, history | Implemented | |
+| Service levels with working hours, pauses and medians | Implemented | |
+| Evidence package of a case, with and without names | Implemented | ZIP with checksums. No signature. |
 
 ## Assistant
 
@@ -88,7 +94,9 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 | OpenAI-compatible servers | Partial | llama.cpp with a small model, and simulated errors. No hosted service. |
 | Anthropic | Partial | Simulated |
 | Quality of the answers of large models | Partial | Not measured |
-| Policy per tenant, replaced names, limits, log of requests | Implemented | |
+| Policy per tenant, replaced names, free text kept inside, limits, log of requests | Implemented | Patterns do not find every name |
+| Documents of the team as evidence, with rights and revisions | Implemented | |
+| Fixed set of questions to compare models | Implemented | 24 questions, run without a large model |
 | Model on the same server, without the internet | Implemented | `docker-compose.local-ai.yml` |
 
 ## Threat intelligence
@@ -101,7 +109,7 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 | OpenCTI | Partial | Its published schema and simulated answers |
 | VirusTotal | Partial | Simulated answers |
 | Threat actors, campaigns | Partial | Shown from OpenCTI. No knowledge base of its own. |
-| Vulnerability intelligence | Partial | From imported scanner results. No feed of CVEs. |
+| Vulnerability intelligence | Partial | Scanner results, and public lists compared with installed versions. The lists were read as records in their format, the services themselves were not asked. |
 
 ## Assets and response
 
@@ -120,15 +128,20 @@ What works, what works partly, and what is planned. Version 0.4.0. How this diff
 |---|---|---|
 | Tenants with own data, users, limits and rules | Implemented | |
 | Roles, custom roles, audit log | Implemented | |
-| Single sign-on, second factor | Planned | |
-| Reports as PDF and CSV, on a schedule | Implemented | Notification by webhook, no email |
-| Compliance report | Partial | Evidence from the platform, not mapped to a standard |
+| Second factor with codes, recovery codes, sessions, fresh proof | Implemented | No passkeys |
+| Single sign-on with OpenID Connect | Implemented | Against a provider written for the tests. No SAML, no LDAP. |
+| Tokens for other systems | Implemented | |
+| Messages by mail and webhook: routes, quiet times, retries, escalation | Implemented | A real mail dialog with TLS, against a server written for the tests |
+| Test event through every stage, monitoring that sends without OriSOC | Implemented | |
+| Quality of sources: lost fields, unread lines, volume, silence | Implemented | |
+| Reports as PDF and CSV, on a schedule | Implemented | Notification by mail and webhook |
+| Compliance | Partial | [Evidence behind controls](COMPLIANCE_GUIDE.md), with a start for three frameworks. No statement that you comply. |
 | Cold storage on S3 | Implemented | SeaweedFS |
 | Cold storage on a second disk | Partial | The configuration exists. This variant was not run. |
-| HDFS | Planned | |
+| HDFS | Planned | Current versions of ClickHouse have no supported HDFS disk |
 | Remote collectors over TLS | Implemented | |
 | Several backends, standby detector | Implemented | On one server |
-| ClickHouse cluster, PostgreSQL failover | Planned | |
+| Databases on two servers | Partial | [Built and tested on one computer](HIGH_AVAILABILITY.md). A person decides the failover of PostgreSQL. |
 | Monitoring with Prometheus and Grafana | Implemented | |
 | Encrypted backup and restore | Implemented | |
 | Ansible on Ubuntu 22.04 and 24.04 | Implemented | In system containers. No physical or virtual machine. |
@@ -148,5 +161,6 @@ The milestones of the enhancement request for this version:
 | 5. Unified SOC workspace | Implemented |
 | 6. Documentation, testing and release | Implemented, except the first run of the pipeline on GitHub |
 
-**Next steps**, in this order: real devices and accounts for the most used integrations; single sign-on with a second
-factor; more rules and normalizers; replicated databases; Sigma import.
+**Next steps**, in this order: real devices, accounts, an identity provider and a mail server; a test of the cluster on
+three computers; a real rate for some days; more rules and normalizers from real samples; playbooks and live questions
+to computers.

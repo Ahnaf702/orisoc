@@ -35,7 +35,7 @@ case "${1:-}" in
       compose stop -t 30 "$old"
       [ -z "$(compose ps -q --status running "$old")" ] || fail "$old still runs."
     fi
-    ask "$2" 'SELECT pg_promote(true, 60)' | grep -q t || fail "$2 was not promoted."
+    [ "$(ask "$2" 'SELECT pg_promote(true, 60)')" = t ] || fail "$2 was not promoted."
     echo "$2 takes writes now. Keep $old off until you run: $0 rejoin $old" ;;
   rejoin)
     server "${2:-}"; new=$(other "$2")

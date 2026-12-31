@@ -28,7 +28,8 @@
 {{- add('Docker', read.docker_snap | int == 0, 'no snap package', 'is installed as a snap, which cannot read /opt and /etc. Remove it: sudo snap remove docker') -}}
 {%- set wanted = {'tcp/' ~ orisoc_http_port: 'HTTP', 'tcp/' ~ orisoc_https_port: 'HTTPS', 'tcp/' ~ orisoc_syslog_port: 'syslog',
                   'udp/' ~ orisoc_syslog_port: 'syslog', 'tcp/' ~ orisoc_syslog_tls_port: 'syslog over TLS', 'udp/' ~ orisoc_flow_port: 'NetFlow',
-                  'udp/' ~ orisoc_sflow_port: 'sFlow', 'udp/' ~ orisoc_snmp_trap_port: 'SNMP traps'} -%}
+                  'udp/' ~ orisoc_sflow_port: 'sFlow', 'udp/' ~ orisoc_snmp_trap_port: 'SNMP traps',
+                  'udp/' ~ orisoc_snmp_v3_trap_port: 'SNMP version 3 traps'} -%}
 {%- set taken = wanted.keys() | select('in', read.ports.split()) | list -%}
 {{- add('Ports', not fresh or not taken, 'free' if fresh else 'used by OriSOC', taken | join(', ') ~ ' already used by another program. See: sudo ss -lntup') -}}
 {{- add('orisoc_domain', orisoc_domain is match('^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$') and not orisoc_domain is search('company\\.example$|^localhost$'),

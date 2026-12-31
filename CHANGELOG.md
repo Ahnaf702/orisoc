@@ -1,6 +1,37 @@
 # Changelog
 
-## Unreleased
+## 0.5.0, release candidate
+
+Nothing new is on after the upgrade until somebody sets it. See [Upgrades](docs/UPGRADING.md#from-04), the
+[release notes](docs/RELEASE_NOTES_0_5_0.md) and the [capability matrix](docs/CAPABILITY_MATRIX.md).
+
+**Added**
+
+- Sign-in: a second factor with recovery codes, single sign-on with OpenID Connect, emergency accounts, a list of
+  sessions, an end after idle time, a fresh proof before wide changes, and tokens for other systems.
+- Messages by mail and webhook, with routes, quiet times, retries, a history, and escalation when nobody takes an alert.
+- Alertmanager, a regular test event through every stage, and a call to a service outside while the monitoring works.
+- Health of log sources: lost fields, unread lines, unusual volume, silence.
+- Urgent rules every 10 seconds, the measured delay of each stage, and ATT&CK coverage from the events of today.
+- Proposals for rules: comparison on past events, a trial without alerts, approval by a second person, and take back.
+  Import of a part of Sigma. Narrow exceptions from harmless alerts, with an end.
+- Alternatives of several terms in brackets, in searches and rules.
+- Privacy: every request to a hosted model passes one check. Free text stays inside, and known names become stand-ins.
+- Knowledge: documents of the team with approval, which the assistant finds and cites. A fixed set of 24 questions to
+  compare models.
+- SNMP version 3 traps, and client certificates for web APIs.
+- Public lists of vulnerabilities, matched to installed versions with a confidence. Works from files too.
+- Service levels with working hours and pauses, evidence behind controls with a start for PCI DSS, ISO/IEC 27001 and
+  NIST CSF, evidence packages of a case, and alerts when somebody weakens the protection of OriSOC.
+- Optional: both databases on two servers, with a move from one server, backup, restore and a failover command.
+- `prepare_rollback`, for the way back to 0.4.
+
+**Changed**
+
+- Hosted language models no longer get messages, command lines, web addresses and notes unless the policy says so.
+- Conversations are checked against the present rights of the reader each time.
+
+**From the work after 0.4.0**
 
 - A virtual appliance: an OVA with Ubuntu Server 24.04 and OriSOC installed, for VMware ESXi, Workstation and
   VirtualBox. It makes its own passwords, keys and certificate at its first start. `appliance/build.sh` builds it.

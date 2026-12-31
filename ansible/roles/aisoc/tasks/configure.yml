@@ -79,6 +79,7 @@
       FLOW_PORT: "{{ orisoc_flow_port }}"
       SFLOW_PORT: "{{ orisoc_sflow_port }}"
       SNMP_TRAP_PORT: "{{ orisoc_snmp_trap_port }}"
+      SNMP_V3_TRAP_PORT: "{{ orisoc_snmp_v3_trap_port }}"
       CERTS_DIR: "{{ orisoc_config }}/certs"
       SYSLOG_TLS_CERT: /certs/server.crt
       SYSLOG_TLS_KEY: /certs/server.key
