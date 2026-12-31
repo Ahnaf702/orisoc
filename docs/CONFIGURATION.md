@@ -41,6 +41,7 @@ They are changed in the web app and stored in the databases.
 | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | orisoc_owner, random | Used by migrations, backup and restore only |
 | `POSTGRES_APP_PASSWORD` | random | The account of the services |
 | `POSTGRES_MEMORY` | 1g | Memory limit of the container |
+| `CLICKHOUSE_HOSTS`, `POSTGRES_HOSTS`, `HA_NETWORK` | see the file | Only with `docker-compose.cluster.yml`, for [databases on two servers](HIGH_AVAILABILITY.md) |
 
 The passwords of the two administrators cannot be changed by editing the file, because the databases set
 them only when their volume is new.
@@ -62,6 +63,7 @@ See the [deployment guide](DEPLOYMENT_GUIDE.md#cold-storage).
 |---|---|---|
 | `SYSLOG_BIND`, `SYSLOG_PORT`, `SYSLOG_TLS_PORT` | 127.0.0.1, 5514, 6514 | Address and ports on the server. Ansible uses 0.0.0.0, 514 and 6514. |
 | `FLOW_PORT`, `SFLOW_PORT`, `SNMP_TRAP_PORT` | 2055, 6343, 5162 | UDP ports for NetFlow and IPFIX, sFlow, and SNMP traps. Ansible uses 162 for traps. |
+| `SNMP_V3_TRAP_PORT` | 5163 | UDP port for the input [SNMP version 3 traps](CONNECTOR_CATALOG.md#inputs) |
 | `INPUT_SECRETS_DIR` | ./secrets | A folder per tenant, with a file for each password that an [input](CONNECTOR_CATALOG.md#inputs) uses |
 | `IMPORT_DIR` | ./import | A folder per tenant, with files that the input "Files in a folder" reads |
 | `CREDENTIALS_KEY` | made by init-env.sh | Encrypts passwords and tokens that were typed in the console, for inputs, webhooks and AI providers. Keep a copy outside the server: with another key, they have to be typed again. It is not in the database, and not in a backup unless `orisoc_backup_settings` is on. |
@@ -81,9 +83,13 @@ See the [deployment guide](DEPLOYMENT_GUIDE.md#cold-storage).
 | Setting | Default | Meaning |
 |---|---|---|
 | `DETECTION_INTERVAL_SECONDS` | 60 | Time between two runs |
+| `DETECTION_URGENT_SECONDS` | 10 | The same for [urgent rules](DETECTION_RULE_GUIDE.md#urgent-rules) |
 | `DETECTION_LATENESS_SECONDS` | 300 | Each run looks this much further back |
 | `DETECTION_BACKFILL_HOURS` | 24 | How far back rules look after a start, and for late logs |
 | `ALERT_WEBHOOK_URL`, `ALERT_WEBHOOK_MIN_SEVERITY` | empty, high | See [Notifications](THREAT_INTELLIGENCE_GUIDE.md#notifications) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_CA_FILE` | empty, 587, starttls | The mail server for [messages](ADMIN_GUIDE.md#messages). `SMTP_SECURITY` is `starttls`, `tls` or `none`. |
+| `SMTP_ALLOWED_DOMAINS` | empty | With commas. Mail goes only to these domains. |
+| `CANARY_MINUTES`, `CANARY_CHANNEL` | 0, empty | The [test event](ADMIN_GUIDE.md#the-test-event) that takes the whole way of a real one, and the channel that has to accept a message about it |
 | `BEHAVIOR_INTERVAL_MINUTES`, `BEHAVIOR_HISTORY_DAYS` | 60, 21 | How often, and with how many days, [behavior](AI_ENGINE_DOCUMENTATION.md#behavior-analysis) is compared |
 | `BEHAVIOR_ALERT_SCORE` | 80 | Daily risk from which unusual behavior raises an alert. 101: never. |
 
@@ -107,6 +113,8 @@ See the [incident response guide](INCIDENT_RESPONSE_GUIDE.md#response-actions).
 | `OPENCTI_URL`, `OPENCTI_TOKEN`, `OPENCTI_CA_FILE` | empty | See [OpenCTI](THREAT_INTELLIGENCE_GUIDE.md#opencti) |
 | `OPENCTI_SYNC_MINUTES`, `OPENCTI_MIN_SCORE`, `OPENCTI_MAX_INDICATORS` | 60, 50, 200000 | What is copied, and how often |
 | `VIRUSTOTAL_API_KEY`, `VIRUSTOTAL_REQUESTS_PER_MINUTE`, `VIRUSTOTAL_REQUESTS_PER_DAY` | empty, 4, 500 | See [VirusTotal](THREAT_INTELLIGENCE_GUIDE.md#virustotal) |
+| `CVE_FEED_URL`, `CVE_API_KEY`, `CVE_FEED_HOURS` | empty, empty, 6 | A [list of vulnerabilities](INCIDENT_RESPONSE_GUIDE.md#public-lists-of-vulnerabilities) in the NVD format 2.0, and how often to ask for changes |
+| `EXPLOITED_FEED_URL` | empty | The list of vulnerabilities that attackers are known to use |
 | `INTEL_CACHE_HOURS` | 24 | How long an answer is used again |
 | `INTEL_AUTO_ENRICH` | false | Look up new high and critical alerts |
 | `INTEL_INTERNAL_DOMAINS` | local,lan,internal,corp,home.arpa | Never sent to outside services |
@@ -132,8 +140,10 @@ The three `AI_SHARE_` settings count until somebody saves a policy under AI sett
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `COMPOSE_PROFILES` | empty | `monitoring` starts Prometheus and Grafana |
+| `COMPOSE_PROFILES` | empty | `monitoring` starts Prometheus, Alertmanager and Grafana |
 | `GRAFANA_BIND`, `GRAFANA_PORT` | 127.0.0.1, 3000 | Where Grafana listens |
 | `GRAFANA_ADMIN_PASSWORD` | random | Password of its user `admin`, used on the first start |
+| `MONITORING_EMAIL_TO`, `MONITORING_WEBHOOK_URL` | empty | Where Alertmanager sends [problems of the platform](ADMIN_GUIDE.md#problems-of-the-platform-itself) |
+| `MONITORING_HEARTBEAT_URL` | empty | An address outside that is called every minute. It notices when the whole server is gone. |
 | `METRICS_DAYS` | 30 | How long Prometheus keeps figures |
 | `BACKUP_PASSPHRASE_FILE` | empty | A file with the passphrase for [encrypted backups](BACKUP_RESTORE.md#the-passphrase). Ansible sets it. |

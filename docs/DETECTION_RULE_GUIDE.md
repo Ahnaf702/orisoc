@@ -25,6 +25,14 @@ Alerts are not raised twice.
 
 A log source that stops raises "Log source stopped", if you set a time for it under Log sources.
 
+## Urgent rules
+
+Rules run once a minute. **How often: urgent** makes one run every `DETECTION_URGENT_SECONDS`, 10 as delivered. It is the
+same rule with the same position and the same alerts, and the minutely run still looks for late events. Use it for a
+handful of rules where a minute matters: each run is a query. **Detections → Delay** shows the measured time from the
+event to the collector, to the alert and to the receiver of the message, as median, 95th and 99th percentile with the
+number of measurements. The first stage depends on the clock and the habits of the source.
+
 ## Choose the kind
 
 | Kind | Finds | Example |
@@ -70,6 +78,60 @@ action:connection_denied -src_ip:10.0.0.7 -host:scanner*
 
 **In words.** The console shows each rule as a sentence, and the fields that it needs. If one of these fields is always
 empty in your logs, the rule cannot fire. Compare it with a search such as `source_type:windows -command_line:*`.
+
+**Alternatives of several terms** stand in brackets, with a space around each bracket and OR:
+
+```
+action:process_start ( process:certutil.exe command_line:*urlcache* OR process:bitsadmin.exe )
+action:logon NOT ( user:svc-scan host:scanner01 )
+```
+
+## What a rule can see now
+
+**ATT&CK coverage** shows more than which techniques have a rule:
+
+| State | Meaning |
+|---|---|
+| Live | A rule is on, runs, and gets events with the fields that it needs |
+| Weak | Events arrive, but a field is missing or was lost |
+| Not running | It reports an error or has not run in time |
+| No logs | No event of the last day can match |
+| Off, No rule | |
+
+Click a technique to see each rule, what it reads, which sources feed it, and what is missing.
+
+## Change a rule with a second pair of eyes
+
+**Let another person decide** in the editor makes a proposal instead of a change. Under **Proposals**, a reviewer sees
+both versions on the same events of the last week or month: what stays, what would be new, what would be gone, and
+which alerts that people confirmed as real would be missed. Approving such a change needs an extra word.
+
+1. **Try for 7 days without alerts** runs the proposed rule and only writes its matches down.
+2. **Approve and turn on** needs another person than the author.
+3. **Take back** restores exactly the rule from before. The history keeps every version.
+
+**Exceptions** leave events out of one rule. Each has a reason, an owner and a last day.
+
+**From harmless alerts.** When at least three alerts of a rule were closed as false positives within 30 days and share a
+user, computer or address, OriSOC proposes a narrow exception for 90 days, with the alerts, other explanations, and the
+same comparison. It changes nothing by itself. Results such as "not enough to decide" are no reason for a proposal.
+
+## Import Sigma rules
+
+**Proposals → Import Sigma rules** shows first what each rule would become. Then it makes proposals, which nobody but a
+reviewer can turn on. The original text, author, license, revision and a hash stay with the rule. The same file twice is
+one rule, and a newer revision is a proposed change to it that keeps your name, exceptions and state.
+
+| Part | Supported | Not supported: the rule stays a candidate with the reason |
+|---|---|---|
+| Log source | Process, network, DNS, file, registry, image, web, proxy, firewall, sign-in and antivirus categories; Windows, Linux, AWS, Google Cloud, Azure, Microsoft 365, Okta, GitHub, Kubernetes | Every other category, product or service |
+| Fields | About 50 names have a field here. Others are read from the original record, with a warning. | The path of a parent process, an account with its domain |
+| Modifiers | contains, startswith, endswith, all, windash, cidr, exists, gt, gte, lt, lte | re, base64, base64offset, wide, cased, expand, fieldref |
+| Values | Text, numbers, lists, null, `*` | `?` for one character |
+| Condition | and, or, not, brackets, `1 of`, `all of`, `them` | Counting with a pipe, timeframe, correlation, several conditions |
+
+Look at the warnings: a field that your sources do not send makes a rule that never fires. The coverage page says so
+after it was turned on.
 
 ## Good rules
 

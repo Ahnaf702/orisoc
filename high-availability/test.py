@@ -2,7 +2,7 @@
 other away. Prints what was lost, what came twice, and how long nothing could be written.
 
 Usage, from the folder backend and with its Python packages:
-    python ../high-availability/test.py
+    python ../high-availability/test.py [events] [keepers] [cases]
 """
 
 import json
@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid5
@@ -26,6 +27,8 @@ os.environ |= {
     "CLICKHOUSE_AI_PASSWORD": "ai-1", "CLICKHOUSE_INGEST_PASSWORD": "in-1",
     "POSTGRES_APP_PASSWORD": "app-1", "CLICKHOUSE1_PORT": "38123", "CLICKHOUSE2_PORT": "38124",
     "POSTGRES1_PORT": "35432", "POSTGRES2_PORT": "35433", "CLICKHOUSE_MEMORY": "2g",
+    "CLICKHOUSE_PORT": "8123", "POSTGRES_PORT": "5432",
+    "ANALYTICS_DB": "analytics", "APP_DB": "app",
     "HA_NETWORK": "orisoc-ha-test", "COMPOSE_PROJECT_NAME": "orisoc-ha-test",
 }  # fmt: skip
 
@@ -82,7 +85,7 @@ class Writer(threading.Thread):
 
     def longest_gap(self, since: float) -> float:
         times = [t for t in self.times if t >= since - 1]
-        return round(max((b - a for a, b in zip(times, times[1:], strict=False)), default=0), 1)
+        return round(max((b - a for a, b in pairwise(times)), default=0), 1)
 
     def wait(self, more: int, seconds: float = 120) -> None:
         target, end = self.done + more, time.monotonic() + seconds
@@ -98,11 +101,15 @@ def main() -> int:
         clickhouse_host=f"{address('clickhouse1')},{address('clickhouse2')}",
         postgres_host=f"{address('postgres1')},{address('postgres2')}", clickhouse_replicated=True,
     )  # fmt: skip
-    os.environ |= {"CLICKHOUSE_HOST": settings.clickhouse_host,
-                   "POSTGRES_HOST": settings.postgres_host, "CLICKHOUSE_REPLICATED": "true"}  # fmt: skip
-    assert migrate.main() == 0
-    assert migrate.main() == 0, "a second time changes nothing"
-    ok = events(settings) and keepers(settings) and cases(settings)
+    os.environ["CLICKHOUSE_HOST"] = settings.clickhouse_host
+    os.environ["POSTGRES_HOST"] = settings.postgres_host
+    os.environ["CLICKHOUSE_REPLICATED"] = "true"
+    for _ in range(2):  # a second time changes nothing
+        if migrate.main():
+            return 1
+    parts = {"events": events, "keepers": keepers, "cases": cases}
+    chosen = sys.argv[1:] or list(parts)
+    ok = all(parts[name](settings) for name in chosen)
     print("\n" + "\n".join(f"| {a} | {b} |" for a, b in results))
     return 0 if ok else 1
 
@@ -117,8 +124,11 @@ def events(settings: AdminSettings) -> bool:
         for i in range(size):
             event = {"action": "logon", "category": "authentication", "user": f"u{i}",
                      "message": f"{number}"}  # fmt: skip
-            rows.append(as_list(normalize(event, origin=Origin("HA", "ha", 30), received_at=now,
-                                          event_id=uuid5(NAMES, f"{number}/{i}"), raw="x")))  # fmt: skip
+            name = uuid5(NAMES, f"{number}/{i}")
+            origin = Origin("HA", "ha", 30)
+            rows.append(
+                as_list(normalize(event, origin=origin, received_at=now, event_id=name, raw="x"))
+            )
         db.insert(f"{db.analytics}.security_events", rows, COLUMNS, account="ingest",
                   dedup_token=str(uuid5(NAMES, str(number))))  # fmt: skip
 
@@ -128,13 +138,19 @@ def events(settings: AdminSettings) -> bool:
         at = time.monotonic()
         compose("kill", service)
         writer.wait(60)
-        say(f"{service} killed: longest time without a stored batch, seconds", writer.longest_gap(at))
+        say(
+            f"{service} killed: longest time without a stored batch, seconds",
+            writer.longest_gap(at),
+        )
         compose("up", "-d", "--wait", service)
         writer.wait(40)
         behind = time.monotonic()
         while time.monotonic() - behind < 120 and delay(settings, service):
             time.sleep(0.5)
-        say(f"{service} back: seconds until its copy was complete", round(time.monotonic() - behind, 1))
+        say(
+            f"{service} back: seconds until its copy was complete",
+            round(time.monotonic() - behind, 1),
+        )
     writer.stopped.set()
     writer.join()
     db.close()
@@ -143,7 +159,8 @@ def events(settings: AdminSettings) -> bool:
         one = Database(settings.model_copy(update={"clickhouse_host": host}))
         for _ in range(60):
             total, unique = one.query(
-                f"SELECT count(), uniqExact(event_id) FROM {one.analytics}.security_events").rows[0]
+                f"SELECT count(), uniqExact(event_id) FROM {one.analytics}.security_events"
+            ).rows[0]
             if total >= wanted:
                 break
             time.sleep(1)
@@ -206,7 +223,8 @@ def cases(settings: AdminSettings) -> bool:
     pg = Postgres(pool, "default")
 
     def write(number: int) -> None:
-        pg.run("INSERT INTO cases (id, number, title, created_by) VALUES (%s, %s, 'ha', 'ha') "
+        pg.run("INSERT INTO cases (id, number, title, severity, created_by) "
+               "VALUES (%s, %s, 'ha', 'low', 'ha') "
                "ON CONFLICT DO NOTHING", [uuid5(NAMES, f"case {number}"), number])  # fmt: skip
 
     # Two detectors: one works, also after the failover.

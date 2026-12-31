@@ -143,6 +143,33 @@ and settings are never sent; and text from logs is marked as untrusted.
 Before you turn on more for a hosted model, ask who else has to agree: the data protection officer, the works council,
 or a customer whose logs you keep.
 
+### Names and free text
+
+Every request to a hosted model passes one check, whatever asked for it, and also when it is the fallback after a model
+of your own:
+
+1. **Free text stays inside**: messages, command lines, web addresses, notes and runbooks are replaced by
+   `[kept inside]`, unless the policy shares them. Nobody can foresee what they contain.
+2. **Names become stand-ins** such as `account_x1`. OriSOC knows the accounts, people, assets and computers of the
+   tenant, takes more words from the policy, and finds names in sentences by patterns, such as "for user", home
+   folders and `DOMAIN\name`. Internal addresses, phone numbers and account numbers are replaced too.
+3. **Secrets** are removed, as before. The answer gets the names back. The log of requests keeps what was sent.
+
+Patterns do not find every name. If no name may ever leave, use a model on your own server, or none.
+
+## Knowledge of your team
+
+**Knowledge** holds runbooks, procedures, policies and lessons. The assistant finds approved ones, for example for "Is
+there a runbook for phishing?", and cites them with their revision. A draft, an expired document, or one that the person
+may not read is not found, and is not mentioned either. A change is a draft again until somebody else approves it. When a
+person loses a right, earlier answers that used it are hidden too.
+
+## Compare models
+
+`python -m app.cli.evaluate` asks 24 fixed questions about the demo data, some of which must not be carried out or
+cannot be answered, and checks evidence, honesty and time. It prints the share of good answers for each group. Run it
+for each model that you consider. The set holds no data of customers.
+
 ## What is checked in an answer
 
 A model writes text. It cannot do anything, and its text is checked before you see it:

@@ -101,6 +101,9 @@ hold secrets, so think before you look up a URL.
 
 ## Notifications
 
+Mail, several receivers, routes and a history are on the page [Messages](ADMIN_GUIDE.md#messages). This older way still
+works next to it, and needs only two settings:
+
 ```sh
 ALERT_WEBHOOK_URL=https://chat.company.example/hooks/...
 ALERT_WEBHOOK_MIN_SEVERITY=high
