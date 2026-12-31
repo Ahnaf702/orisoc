@@ -183,6 +183,11 @@ CREATE INDEX canary_runs_recent ON canary_runs (tenant, sent_at DESC);
 
 -- Reviews of detection rules ------------------------------------------------------------------
 
+-- One more result: there was not enough to decide. It is no label for anything.
+ALTER TABLE cases DROP CONSTRAINT cases_resolution_check;
+ALTER TABLE cases ADD CONSTRAINT cases_resolution_check CHECK (resolution IN
+    ('', 'true_positive', 'false_positive', 'benign', 'duplicate', 'inconclusive'));
+
 CREATE TABLE rule_proposals (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant      text NOT NULL DEFAULT current_tenant(),
@@ -202,6 +207,7 @@ CREATE TABLE rule_proposals (
     decided_at  timestamptz,
     decision    text NOT NULL DEFAULT '',
     trial_until timestamptz,
+    trial_from  timestamptz,                            -- evaluated so far
     trial_hits  jsonb NOT NULL DEFAULT '[]'
 );
 CREATE INDEX rule_proposals_recent ON rule_proposals (tenant, created_at DESC);

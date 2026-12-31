@@ -17,7 +17,7 @@ from app.siem.logs import LogSearchService
 from app.siem.schema import SEVERITIES
 
 CaseStatus = Literal["open", "investigating", "contained", "closed"]
-Resolution = Literal["true_positive", "false_positive", "benign", "duplicate"]
+Resolution = Literal["true_positive", "false_positive", "benign", "duplicate", "inconclusive"]
 LEVELS = {1: "tier 1", 2: "tier 2", 3: "incident management"}
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=200)]
 
