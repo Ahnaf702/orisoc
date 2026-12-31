@@ -11,7 +11,7 @@ from uuid import UUID
 
 from app.ai.soc.model import Period
 from app.siem.ioc import extract, refang
-from app.siem.query import QueryError, parse_query
+from app.siem.query import QueryError, parse_query, simple_terms
 from app.siem.rulebook import tactics
 from app.siem.schema import SEVERITIES, clean_ip
 
@@ -295,4 +295,4 @@ def _search_terms(original: str, has_period: bool) -> str:
         terms = parse_query(words)
     except QueryError:
         return ""
-    return words if any(t.field for t in terms) else ""
+    return words if any(t.field for t in simple_terms(terms)) else ""

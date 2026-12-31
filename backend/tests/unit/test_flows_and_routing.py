@@ -243,6 +243,20 @@ EVENT = {"user": "alice", "src_ip": "10.0.5.20", "severity": "high", "dst_port":
     ("command_line:*-enc*", True), ("host:*", True), ("target_user:*", False), ("fields.tag:watch", True),
     ("powershell", True), ("power", False), ("power*", True), ('"ran powershell.exe"', True),
     (r'url:"/a\*b"', True), (r'url:"/a\*c"', False), ("dst_port>=444", False), ("user!=alice", False),
+    ("( user:bob OR host:ws-1 dst_port:443 )", True), ("( user:bob OR host:ws-1 dst_port:80 )", False),
+    ("user:alice NOT ( host:ws-1 dst_port:443 )", False), ("NOT ( host:ws-1 dst_port:80 )", True),
+    ("( user:alice ( dst_port:80 OR dst_port:443 ) OR user:bob )", True), ("alice(", False),
 ])  # fmt: skip
 def test_matcher(query: str, expected: bool) -> None:
     assert compile_query(query)(EVENT) is expected
+
+
+def test_only_the_known_part_of_a_group_is_asked() -> None:
+    from app.siem.matcher import compile_terms
+
+    event, names = {"action": "logon"}, ("action",)
+    assert compile_terms("( action:logon user:bob OR action:logoff )", names)(event)
+    assert not compile_terms("( action:logoff user:bob OR action:dns_query )", names)(event)
+    assert compile_terms("( user:bob OR action:logoff )", names)(event), "user is not known here"
+    assert compile_terms("NOT ( action:logon user:bob )", names)(event)
+    assert not compile_terms("NOT ( action:logon OR action:logoff )", names)(event)

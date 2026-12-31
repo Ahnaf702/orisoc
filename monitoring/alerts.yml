@@ -1,5 +1,5 @@
-# Problems of the platform itself. Prometheus shows them under Alerts. To send them somewhere,
-# add an Alertmanager to prometheus.yml.
+# Problems of the platform itself. Alertmanager sends them to MONITORING_EMAIL_TO and
+# MONITORING_WEBHOOK_URL.
 groups:
   - name: orisoc
     rules:
@@ -52,3 +52,32 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "One in twenty requests takes longer than 5 seconds"}
+      - alert: TestEventMissing
+        expr: orisoc_check_age_seconds > 1800
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "For 30 minutes no test event came through collector, storage, rule and message"}
+      - alert: MessagesWait
+        expr: orisoc_message_waiting_seconds > 1800
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Messages of tenant {{ $labels.tenant }} wait for a receiver"}
+      - alert: MessagesFailed
+        expr: orisoc_messages_failed > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "Messages of tenant {{ $labels.tenant }} were given up. See Admin, Messages"}
+      - alert: SourceProblem
+        expr: orisoc_source_problems > 0
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "Log sources of tenant {{ $labels.tenant }} have a problem: {{ $labels.kind }}"}
+      - alert: CannotTell
+        expr: increase(alertmanager_notifications_failed_total[15m]) > 0
+        labels: {severity: critical}
+        annotations: {summary: "Alertmanager cannot reach its receiver ({{ $labels.integration }})"}
+      # Always on, see monitoring/alertmanager.sh.
+      - alert: Heartbeat
+        expr: vector(1)
+        labels: {severity: none}
+        annotations: {summary: "The monitoring works"}
