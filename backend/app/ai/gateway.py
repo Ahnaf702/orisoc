@@ -223,7 +223,7 @@ class AiGateway:
         self.credentials = credentials
         self.known_names = known_names  # from accounts and logs, which are not in PostgreSQL
         self._transport = transport  # for tests
-        self._outbound = OutboundFilter(self._directory)
+        self.names = OutboundFilter(self._directory)
         self._state = _State()
         self._health: dict[str, _Health] = {}
         self._lock = threading.Lock()
@@ -242,7 +242,7 @@ class AiGateway:
 
     def changed(self) -> None:
         self._state.read_at = 0
-        self._outbound.forget()
+        self.names.forget()
 
     def _read_policy(self) -> AiPolicy:
         row = self.pg.one("SELECT settings, updated_by, updated_at FROM ai_policy")
@@ -365,8 +365,8 @@ class AiGateway:
             return text
         used = used if used is not None else Outbound()
         if policy.hide_names:
-            return self._outbound.hide(text, used, free_text=policy.share_free_text)
-        return text if policy.share_free_text else self._outbound.without_free_text(text)
+            return self.names.hide(text, used, free_text=policy.share_free_text)
+        return text if policy.share_free_text else self.names.without_free_text(text)
 
     def _directory(self) -> dict[str, Iterable[str]]:
         """The names of this tenant: accounts, people, computers and own domains."""

@@ -226,7 +226,6 @@ ALTER TABLE cases
     ADD COLUMN triaged_at      timestamptz,
     ADD COLUMN contained_at    timestamptz,
     ADD COLUMN recovered_at    timestamptz,
-    ADD COLUMN hold            boolean NOT NULL DEFAULT false,  -- evidence hold: not deleted
     ADD COLUMN overdue_told    text[] NOT NULL DEFAULT '{}';    -- targets that somebody was told about
 
 -- Time that does not count, such as waiting for somebody outside.

@@ -40,6 +40,8 @@ from app.siem.proposals import ProposalService
 from app.siem.quality import QualityService
 from app.siem.reports import ReportService
 from app.siem.retro import match_history
+from app.siem.self_watch import watch
+from app.siem.service_levels import ServiceLevelService
 from app.siem.vulnerabilities import VulnerabilityService
 
 logger = logging.getLogger("detector")
@@ -87,6 +89,7 @@ class Worker:
         self.delivery = DeliveryService(pg, settings)
         self.quality = QualityService(pg, db, self.delivery)
         self.canary = Canary(pg, db, settings, self.delivery)
+        self.service_levels = ServiceLevelService(pg, self.delivery)
         self.vulnerabilities = VulnerabilityService(pg, settings)
         self._cve_at = 0.0
         self.proposals = ProposalService(pg, db, self.engine, self.engine.alerts)
@@ -142,6 +145,8 @@ class Worker:
             self._cve_at = now
             self._try("vulnerability_lists", self.vulnerabilities.refresh)
         self._try("escalation", self._escalate)
+        self._try("late_cases", self.service_levels.tell_overdue)
+        self._try("self_watch", lambda: self._follow_up(watch(self.db, self.engine.alerts)))
         if self._due(self._trial_at, now, 5):
             self._trial_at = now
             self._try("rule_trials", self.proposals.run_trials)
