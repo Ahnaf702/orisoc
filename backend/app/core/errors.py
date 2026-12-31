@@ -28,6 +28,20 @@ class ForbiddenError(AppError):
     code = "forbidden"
 
 
+class SecondFactorError(AuthenticationError):
+    """The password is right, and a code is still missing."""
+
+    code = "second_factor_required"
+
+
+class EnrollmentError(ForbiddenError):
+    code = "second_factor_setup_required"
+
+
+class ProofError(ForbiddenError):
+    code = "proof_required"
+
+
 class NotFoundError(AppError):
     status_code = 404
     code = "not_found"

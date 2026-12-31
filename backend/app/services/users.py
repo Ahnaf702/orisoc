@@ -178,7 +178,9 @@ class UserService:
             found = found | {"tenants:manage"}
         return found
 
-    def _check_role(self, role: str, tenant: str, granted_by: frozenset[Permission] | None) -> None:
+    def check_role(
+        self, role: str, tenant: str, granted_by: frozenset[Permission] | None = None
+    ) -> None:
         known = ROLE_PERMISSIONS | self._custom_roles(tenant)
         if role not in known:
             raise BadRequestError(f"There is no role named {role}.")
@@ -197,7 +199,7 @@ class UserService:
         self, data: UserCreate, tenant: str = DEFAULT,
         granted_by: frozenset[Permission] | None = None,
     ) -> User:  # fmt: skip
-        self._check_role(data.role, tenant, granted_by)
+        self.check_role(data.role, tenant, granted_by)
         password_hash = self._hash(data.password)
         now = datetime.now(UTC)
         with self._lock:
@@ -216,7 +218,7 @@ class UserService:
         granted_by: frozenset[Permission] | None = None,
     ) -> User:  # fmt: skip
         if data.role:
-            self._check_role(data.role, tenant, granted_by)
+            self.check_role(data.role, tenant, granted_by)
         password_hash = self._hash(data.password) if data.password else None
         with self._lock:
             user = self.by_id(user_id)
@@ -243,6 +245,21 @@ class UserService:
             updated = user.model_copy(update={**changes, "updated_at": datetime.now(UTC)})
             self._write(updated)
         return updated.public()
+
+    def create_external(self, email: str, name: str, role: str, tenant: str) -> StoredUser:
+        """An account that only the identity provider can open: its password matches nothing."""
+        self.check_role(role, tenant)
+        now = datetime.now(UTC)
+        with self._lock:
+            if self.by_email(email):
+                raise ConflictError("A user with this email already exists.")
+            user = StoredUser(
+                id=uuid4(), email=email, display_name=name[:80] or email, role=role, tenant=tenant,
+                is_active=True, created_at=now, updated_at=now, token_version=1,
+                password_hash="!",  # noqa: S106  # not a hash, so nothing matches
+            )  # fmt: skip
+            self._write(user)
+        return user
 
     def _active_admins(self, tenant: str) -> int:
         where = "role = 'admin' AND is_active = true AND tenant = {t:String}"
@@ -273,12 +290,12 @@ class UserService:
             return None
         return user if user and user.is_active else None
 
-    def issue_token(self, user: StoredUser) -> tuple[str, datetime]:
+    def issue_token(self, user: StoredUser, session: str = "") -> tuple[str, datetime]:
         now = datetime.now(UTC)
         expires = now + timedelta(minutes=self.settings.access_token_minutes)
         token = jwt.encode(
             {"iss": ISSUER, "sub": str(user.id), "ver": user.token_version, "jti": uuid4().hex,
-             "iat": now, "exp": expires},
+             "iat": now, "exp": expires, **({"ses": session} if session else {})},
             self.settings.jwt_secret.get_secret_value(),
             algorithm=ALGORITHM,
         )  # fmt: skip
@@ -295,11 +312,18 @@ class UserService:
         return claims
 
     def authenticate(self, token: str) -> User:
+        return self.authenticate_session(token)[0]
+
+    def authenticate_session(self, token: str) -> tuple[User, str]:
+        """The account, and the id of its session. Tokens of version 0.4 have no session."""
         claims = self._claims(token)
+        return self._account(claims).public(), str(claims.get("ses", ""))
+
+    def _account(self, claims: dict[str, Any]) -> StoredUser:
         jti = str(claims["jti"])
         cached = self._sessions.get(jti)
         if cached and time.monotonic() - cached[0] < self.CACHE_SECONDS:
-            return cached[1].public()
+            return cached[1]
         ended = AuthenticationError("Your session has ended. Sign in again.")
         try:
             user = self.by_id(UUID(str(claims["sub"])))
@@ -310,7 +334,7 @@ class UserService:
         if len(self._sessions) > 5000:
             self._sessions.clear()
         self._sessions[jti] = (time.monotonic(), user)
-        return user.public()
+        return user
 
     def _is_revoked(self, jti: str) -> bool:
         result = self.db.query(

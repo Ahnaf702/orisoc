@@ -15,6 +15,8 @@ export interface Session {
   permissions: string[];
   tenant?: { slug: string; name: string };
   tenants?: { slug: string; name: string }[];
+  /** A second factor has to be set up before anything else works. */
+  must_enroll?: boolean;
 }
 
 export const DIMENSIONS = [

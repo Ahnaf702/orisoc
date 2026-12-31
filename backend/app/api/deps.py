@@ -15,7 +15,7 @@ from app.ai.soc.service import SocAssistant
 from app.ai.soc.tools import Services as ToolServices
 from app.core.clickhouse import Database
 from app.core.config import Settings
-from app.core.errors import AuthenticationError, ForbiddenError
+from app.core.errors import AuthenticationError, EnrollmentError, ForbiddenError, ProofError
 from app.core.postgres import Postgres, open_pool
 from app.core.tenants import DEFAULT, RateLimit, TenantService, scoped
 from app.services.audit import AuditService, Outcome
@@ -23,9 +23,12 @@ from app.services.credentials import CredentialService
 from app.services.dashboards import DashboardService
 from app.services.event_schemas import SchemaRegistry
 from app.services.explorer import ExplorerService
+from app.services.factors import FactorService
 from app.services.ingestion import IngestionService
 from app.services.roles import RoleService
 from app.services.saved_views import SavedViewService
+from app.services.sign_in import SignedIn, SignInService
+from app.services.sso import SsoService
 from app.services.users import Permission, User, UserService
 from app.siem.alerts import AlertService
 from app.siem.assets import AssetService
@@ -108,6 +111,12 @@ class Platform:
         self.tenants = TenantService(self.control)
         self._role_cache: dict[str, tuple[float, dict[str, frozenset[Permission]]]] = {}
         self.users = UserService(self.control, settings, self._custom_roles)
+        self.sign_in = SignInService(self.pool, self.users)
+        self.factors = FactorService(self.pool, settings.credentials_key)
+        self.sso = SsoService(
+            self.pool, self.users, self.sign_in, settings.credentials_key, settings.public_url,
+            strict=settings.app_env == "production",
+        )  # fmt: skip
         self._services: dict[str, Services] = {}
         # Answers of the assistant, which can take minutes with a slow model.
         self.workers = ThreadPoolExecutor(8, thread_name_prefix="assistant")
@@ -124,6 +133,7 @@ class Platform:
     def roles_changed(self) -> None:
         self._role_cache.clear()
         self.users.forget_sessions()
+        self.sign_in.forget()
 
     def services(self, slug: str) -> Services:
         tenant = self.tenants.by_slug().get(slug)
@@ -250,13 +260,21 @@ def read_token(request: Request) -> str:
     return token
 
 
-def current_user(request: Request, services: ServicesDep) -> User:
+def signed_in(request: Request, services: ServicesDep) -> SignedIn:
+    """Who this is, also when a second factor still has to be set up."""
     token = read_token(request)
     if not token:
         raise AuthenticationError("Sign in to continue.")
-    user = services.users.authenticate(token)
-    request.state.user_id = str(user.id)
-    return user
+    who = services.platform.sign_in.check(token)
+    request.state.user_id = str(who.user.id)
+    return who
+
+
+SignedInDep = Annotated[SignedIn, Depends(signed_in)]
+
+
+def current_user(who: SignedInDep) -> User:
+    return who.user
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
@@ -271,6 +289,7 @@ class Context:
         self.user = user
         self.ip = client_ip(request)
         self.permissions: frozenset[Permission] = frozenset()
+        self.who: SignedIn | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -287,14 +306,18 @@ class Context:
         )  # fmt: skip
 
 
-def require(permission: Permission) -> Callable[..., Context]:
+def require(permission: Permission, *, proof: bool = False) -> Callable[..., Context]:
+    """A right, and for changes with wide effects also a fresh proof of identity, when the policy
+    of the tenant asks for one."""
+
     def dependency(
-        request: Request, control: ServicesDep, user: CurrentUser,
+        request: Request, control: ServicesDep, who: SignedInDep,
         x_orisoc_tenant: Annotated[str, Header(max_length=20)] = "",
         x_vigitara_tenant: Annotated[str, Header(max_length=20, include_in_schema=False)] = "",
     ) -> Context:  # fmt: skip
-        permissions = control.users.permissions(user)
-        slug = user.tenant
+        user, permissions, slug = who.user, who.permissions, who.user.tenant
+        if who.must_enroll:
+            raise EnrollmentError("Set up a second factor first. Your role needs one.")
         wanted = x_orisoc_tenant or x_vigitara_tenant  # the old name of the header still works
         if wanted and wanted != slug:
             if "tenants:manage" not in permissions:
@@ -304,11 +327,13 @@ def require(permission: Permission) -> Callable[..., Context]:
                 raise ForbiddenError("You can only open your own tenant.")
             slug = wanted
         context = Context(request, control.platform.services(slug), user)
-        context.permissions = permissions
+        context.permissions, context.who = permissions, who
         if permission not in permissions:
             context.audit("access.denied", resource=request.url.path, outcome="denied",
                           permission=permission)  # fmt: skip
             raise ForbiddenError("Your role does not allow this.")
+        if proof and who.needs_proof():
+            raise ProofError("Confirm that it is you before you change this.")
         return context
 
     return dependency
