@@ -187,3 +187,40 @@ def test_version_0_4_can_read_rules_that_use_nothing_new(services: Services) -> 
     assert rows
     for (definition,) in rows:
         assert not {"evaluation", "origin", "exceptions"} & set(json.loads(definition))
+
+
+def test_rules_can_be_made_readable_for_the_version_before(
+    client: TestClient, as_admin: Headers, services: Services
+) -> None:
+    from app.cli.prepare_rollback import prepare
+
+    plain = {"type": "threshold", "query": "user:a", "threshold": 1}
+    exception = {"query": "user:b", "reason": "Test", "owner": "me@x.example",
+                 "expires": "2099-01-01"}  # fmt: skip
+    made = {
+        "change": rule(client, as_admin, logic=plain),
+        "turn off": rule(client, as_admin, logic=plain, exceptions=[exception]),
+        "remove": rule(client, as_admin, logic={**plain, "query": "( user:a OR host:b )"}),
+        "keep": rule(client, as_admin, logic=plain, evaluation="scheduled"),
+    }  # fmt: skip
+    mine = {r["id"]: what for what, r in made.items()}
+
+    def found(*, really: bool) -> dict[str, str]:
+        return {mine[i["rule"]["id"]]: i["what"] for i in prepare(services.rules, really=really)
+                if i["rule"]["id"] in mine}  # fmt: skip
+
+    wanted = {"change": "change", "turn off": "turn off", "remove": "remove"}
+    assert found(really=False) == wanted
+    assert found(really=True) == wanted
+    assert found(really=True) == {}
+    left = {mine[str(r.id)]: r for r in services.rules.all() if str(r.id) in mine}
+    assert set(left) == {"change", "turn off", "keep"}
+    assert left["change"].is_enabled
+    assert not left["turn off"].is_enabled
+    rows = services.db.query(
+        f"SELECT definition FROM {services.db.app}.detection_rules FINAL WHERE is_deleted = false",
+        account="rw").rows  # fmt: skip
+    for (definition,) in rows:
+        assert not {"evaluation", "origin", "exceptions"} & set(json.loads(definition))
+    for r in left.values():
+        client.delete(f"{API}/detections/{r.id}", headers=as_admin)

@@ -1,0 +1,126 @@
+# The databases of OriSOC, each on two servers, and three keepers that coordinate ClickHouse.
+# Optional: one server is the default. Read docs/HIGH_AVAILABILITY.md before you use it.
+#
+#   docker compose -f high-availability/compose.yml up -d
+#
+# On one computer this shows how it works, and the tests use it like this. It protects only when
+# the services run on different computers that share the network "cluster", for example with an
+# overlay network: clickhouse1, postgres1 and keeper1 on the first, clickhouse2, postgres2 and
+# keeper2 on the second, and keeper3 on a third.
+name: orisoc-ha
+
+x-clickhouse: &clickhouse
+  image: clickhouse/clickhouse-server:26.8
+  networks: [cluster]
+  mem_limit: ${CLICKHOUSE_MEMORY:-4g}
+  ulimits: {nofile: {soft: 262144, hard: 262144}}
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
+    interval: 5s
+    timeout: 3s
+    retries: 60
+  depends_on: [keeper1, keeper2, keeper3]
+  restart: unless-stopped
+
+x-clickhouse-environment: &clickhouse-environment
+  CLICKHOUSE_USER: ${CLICKHOUSE_ADMIN_USER:-ch_admin}
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:?Create .env first}
+  CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+  CLUSTER_SECRET: ${CLUSTER_SECRET:?Set CLUSTER_SECRET, for example with openssl rand -hex 32}
+
+x-keeper: &keeper
+  image: clickhouse/clickhouse-keeper:26.8
+  networks: [cluster]
+  mem_limit: 512m
+  restart: unless-stopped
+
+x-postgres: &postgres
+  image: postgres:18-alpine
+  networks: [cluster]
+  entrypoint: ["/bin/bash", "/start.sh"]
+  mem_limit: 1g
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -q -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+    interval: 5s
+    timeout: 3s
+    retries: 60
+  restart: unless-stopped
+
+x-postgres-environment: &postgres-environment
+  POSTGRES_DB: ${POSTGRES_DB:-orisoc}
+  POSTGRES_USER: ${POSTGRES_ADMIN_USER:-orisoc_owner}
+  POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Create .env first}
+  REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?Set REPLICATION_PASSWORD}
+
+services:
+  clickhouse1:
+    <<: *clickhouse
+    environment: {<<: *clickhouse-environment, REPLICA: clickhouse1}
+    volumes:
+      - clickhouse1:/var/lib/clickhouse
+      - ./cluster.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ../clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
+      - ../clickhouse/config/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
+      - ../clickhouse/config/metrics.xml:/etc/clickhouse-server/config.d/metrics.xml:ro
+    ports: ["${HA_BIND:-127.0.0.1}:${CLICKHOUSE1_PORT:-18123}:8123"]
+  clickhouse2:
+    <<: *clickhouse
+    environment: {<<: *clickhouse-environment, REPLICA: clickhouse2}
+    volumes:
+      - clickhouse2:/var/lib/clickhouse
+      - ./cluster.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ../clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
+      - ../clickhouse/config/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
+      - ../clickhouse/config/metrics.xml:/etc/clickhouse-server/config.d/metrics.xml:ro
+    ports: ["${HA_BIND:-127.0.0.1}:${CLICKHOUSE2_PORT:-28123}:8123"]
+
+  keeper1:
+    <<: *keeper
+    environment: {KEEPER_ID: "1"}
+    volumes:
+      - keeper1:/var/lib/clickhouse-keeper
+      - ./keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+  keeper2:
+    <<: *keeper
+    environment: {KEEPER_ID: "2"}
+    volumes:
+      - keeper2:/var/lib/clickhouse-keeper
+      - ./keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+  keeper3:
+    <<: *keeper
+    environment: {KEEPER_ID: "3"}
+    volumes:
+      - keeper3:/var/lib/clickhouse-keeper
+      - ./keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+
+  postgres1:
+    <<: *postgres
+    hostname: postgres1
+    environment: {<<: *postgres-environment, ROLE: primary, PRIMARY: postgres2}
+    volumes:
+      - postgres1:/var/lib/postgresql
+      - ./postgres.sh:/start.sh:ro
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-replication.sh:ro
+    ports: ["${HA_BIND:-127.0.0.1}:${POSTGRES1_PORT:-15432}:5432"]
+  postgres2:
+    <<: *postgres
+    hostname: postgres2
+    environment: {<<: *postgres-environment, ROLE: standby, PRIMARY: postgres1}
+    volumes:
+      - postgres2:/var/lib/postgresql
+      - ./postgres.sh:/start.sh:ro
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-replication.sh:ro
+    ports: ["${HA_BIND:-127.0.0.1}:${POSTGRES2_PORT:-25432}:5432"]
+
+networks:
+  cluster:
+    name: ${HA_NETWORK:-orisoc-cluster}
+
+volumes:
+  clickhouse1:
+  clickhouse2:
+  keeper1:
+  keeper2:
+  keeper3:
+  postgres1:
+  postgres2:

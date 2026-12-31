@@ -15,10 +15,12 @@ import {
   type Analysis, type Case, type CaseDetail as Detail, type CaseStatus, type Evidence,
 } from "../../soc";
 import { CaseState } from "./Cases";
+import { CaseTimers } from "./ServiceLevels";
 
 const ACTIVITY: Record<string, string> = {
   created: "Case opened", alert: "Alert added", alert_removed: "Alert removed", evidence: "Evidence kept", note: "Note",
   status: "Status changed", closed: "Closed", assignee: "Assigned", escalation: "Escalated", analysis: "Analysis written",
+  step: "Step reached", pause: "Paused", resume: "Goes on",
   response: "Response action", severity: "Severity changed", title: "Title changed", description: "Description changed",
 };
 
@@ -186,7 +188,11 @@ export default function CaseDetail() {
           {canAsk && <button type="button" onClick={() => go(`/assistant?case=${item.id}`)}>Ask the assistant</button>}
           <ActionButton caseId={item.id} suggested={attacker ? { kind: "block_ip", target: attacker } : undefined} />
           {canReport && (
-            <button type="button" disabled={report.isPending} onClick={() => report.mutate()}>{report.isPending ? "Writing" : "Write report"}</button>
+            <>
+              <button type="button" disabled={report.isPending} onClick={() => report.mutate()}>{report.isPending ? "Writing" : "Write report"}</button>
+              <DownloadButton path={`/cases/${item.id}/package`} name={`case-${item.number}.zip`}>Evidence package</DownloadButton>
+              <DownloadButton path={`/cases/${item.id}/package?redact=true`} name={`case-${item.number}-redacted.zip`}>Without names</DownloadButton>
+            </>
           )}
         </div>
       </header>
@@ -213,6 +219,7 @@ export default function CaseDetail() {
               {item.closing_note && <p className="prose"><strong>{item.resolution ? RESOLUTIONS[item.resolution] : "Closed"}.</strong> {item.closing_note}</p>}
             </Panel>
           )}
+          <CaseTimers id={item.id} isClosed={item.status === "closed"} />
           <Panel title="What happened" className="flush">
             {timeline.length === 0 ? <Empty>Add alerts or events to see the order of things.</Empty> : (
               <ol className="timeline">

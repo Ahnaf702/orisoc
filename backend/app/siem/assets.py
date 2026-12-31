@@ -130,7 +130,8 @@ FROM assets a
 LEFT JOIN (SELECT asset_id, count(*) AS n FROM asset_software GROUP BY asset_id) s
        ON s.asset_id = a.id
 LEFT JOIN (SELECT asset_id, count(*) AS open, count(*) FILTER (WHERE exploited) AS exploited,
-                  max(cvss) AS cvss FROM asset_vulnerabilities WHERE status = 'open'
+                  max(cvss) AS cvss FROM asset_vulnerabilities
+                  WHERE status = 'open' AND confidence >= 50
            GROUP BY asset_id) v ON v.asset_id = a.id
 """
 
@@ -276,7 +277,8 @@ class AssetService:
         """The asset that an event is about, found by name or address."""
         return self.pg.one(
             "SELECT a.id, a.name, a.criticality, EXISTS (SELECT 1 FROM asset_vulnerabilities v "
-            "WHERE v.asset_id = a.id AND v.exploited AND v.status = 'open') AS exploited "
+            "WHERE v.asset_id = a.id AND v.exploited AND v.status = 'open' "
+            "AND v.confidence >= 50) AS exploited "
             "FROM assets a WHERE a.name = %(host)s OR a.name = split_part(%(host)s, '.', 1) "
             "OR a.ip_addresses && %(ips)s ORDER BY a.name = %(host)s DESC, a.criticality DESC "
             "LIMIT 1",
@@ -289,11 +291,14 @@ class AssetService:
             "SELECT count(*) AS assets, count(*) FILTER (WHERE NOT is_confirmed) AS unconfirmed, "
             "count(*) FILTER (WHERE environment = 'ot') AS ot, "
             "count(*) FILTER (WHERE owner = '' AND is_confirmed) AS without_owner, "
-            "(SELECT count(*) FROM asset_vulnerabilities WHERE status = 'open') "
+            "(SELECT count(*) FROM asset_vulnerabilities "
+            "WHERE status = 'open' AND confidence >= 50) "
             "AS vulnerabilities, "
-            "(SELECT count(*) FROM asset_vulnerabilities WHERE status = 'open' AND exploited) "
+            "(SELECT count(*) FROM asset_vulnerabilities WHERE status = 'open' AND exploited "
+            "AND confidence >= 50) "
             "AS exploited, (SELECT count(DISTINCT asset_id) FROM asset_vulnerabilities "
-            "WHERE status = 'open' AND cvss >= 9) AS critical_assets FROM assets"
+            "WHERE status = 'open' AND cvss >= 9 AND confidence >= 50) AS critical_assets "
+            "FROM assets"
         )
         return dict(row or {})
 

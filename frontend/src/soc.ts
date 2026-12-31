@@ -9,6 +9,7 @@ export const CASE_LABELS: Record<CaseStatus, string> = {
 };
 export const RESOLUTIONS = {
   true_positive: "Real incident", false_positive: "False positive", benign: "Real but harmless", duplicate: "Duplicate",
+  inconclusive: "Not enough to decide",
 } as const;
 export const LEVELS: Record<number, string> = { 1: "Tier 1", 2: "Tier 2", 3: "Incident management" };
 
@@ -160,7 +161,7 @@ export interface AssetDetail {
   software: { name: string; version: string; vendor: string; seen_at: string }[];
   vulnerabilities: {
     cve: string; title: string; cvss: number | null; exploited: boolean; status: "open" | "accepted" | "fixed";
-    source: string; found_at: string; fixed_at: string | null;
+    source: string; found_at: string; fixed_at: string | null; origin: "scanner" | "inferred"; confidence: number; evidence: string;
   }[];
   depends_on: { id: string; name: string; note: string }[];
   used_by: { id: string; name: string; note: string }[];

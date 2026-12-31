@@ -88,12 +88,12 @@ export default function AssetDetail() {
         <div className="stack">
           {alerts.data && alerts.data.alerts.length > 0 && <Panel title="Open alerts" className="flush"><AlertTable alerts={alerts.data.alerts} compact /></Panel>}
           <Panel title="Vulnerabilities" className="flush">
-            <Rows head={["CVE", "What", "CVSS", "State", "Found"]} numeric={[2]} empty="No scan has reported a vulnerability."
+            <Rows head={["CVE", "What", "CVSS", "State", "Found"]} numeric={[2]} empty="Neither a scanner nor the installed versions point to a vulnerability."
               rows={vulnerabilities.map((v) => ({
                 key: v.cve,
                 cells: [
                   v.cve.startsWith("CVE-") ? <a key="c" href={`https://nvd.nist.gov/vuln/detail/${v.cve}`} target="_blank" rel="noreferrer">{v.cve}</a> : v.cve,
-                  <span key="t" className="wrap-text">{v.title}{v.exploited && <span className="tag">Used by attackers</span>}</span>,
+                  <span key="t" className="wrap-text">{v.title}{v.exploited && <span className="tag">Used by attackers</span>}{v.origin === "inferred" && <span className="sub wrap-text">Not seen by a scanner, {v.confidence}% sure. {v.evidence}</span>}</span>,
                   v.cvss ?? "",
                   canWork && v.status !== "fixed" ? (
                     <select key="s" aria-label={`State of ${v.cve}`} value={v.status} onChange={(e) => mark.mutate({ cve: v.cve, status: e.target.value })}>

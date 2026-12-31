@@ -170,8 +170,8 @@ def test_a_package_can_be_checked_and_redacted(
     case = client.post(f"{API}/cases", headers=as_analyst, json={
         "title": "Export by olivia.haque", "alert_ids": [str(alert.id)]}).json()  # fmt: skip
     path = f"{API}/cases/{case['id']}/package"
-    assert client.post(path, headers=as_viewer).status_code == 403
-    made = client.post(path, headers=as_analyst)
+    assert client.get(path, headers=as_viewer).status_code == 403
+    made = client.get(path, headers=as_analyst)
     assert made.status_code == 200, made.text
 
     def unpack(data: bytes) -> dict[str, bytes]:
@@ -194,7 +194,7 @@ def test_a_package_can_be_checked_and_redacted(
     assert entry["details"]["summary"]["sums_sha256"] == total
 
     hidden = b"".join(
-        unpack(client.post(f"{path}?redact=true", headers=as_analyst).content).values()
+        unpack(client.get(f"{path}?redact=true", headers=as_analyst).content).values()
     )
     for name in (b"olivia", b"haque", b"fin-db-77", b"10.66.1.9"):
         assert name not in hidden.lower()
