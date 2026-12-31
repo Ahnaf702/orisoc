@@ -30,6 +30,10 @@
           ansible.builtin.include_role:
             name: aisoc
             tasks_from: configure
+        # A new version can bring a new port, so this comes before the start.
+        - name: Limit who can connect
+          ansible.builtin.include_role:
+            name: firewall
         - name: Deploy
           ansible.builtin.include_tasks: tasks/deploy.yml
         - name: Check the new version
