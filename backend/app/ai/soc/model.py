@@ -8,7 +8,16 @@ from pydantic import BaseModel, Field
 
 StatementKind = Literal["fact", "hypothesis", "advice", "limit"]
 EvidenceKind = Literal[
-    "events", "alert", "case", "chain", "asset", "indicator", "rule", "source", "table"
+    "events",
+    "alert",
+    "case",
+    "chain",
+    "asset",
+    "indicator",
+    "rule",
+    "source",
+    "table",
+    "document",
 ]
 
 
@@ -37,6 +46,7 @@ class Evidence(BaseModel):
     start: datetime | None = None
     end: datetime | None = None
     link: str = ""  # a page of the console
+    needs: str = ""  # a right for this alone, next to those of the tool
     columns: list[str] = []
     rows: list[list[Any]] = []
 

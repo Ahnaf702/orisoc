@@ -223,7 +223,9 @@ export interface Policy {
   share_aggregates: boolean;
   share_alerts: boolean;
   share_events: boolean;
+  share_free_text: boolean;
   hide_names: boolean;
+  protected_words: string[];
   hidden_fields: string[];
   patterns: string[];
   max_requests_per_hour: number;

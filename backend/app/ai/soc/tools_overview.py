@@ -32,7 +32,31 @@ class CoverageArgs(Args):
     tactic: str = Field(default="", max_length=40)
 
 
+class GuideArgs(Args):
+    topic: str = Field(max_length=300, description="what the document should be about")
+
+
 class OverviewTools(Base):
+    @tool("Search runbooks", "Finds approved runbooks, procedures, policies and lessons of the "
+          "organization.", "cases:read")  # fmt: skip
+    def search_documents(self, run: Run, a: GuideArgs) -> None:
+        found = self.s.documents.search(a.topic, run.permissions)
+        for item in found:
+            ref = run.add(Evidence(
+                kind="document", title=item.title, text=item.text[:1500], needs=item.needs,
+                link=f"/knowledge?id={item.id}", last_seen=item.updated_at,
+            ))  # fmt: skip
+            run.fact(f"The {item.kind} \u201c{item.title}\u201d, revision {item.revision} of "
+                     f"{item.owner}, covers this.", ref)  # fmt: skip
+        if found:
+            run.headline(f"{len(found)} approved documents fit: "
+                         f"{', '.join(i.title for i in found[:3])}.")  # fmt: skip
+            run.limit("Documents describe what people should do. Nothing in them was carried out.")
+        else:
+            run.headline("No approved document fits.")
+            run.limit("Drafts, expired documents and documents that you may not read are left "
+                      "out.")  # fmt: skip
+
     @tool("Assess the posture", "One figure for the state of security, with its reasons.",
           "soc:read")  # fmt: skip
     def posture(self, run: Run, a: Args) -> None:

@@ -169,7 +169,7 @@ describe("integrations", () => {
 
 describe("AI settings", () => {
   const policy = {
-    use_models: true, allow_external: true, share_aggregates: false, share_alerts: false, share_events: false, hide_names: true, hidden_fields: [], patterns: [],
+    use_models: true, allow_external: true, share_aggregates: false, share_alerts: false, share_events: false, share_free_text: false, hide_names: true, protected_words: [], hidden_fields: [], patterns: [],
     max_requests_per_hour: 0, max_tokens_per_day: 0, keep_log_days: 90, keep_conversations_days: 90, updated_by: "", updated_at: null, is_default: true,
   };
   it("changes what may leave", async () => {

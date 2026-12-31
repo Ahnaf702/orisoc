@@ -79,8 +79,9 @@ class SocAssistant:
         started = time.perf_counter()
         subject = subject or Subject()
         reading = read(question)
-        run = Run(now=reading.now, subject=subject.model_copy(deep=True, update={
-            "alert_ids": [], "query": "", "start": None, "end": None}))  # fmt: skip
+        before: dict[str, Any] = {"alert_ids": [], "query": "", "start": None, "end": None}
+        run = Run(now=reading.now, permissions=asker.permissions,
+                  subject=subject.model_copy(deep=True, update=before))  # fmt: skip
         answer = Answer(status="working", question=question)
         self._find_names(reading, run)
         self._find_id(reading, subject)
@@ -459,6 +460,8 @@ def _arguments(tool: Tool, given: dict[str, Any]) -> BaseModel:
 
 
 def _still_allowed(answer: Answer, permissions: frozenset[str]) -> bool:
+    if any(e.needs and e.needs not in permissions for e in answer.evidence):
+        return False
     used = {s.tool for s in answer.steps if not s.error and s.tool in TOOLS}
     return all(p in permissions for tool in used for p in TOOLS[tool].permissions)
 

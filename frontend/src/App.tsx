@@ -34,6 +34,7 @@ const AssetDetail = lazy(() => import("./pages/security/AssetDetail"));
 const Response = lazy(() => import("./pages/security/Response"));
 const SocAssistant = lazy(() => import("./pages/security/SocAssistant"));
 const Integrations = lazy(() => import("./pages/security/Integrations"));
+const Knowledge = lazy(() => import("./pages/security/Knowledge"));
 const Chains = lazy(() => import("./pages/security/Chains"));
 const ChainPage = lazy(() => import("./pages/security/Chains").then((m) => ({ default: m.ChainPage })));
 const AiSettings = lazy(() => import("./pages/AiSettings"));
@@ -49,6 +50,7 @@ const PAGES = [
   { path: "/hunting", label: "Hunting", group: "Investigate", needs: "logs:read", page: Hunting },
   { path: "/behavior", label: "Behavior", group: "Investigate", needs: "behavior:read", page: Behavior },
   { path: "/network", label: "Network", group: "Investigate", needs: "logs:read", page: Network },
+  { path: "/knowledge", label: "Knowledge", group: "Investigate", needs: "cases:read", page: Knowledge },
   { path: "/ask", label: "Questions as SQL", group: "Analytics", needs: "assistant:use", page: Assistant },
   { path: "/detections", label: "Detections", group: "Protect", needs: "detections:read", page: Detections },
   { path: "/intel", label: "Threat intelligence", group: "Protect", needs: "intel:read", page: Intel },

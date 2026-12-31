@@ -15,6 +15,7 @@ from app.ai.assistant import AskRequest, AskResponse
 from app.ai.soc.model import EventRef, Evidence, Period
 from app.ai.soc.run import Run, tool
 from app.core.errors import BadRequestError
+from app.services.documents import DocumentService
 from app.services.semantic import TimeRange
 from app.siem.alerts import AlertService
 from app.siem.assets import AssetService
@@ -118,6 +119,7 @@ class Services:
     soc: SocService
     posture: Callable[[], Posture]
     integrations: Callable[[], list[Any]]
+    documents: DocumentService
     ask: Callable[[AskRequest], AskResponse]
 
 

@@ -21,6 +21,7 @@ from app.core.tenants import DEFAULT, RateLimit, TenantService, scoped
 from app.services.audit import AuditService, Outcome
 from app.services.credentials import CredentialService
 from app.services.dashboards import DashboardService
+from app.services.documents import DocumentService
 from app.services.event_schemas import SchemaRegistry
 from app.services.explorer import ExplorerService
 from app.services.factors import FactorService
@@ -99,6 +100,7 @@ class Services:
     ai: AiGateway
     soc_assistant: SocAssistant
     chains: ChainService
+    documents: DocumentService
 
 
 class Platform:
@@ -189,14 +191,16 @@ def _build(platform: Platform, tenant: str) -> Services:
     investigator = Investigator(logs, alerts, cases, assets, behavior, intel, provider, settings)
     assistant = AssistantService(db, provider, schemas, settings)
     integrations = IntegrationService(db, pg, sources)
+    documents = DocumentService(pg)
     tools = ToolServices(
         logs=logs, hunts=hunts, clusters=ClusterService(db), alerts=alerts, cases=cases,
         chains=chains, investigator=investigator, behavior=behavior, intel=intel, assets=assets,
         rules=rules, soc=soc, posture=lambda: current(alerts, assets, behavior, sources),
-        integrations=integrations.instances, ask=assistant.ask,
+        integrations=integrations.instances, ask=assistant.ask, documents=documents,
     )  # fmt: skip
     return Services(
         soc_assistant=SocAssistant(pg, provider, tools, platform.workers),
+        documents=documents,
         assets=assets,
         behavior=behavior,
         cases=cases,

@@ -80,9 +80,19 @@ with room for short bursts (`frontend/limits.conf`).
 | | Path | Permission | |
 |---|---|---|---|
 | `POST` | `/auth/login` | none | Sign in from the web app. Sets an HttpOnly session cookie. |
-| `POST` | `/auth/token` | none | Sign in from a script. Send the token as `Authorization: Bearer <token>`. |
-| `GET` | `/auth/me` | signed in | Me |
-| `POST` | `/auth/logout` | signed in | Logout |
+| `POST` | `/auth/token` | none | Sign in from a script. Send the token as `Authorization: Bearer <token>`. For systems, an API token is better: it has its own rights and can be revoked alone. |
+| `GET` | `/auth/me` | none | Me |
+| `GET` | `/auth/options` | none | What the sign-in page offers. It answers the same for tenants that do not exist. |
+| `GET` | `/auth/sso/start` | none | Sso start |
+| `GET` | `/auth/sso/link` | none | Connects the account that is signed in with an identity at the provider. |
+| `GET` | `/auth/sso/callback` | none | Sso callback |
+| `GET` | `/auth/account` | none | Account |
+| `POST` | `/auth/second-factor` | none | Begin second factor |
+| `POST` | `/auth/second-factor/confirm` | none | Confirm second factor |
+| `POST` | `/auth/second-factor/remove` | none | Remove second factor |
+| `POST` | `/auth/prove` | none | Confirms again who this is, for changes that need a fresh proof. |
+| `DELETE` | `/auth/sessions/{session}` | none | End session |
+| `POST` | `/auth/logout` | none | Logout |
 
 ### Logs
 
@@ -338,6 +348,10 @@ with room for short bursts (`frontend/limits.conf`).
 | `GET` | `/roles` | `users:manage` | List roles |
 | `PUT` | `/roles/{name}` | `users:manage` | Save role |
 | `DELETE` | `/roles/{name}` | `users:manage` | Delete role |
+| `GET` | `/users/{user_id}/sign-in` | `users:manage` | Second factor, identities and open sessions of an account. |
+| `DELETE` | `/users/{user_id}/second-factor` | `users:manage` | For somebody who lost the phone and the recovery codes. Ends the sessions as well. |
+| `DELETE` | `/users/{user_id}/identities` | `users:manage` | Unlink identities |
+| `DELETE` | `/users/{user_id}/sessions` | `users:manage` | End sessions |
 | `GET` | `/tenants` | `tenants:manage` | List tenants |
 | `POST` | `/tenants` | `tenants:manage` | The tenant is pending until the migration job has created its databases. |
 | `PUT` | `/tenants/{slug}` | `tenants:manage` | Update tenant |
@@ -368,3 +382,15 @@ with room for short bursts (`frontend/limits.conf`).
 | `PUT` | `/schemas/{event_name}` | `schemas:write` | New events use the change at once. Stored events keep their retention period unless apply_retention_to_existing is true. Shortening it deletes the events that are too old. |
 | `GET` | `/datasets` | `schemas:read` | List datasets |
 | `POST` | `/datasets/{name}/load` | `schemas:write` | Load dataset |
+| `GET` | `/auth-policy` | `users:manage` | Read auth policy |
+| `PUT` | `/auth-policy` | `users:manage` | Save auth policy |
+| `GET` | `/api-tokens` | `users:manage` | List tokens |
+| `POST` | `/api-tokens` | `users:manage` | Create token |
+| `DELETE` | `/api-tokens/{token_id}` | `users:manage` | Revoke token |
+| `GET` | `/documents` | `cases:read` | List documents |
+| `GET` | `/documents/search` | `cases:read` | What the assistant finds for the same words: approved and valid documents only. |
+| `GET` | `/documents/{document_id}` | `cases:read` | Read document |
+| `POST` | `/documents` | `cases:write` | Create document |
+| `PUT` | `/documents/{document_id}` | `cases:write` | Makes a new revision. It is a draft until somebody else approves it. |
+| `POST` | `/documents/{document_id}/approve` | `cases:write` | Approve document |
+| `POST` | `/documents/{document_id}/withdraw` | `cases:write` | Withdraw document |
