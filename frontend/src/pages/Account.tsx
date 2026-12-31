@@ -173,7 +173,7 @@ export default function Account() {
             <ErrorNote error={end.error} />
             <Rows head={["Last seen (UTC)", "Address", "Browser", "Signed in with", ""]} empty="No sessions"
               rows={data.sessions.map((s) => ({ key: s.id, cells: [
-                formatDateTime(s.last_seen), s.ip, <span key="a" className="raw">{s.agent}</span>,
+                formatDateTime(s.last_seen), s.ip, <span key="a" className="browser" title={s.agent}>{s.agent}</span>,
                 `${s.method === "sso" ? "single sign-on" : "password"}${s.factors.includes("second") ? ", second factor" : ""}`,
                 s.is_current ? "This one" : <ConfirmButton key="e" label="End" confirm="End this session" busy={end.isPending} onConfirm={() => end.mutate(s.id)} />,
               ] }))} />

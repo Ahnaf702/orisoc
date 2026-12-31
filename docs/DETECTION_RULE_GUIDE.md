@@ -102,7 +102,7 @@ Click a technique to see each rule, what it reads, which sources feed it, and wh
 
 ## Change a rule with a second pair of eyes
 
-**Let another person decide** in the editor makes a proposal instead of a change. Under **Proposals**, a reviewer sees
+**Let another person decide** in the editor makes a proposal instead of a change. Under **Detections → Proposals**, a reviewer sees
 both versions on the same events of the last week or month: what stays, what would be new, what would be gone, and
 which alerts that people confirmed as real would be missed. Approving such a change needs an extra word.
 
@@ -118,7 +118,7 @@ same comparison. It changes nothing by itself. Results such as "not enough to de
 
 ## Import Sigma rules
 
-**Proposals → Import Sigma rules** shows first what each rule would become. Then it makes proposals, which nobody but a
+**Detections → Proposals → Import Sigma rules** shows first what each rule would become. Then it makes proposals, which nobody but a
 reviewer can turn on. The original text, author, license, revision and a hash stay with the rule. The same file twice is
 one rule, and a newer revision is a proposed change to it that keeps your name, exceptions and state.
 

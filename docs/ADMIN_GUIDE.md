@@ -36,8 +36,8 @@ password, and a second factor is everybody's own choice.
 | Setting | What it does |
 |---|---|
 | Second factor | Optional, for administrators and approvers, or for everybody. Without one, a person sets it up at the next sign-in, before anything else opens. |
-| Idle time, end of a session | Sessions end after this time without use, and at the latest after the second one |
-| Fresh proof | Before changes with wide effects, such as roles, rules or approvals, the console asks for the password or the code again when the last proof is older |
+| End a session after minutes without use | 0: a session ends only at the time that `ACCESS_TOKEN_MINUTES` sets |
+| Ask again for the password after minutes | Before changes to accounts and policies, and before approvals, when the last proof is older. 0 never asks. |
 | Single sign-on | OpenID Connect: address of the provider, client id, the secret as a [credential](INTEGRATION_GUIDE.md#credentials), and which group gets which role |
 | Who may use a password | Everybody, or only the emergency accounts that you name |
 
@@ -57,7 +57,7 @@ sudo orisoc exec backend python -m app.cli.sign_in reset EMAIL        # remove t
 **A lost phone.** The person uses a recovery code. Without one, an administrator removes the second factor under
 **Admin → Users**. This ends the sessions of the account and is in the audit log.
 
-**Tokens for other systems** belong to nobody's account. Each has its own rights, an end, and a last use. A token
+**Tokens for other systems**, on the same page, belong to nobody's account. Each has its own rights, an end, and a last use. A token
 cannot manage users, approve actions or make other tokens.
 
 What was tested: a provider written for the tests, with signed tokens and PKCE. No product of a provider was connected.

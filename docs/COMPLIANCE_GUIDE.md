@@ -5,7 +5,7 @@ is missing. **It never says that you comply.** An auditor does.
 
 ## Set it up
 
-1. **Report → Controls**, then **Add a start for** PCI DSS 4.0.1, ISO/IEC 27001:2022 or NIST CSF 2.0. This adds 7, 8 and
+1. **Reports → Controls**, then **Add a start for** PCI DSS 4.0.1, ISO/IEC 27001:2022 or NIST CSF 2.0. This adds 7, 8 and
    6 controls that are about logging and monitoring. They are a start and not the framework. Add others, and your own
    internal ones, with **Add control**.
 2. Open a number and choose **Change**. Name the log sources, the rules and the searches that stand behind it, an owner,
@@ -29,8 +29,8 @@ A search that finds nothing is mentioned and does not count as missing: no locke
 
 | Question | Where |
 |---|---|
-| Who changed this rule, and who approved it? | **Detections**, the rule, History; **Proposals**; audit log |
-| How fast were incidents handled? | **Report → Service levels**, with the number of cases behind each figure |
+| Who changed this rule, and who approved it? | **Detections**, the rule, History; **Detections → Proposals**; audit log |
+| How fast were incidents handled? | **Reports → Service levels**, with the number of cases behind each figure |
 | Show me one incident | The [evidence package](INCIDENT_RESPONSE_GUIDE.md#evidence-packages) of the case |
 | Were logs missing? | **Log sources**, and `gaps.json` in the package |
 | Did somebody weaken the monitoring? | Alerts "Protection of the platform changed": deleted sources, rules that were turned off, weaker sign-in, changed roles and more |
