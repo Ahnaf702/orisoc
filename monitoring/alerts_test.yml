@@ -8,7 +8,14 @@ tests:
       - {series: 'orisoc_clickhouse_disk_bytes{disk="default", kind="free"}', values: '10x20'}
       - {series: 'orisoc_clickhouse_disk_bytes{disk="default", kind="total"}', values: '100x20'}
       - {series: 'orisoc_service_figure{service="collector", instance="c1", figure="dropped"}', values: '0x5 40x15'}
+      - {series: 'orisoc_check_age_seconds', values: '300 600 1900x18'}
     alert_rule_test:
+      - {eval_time: 1m, alertname: TestEventMissing, exp_alerts: []}
+      - eval_time: 5m
+        alertname: TestEventMissing
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "For 30 minutes no test event came through collector, storage, rule and message"}
       - {eval_time: 3m, alertname: ServiceDown, exp_alerts: []}
       - eval_time: 6m
         alertname: ServiceDown

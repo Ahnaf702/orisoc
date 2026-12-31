@@ -42,6 +42,16 @@ x-intel-environment: &intel-environment
   ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
   ALERT_WEBHOOK_MIN_SEVERITY: ${ALERT_WEBHOOK_MIN_SEVERITY:-high}
   PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:8080}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+  SMTP_CA_FILE: ${SMTP_CA_FILE:-}
+  SMTP_ALLOWED_DOMAINS: ${SMTP_ALLOWED_DOMAINS:-}
+  CANARY_MINUTES: ${CANARY_MINUTES:-0}
+  CANARY_CHANNEL: ${CANARY_CHANNEL:-}
   DETECTION_INTERVAL_SECONDS: ${DETECTION_INTERVAL_SECONDS:-60}
   DETECTION_LATENESS_SECONDS: ${DETECTION_LATENESS_SECONDS:-300}
   DETECTION_BACKFILL_HOURS: ${DETECTION_BACKFILL_HOURS:-24}
@@ -285,6 +295,35 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
+  # Sends what Prometheus notices, past the messages of OriSOC itself.
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    profiles: [monitoring]
+    logging: *logging
+    entrypoint: ["/bin/sh", "/start.sh"]
+    environment:
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_CA_FILE: ${SMTP_CA_FILE:-}
+      MONITORING_EMAIL_TO: ${MONITORING_EMAIL_TO:-}
+      MONITORING_WEBHOOK_URL: ${MONITORING_WEBHOOK_URL:-}
+      MONITORING_HEARTBEAT_URL: ${MONITORING_HEARTBEAT_URL:-}
+    volumes:
+      - ./monitoring/alertmanager.sh:/start.sh:ro
+      - ${CERTS_DIR:-./certs}:/certs:ro
+      - alertmanager_data:/alertmanager
+    networks: [data, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:13.4.1
     profiles: [monitoring]
@@ -339,4 +378,5 @@ volumes:
   collector_spool:
   postgres_data:
   prometheus_data:
+  alertmanager_data:
   grafana_data:

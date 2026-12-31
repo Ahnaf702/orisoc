@@ -6,17 +6,24 @@
 
 Terms are combined with AND, commas inside one term mean OR, and a leading minus excludes.
 Words without a field search the original record. Values always become bound parameters.
+
+    action:process_start ( process:certutil.exe command_line:*urlcache* OR process:bitsadmin.exe )
+
+Alternatives of several terms stand in brackets, with spaces around OR and each bracket, so a
+bracket inside of a word is still only a character. NOT ( ... ) excludes them.
 """
 
 import ipaddress
 import re
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from app.siem.schema import FIELDS, SEVERITIES
 
 MAX_LENGTH = 2000
-MAX_TERMS = 40
+MAX_TERMS = 80
+MAX_DEPTH = 4
 ALIASES = {"username": "user", "ip": "src_ip", "source": "source_name", "type": "source_type",
            "hash": "file_hash", "port": "dst_port", "country": "src_country",
            "cmd": "command_line", "indicator": "threat_indicator",
@@ -57,11 +64,31 @@ class Term:
     negate: bool = False
 
 
-def parse_query(text: str) -> list[Term]:
+@dataclass(frozen=True)
+class Group:
+    """Any of these lists of terms."""
+
+    options: tuple[tuple["Term | Group", ...], ...]
+    negate: bool = False
+
+
+def simple_terms(terms: Iterable[Term | Group]) -> Iterator[Term]:
+    """Every term, also those in brackets."""
+    for term in terms:
+        if isinstance(term, Group):
+            for option in term.options:
+                yield from simple_terms(option)
+        else:
+            yield term
+
+
+def parse_query(text: str) -> list[Term | Group]:
     if len(text) > MAX_LENGTH:
         raise QueryError(f"The search is longer than {MAX_LENGTH} characters.")
-    terms: list[Term] = []
-    position = 0
+    # Of each open bracket: whether it is excluded, the options before, and the current one.
+    open_groups: list[tuple[bool, list[tuple[Term | Group, ...]], list[Term | Group]]] = []
+    terms: list[Term | Group] = []
+    count = position = 0
     text = text.strip()
     while position < len(text):
         match = _TERM.match(text, position)
@@ -76,12 +103,35 @@ def parse_query(text: str) -> list[Term]:
                 terms.append(Term("", ":", (phrase,), negate))
         elif match["word"].upper() == "AND":
             continue
-        elif match["word"].upper() in ("OR", "(", ")"):
-            raise QueryError("OR is written with a comma: user:alice,bob")
+        elif match["word"] == "(":
+            if len(open_groups) == MAX_DEPTH:
+                raise QueryError(f"Use at most {MAX_DEPTH} brackets inside of each other.")
+            open_groups.append((negate, [], terms))
+            terms = []
+        elif match["word"].upper() == "OR":
+            if not open_groups:
+                raise QueryError("OR is written with a comma: user:alice,bob. Put several terms "
+                                 "in brackets: ( user:alice host:web01 OR user:bob )")  # fmt: skip
+            if not terms:
+                raise QueryError("There is nothing before OR.")
+            open_groups[-1][1].append(tuple(terms))
+            terms = []
+        elif match["word"] == ")":
+            if not open_groups:
+                raise QueryError("A bracket is closed that was not opened.")
+            if not terms:
+                raise QueryError("There is nothing before the closing bracket.")
+            excluded, options, outside = open_groups.pop()
+            outside.append(Group((*options, tuple(terms)), excluded))
+            terms = outside
+            continue
         else:
             terms.append(Term("", ":", (match["word"],), negate))
-        if len(terms) > MAX_TERMS:
+        count += 1
+        if count > MAX_TERMS:
             raise QueryError(f"Use at most {MAX_TERMS} terms.")
+    if open_groups:
+        raise QueryError("A bracket is not closed. It needs a space before and after it.")
     return terms
 
 
@@ -137,10 +187,13 @@ class SqlBuilder:
         self.params[name] = value
         return f"{{{name}:{kind}}}"
 
-    def where(self, terms: list[Term]) -> str:
+    def where(self, terms: Sequence[Term | Group]) -> str:
         return " AND ".join(self._term(t) for t in terms) or "1"
 
-    def _term(self, term: Term) -> str:
+    def _term(self, term: Term | Group) -> str:
+        if isinstance(term, Group):
+            any_of = " OR ".join(f"({self.where(option)})" for option in term.options)
+            return f"NOT ({any_of})" if term.negate else f"({any_of})"
         if not term.field:
             sql = self._text(term.values[0])
         elif term.op != ":":

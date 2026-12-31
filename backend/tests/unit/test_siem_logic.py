@@ -51,6 +51,26 @@ def where(text: str) -> tuple[str, dict[str, Any]]:
     return sql.where(parse_query(text)), sql.params
 
 
+def test_alternatives_in_brackets() -> None:
+    sql, params = where("action:logon ( user:a host:b OR NOT ( user:c OR user:d ) )")
+    assert sql == (
+        "e.action IN {q0:Array(String)} AND ((e.user IN {q1:Array(String)} AND "
+        "e.host IN {q2:Array(String)}) OR (NOT ((e.user IN {q3:Array(String)}) OR "
+        "(e.user IN {q4:Array(String)}))))"
+    )
+    assert params["q4"] == ["d"]
+
+
+@pytest.mark.parametrize(("text", "why"), [
+    ("user:a OR user:b", "comma"), ("( user:a", "not closed"), ("user:a )", "not opened"),
+    ("( OR user:a )", "before OR"), ("( user:a OR )", "before the closing"),
+    ("( ( ( ( ( user:a ) ) ) ) )", "at most"),
+])  # fmt: skip
+def test_bad_brackets(text: str, why: str) -> None:
+    with pytest.raises(QueryError, match=why):
+        parse_query(text)
+
+
 @pytest.mark.parametrize(
     "text",
     ["user:x' OR 1=1 --", 'user:"x\\") OR 1=1"', "') UNION ALL SELECT password FROM app.users --",

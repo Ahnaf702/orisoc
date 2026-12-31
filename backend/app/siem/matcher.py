@@ -6,11 +6,11 @@ give the same answer as the SQL in query.py; a test compares the two.
 
 import ipaddress
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import lru_cache
 from typing import Any
 
-from app.siem.query import _STAR, EVENT_ID, QueryError, Term, parse_query
+from app.siem.query import _STAR, EVENT_ID, Group, QueryError, Term, parse_query, simple_terms
 from app.siem.schema import FIELDS, SEVERITIES
 
 Event = Mapping[str, Any]
@@ -22,14 +22,29 @@ _COMPARE: dict[str, Callable[[int, int], bool]] = {
 
 
 def compile_query(query: str) -> Test:
-    tests = [_term(t) for t in parse_query(query)]
-    return lambda event: all(test(event) for test in tests)
+    return _all([_term(t) for t in parse_query(query)])
 
 
 @lru_cache(maxsize=2000)
 def compile_terms(query: str, names: tuple[str, ...]) -> Test:
     """Only the terms about these fields. The full query cannot match where this one does not."""
-    tests = [_term(t) for t in parse_query(query) if t.field in names]
+    return _all([_term(t) for t in _only(parse_query(query), names)])
+
+
+def _only(terms: Iterable[Term | Group], names: tuple[str, ...]) -> list[Term | Group]:
+    found: list[Term | Group] = []
+    for term in terms:
+        if not isinstance(term, Group):
+            if term.field in names:
+                found.append(term)
+        elif all(t.field in names for t in simple_terms([term])):
+            found.append(term)
+        elif not term.negate:  # without a part, an exclusion would exclude too much
+            found.append(Group(tuple(tuple(_only(option, names)) for option in term.options)))
+    return found
+
+
+def _all(tests: list[Test]) -> Test:
     return lambda event: all(test(event) for test in tests)
 
 
@@ -43,8 +58,12 @@ def _read(name: str) -> Callable[[Event], Any]:
     return lambda event: event.get(name) or blank
 
 
-def _term(term: Term) -> Test:
-    test = _positive(term)
+def _term(term: Term | Group) -> Test:
+    if isinstance(term, Group):
+        options = [_all([_term(t) for t in option]) for option in term.options]
+        test: Test = lambda event: any(option(event) for option in options)  # noqa: E731
+    else:
+        test = _positive(term)
     return (lambda event: not test(event)) if term.negate else test
 
 

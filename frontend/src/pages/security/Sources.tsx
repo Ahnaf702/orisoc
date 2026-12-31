@@ -3,8 +3,9 @@ import { useState, type FormEvent } from "react";
 
 import { api } from "../../api";
 import { LogLink } from "../../components/security";
+import { Rows } from "../../components/soc";
 import { Dialog, Empty, ErrorNote, Field, Loading, Panel, Status } from "../../components/ui";
-import { formatNumber } from "../../format";
+import { formatDateTime, formatNumber } from "../../format";
 import {
   ago, fieldQuery,
   type LogSource, type ParserInfo, type ServiceState, type SourceInput, type UnassignedSender,
@@ -193,6 +194,22 @@ function Collector() {
   );
 }
 
+interface SourceProblem { source_name: string; source_type: string; kind: string; subject: string; text: string; details: { rules?: string[] }; since: string; resolved_at: string | null }
+
+/** Sources that still send, but not what the rules need. */
+function Problems() {
+  const problems = useQuery({ queryKey: ["source-problems"], queryFn: () => api.get<SourceProblem[]>("/source-problems"), refetchInterval: 60_000 });
+  if (!problems.data?.length) return <ErrorNote error={problems.error} />;
+  return (
+    <Panel title="Changes in what sources send" className="flush">
+      <Rows head={["Source", "What changed", "Rules that depend on it", "Since (UTC)", "State"]} empty="" rows={problems.data.map((p) => ({ key: `${p.source_name}${p.source_type}${p.kind}${p.subject}${p.since}`, cells: [
+        p.source_name, p.text, p.details.rules?.length ? <span key="r" className="wrap-text" title={p.details.rules.join(", ")}>{p.details.rules.slice(0, 4).join(", ")}{p.details.rules.length > 4 && ` and ${p.details.rules.length - 4} more`}</span> : "",
+        formatDateTime(p.since), p.resolved_at ? <Status key="s" kind="good">Over</Status> : <Status key="s" kind="bad">Open</Status>,
+      ] }))} />
+    </Panel>
+  );
+}
+
 export default function Sources() {
   const canEdit = useCan("sources:write");
   const [open, setOpen] = useState<{ source: LogSource | null; draft: SourceInput } | null>(null);
@@ -205,6 +222,7 @@ export default function Sources() {
         {canEdit && <button type="button" className="primary" onClick={() => setOpen({ source: null, draft: NEW_SOURCE })}>Add log source</button>}
       </header>
       <ErrorNote error={sources.error ?? unassigned.error} retry={() => void sources.refetch()} />
+      <Problems />
       {unassigned.data && unassigned.data.length > 0 && (
         <Panel title="Unknown senders" className="flush">
           <p className="hint inset">These logs are stored, but the sender does not belong to a log source yet.</p>

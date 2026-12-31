@@ -190,7 +190,7 @@ class Evaluator:
         self.lateness = lateness  # how long an expected event may still be on its way
 
     def evaluate(self, rule: Rule, start: datetime, end: datetime) -> list[Episode]:
-        logic = rule.logic
+        logic = rule.effective
         if isinstance(logic, Threshold):
             return self._threshold(logic, start, end)
         if isinstance(logic, SequenceLogic):

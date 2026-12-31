@@ -128,6 +128,14 @@ jobs:
           docker run --rm -v "$PWD/monitoring:/rules:ro" --entrypoint promtool prom/prometheus:v3.17.0
           test rules /rules/alerts_test.yml
 
+      - name: Settings of Alertmanager
+        run: >-
+          docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint /bin/sh --tmpfs /tmp
+          -e SMTP_HOST=mail.example -e SMTP_FROM=a@example.com -e SMTP_USER=a -e SMTP_PASSWORD=x
+          -e MONITORING_EMAIL_TO=b@example.com -e MONITORING_WEBHOOK_URL=https://x.example/h
+          -e MONITORING_HEARTBEAT_URL=https://x.example/b prom/alertmanager:v0.35.1
+          /m/alertmanager.sh check
+
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 30

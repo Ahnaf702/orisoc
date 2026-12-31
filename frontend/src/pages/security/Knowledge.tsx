@@ -88,11 +88,12 @@ export default function Knowledge() {
   });
   const open = list.data?.find((d) => d.id === params.get("id"));
   return (
-    <main className="page">
+    <>
       <header className="page-head">
-        <div><h1>Knowledge</h1><p>Runbooks, procedures and lessons. The assistant uses the approved ones as evidence.</p></div>
+        <h1>Knowledge</h1>
         {canWrite && <button type="button" className="primary" onClick={() => setEdit("new")}>New document</button>}
       </header>
+      <p className="hint">The assistant uses approved documents as evidence, and shows each only to people who may read it.</p>
       <ErrorNote error={list.error ?? change.error} />
       {open && (
         <Panel title={open.title} actions={<button type="button" onClick={() => setParams({})}>Close</button>}>
@@ -117,6 +118,6 @@ export default function Knowledge() {
           ] }))} />}
       </Panel>
       {edit && <Editor document={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}
-    </main>
+    </>
   );
 }

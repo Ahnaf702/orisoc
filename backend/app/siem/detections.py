@@ -3,6 +3,7 @@
 import json
 import threading
 import time
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID, uuid4, uuid5
@@ -19,7 +20,7 @@ from pydantic import (
 from app.core.clickhouse import Database
 from app.core.config import Severity
 from app.core.errors import ConflictError, NotFoundError
-from app.siem.query import QueryError, parse_query
+from app.siem.query import Group, QueryError, Term, parse_query
 from app.siem.schema import FIELDS
 
 _BUILTIN_NAMESPACE = UUID("c1a5b0de-7f0e-4b5e-9c57-5f0d7f1f2a33")
@@ -181,9 +182,47 @@ def required_fields(logic: Logic) -> list[str]:
         queries, names = [logic.query], [logic.field, logic.group_by]
     else:
         queries, names = [logic.query], [*logic.group_by, logic.field]
-    terms = [t for q in queries for t in parse_query(q)]
-    found = [t.field or "raw" for t in terms if not t.negate] + [n for n in names if n]
+    found = [f for q in queries for f in _needed(parse_query(q))] + [n for n in names if n]
     return list(dict.fromkeys(found))
+
+
+def _needed(terms: Iterable[Term | Group]) -> list[str]:
+    found: list[str] = []
+    for term in terms:
+        if term.negate:
+            continue
+        if isinstance(term, Group):  # what every alternative needs
+            options = [_needed(option) for option in term.options]
+            found += [f for f in options[0] if all(f in o for o in options)]
+        else:
+            found.append(term.field or "raw")
+    return found
+
+
+class RuleException(BaseModel):
+    """Events that a rule leaves out for a while. It always has a reason, an owner and an end."""
+
+    model_config = ConfigDict(extra="forbid")
+    query: Query
+    reason: str = Field(min_length=3, max_length=500)
+    owner: str = Field(min_length=3, max_length=254)
+    expires: date
+
+    _query = field_validator("query")(_check_query)
+
+
+def with_exceptions(logic: Logic, exceptions: Iterable[RuleException]) -> Logic:
+    """Leaves the events out of the first condition, which is what a rule counts or starts with."""
+    extra = "".join(f" NOT ( {e.query} )" for e in exceptions)
+    if isinstance(logic, Sequence):
+        steps = [s.model_copy(update={"query": s.query + extra}) for s in logic.steps]
+        return logic.model_copy(update={"steps": steps})
+    return logic.model_copy(update={"query": logic.query + extra})
+
+
+# Fields that version 0.4 does not know. They are stored only when somebody uses them, so that
+# version can still read all other rules.
+NEW_FIELDS = ("evaluation", "origin", "exceptions")
 
 
 class RuleInput(BaseModel):
@@ -215,6 +254,19 @@ class RuleInput(BaseModel):
     false_positives: str = Field(default="", max_length=2000)
     investigation: str = Field(default="", max_length=2000)
     code: str = Field(default="", max_length=20)
+    # Urgent rules are asked every few seconds, the others every minute.
+    evaluation: Literal["scheduled", "urgent"] = "scheduled"
+    # Where an imported rule comes from: format, id, revision, author, license, warnings.
+    origin: dict[str, Any] = Field(default_factory=dict)
+    # A field, its values, a reason, who asked for it, and the day it ends.
+    exceptions: list["RuleException"] = Field(default_factory=list, max_length=50)
+
+    @property
+    def effective(self) -> Logic:
+        """The logic with the exceptions that count today."""
+        today = datetime.now(UTC).date()
+        now = [e for e in self.exceptions if e.expires >= today]
+        return with_exceptions(self.logic, now) if now else self.logic
 
 
 class Rule(RuleInput):
@@ -237,6 +289,13 @@ def builtin_rules() -> tuple[Rule, ...]:
         Rule(id=uuid5(_BUILTIN_NAMESPACE, r.name), is_builtin=True, **r.model_dump(include=fields))
         for r in load()
     )
+
+
+def _history(rule: Rule) -> dict[str, Any]:
+    known = set(RuleInput.model_fields)
+    unused = {n for n in NEW_FIELDS if getattr(rule, n) == RuleInput.model_fields[n].get_default(
+        call_default_factory=True)}  # fmt: skip
+    return rule.model_dump(mode="json", include=known - unused)
 
 
 class RuleVersion(BaseModel):
@@ -287,7 +346,7 @@ class RuleService:
         self.db.insert(
             f"{self.db.app}.rule_history",
             [[r.id, r.updated_at, r.updated_by, deleted,
-              r.model_dump_json(include=set(RuleInput.model_fields))] for r in rules],
+              json.dumps(_history(r))] for r in rules],
             ["rule_id", "ts", "actor", "is_deleted", "definition"],
         )  # fmt: skip
 
@@ -364,7 +423,9 @@ class RuleService:
         """What has no column of its own."""
         names = {"logic", "mitre", "response", "suppress_minutes", "confidence", "sources",
                  "false_positives", "investigation", "code"}  # fmt: skip
-        return r.model_dump(include=names)
+        found = r.model_dump(include=names)
+        more = r.model_dump(mode="json", include=set(NEW_FIELDS), exclude_defaults=True)
+        return {**found, **more}
 
     @staticmethod
     def _row(r: Rule, *, deleted: bool = False) -> list[Any]:

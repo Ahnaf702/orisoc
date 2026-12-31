@@ -34,6 +34,7 @@ const AssetDetail = lazy(() => import("./pages/security/AssetDetail"));
 const Response = lazy(() => import("./pages/security/Response"));
 const SocAssistant = lazy(() => import("./pages/security/SocAssistant"));
 const Integrations = lazy(() => import("./pages/security/Integrations"));
+const Messages = lazy(() => import("./pages/Messages"));
 const Knowledge = lazy(() => import("./pages/security/Knowledge"));
 const Chains = lazy(() => import("./pages/security/Chains"));
 const ChainPage = lazy(() => import("./pages/security/Chains").then((m) => ({ default: m.ChainPage })));
@@ -58,6 +59,7 @@ const PAGES = [
   { path: "/inventory", label: "Assets", group: "Protect", needs: "assets:read", page: Inventory },
   { path: "/integrations", label: "Integrations", group: "Manage", needs: "sources:read", page: Integrations },
   { path: "/sources", label: "Log sources", group: "Manage", needs: "sources:read", page: Sources },
+  { path: "/messages", label: "Messages", group: "Manage", needs: "sources:read", page: Messages },
   { path: "/report", label: "Reports", group: "Manage", needs: "soc:read", page: Reports },
   { path: "/ai-settings", label: "AI settings", group: "Manage", needs: "ai:manage", page: AiSettings },
   { path: "/admin", label: "Admin", group: "Manage", needs: "users:manage", page: Admin },
