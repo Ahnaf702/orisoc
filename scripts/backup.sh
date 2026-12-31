@@ -25,21 +25,29 @@ elif [ "${WITH_ENV:-0}" = 1 ]; then
     exit 1
 fi
 name="orisoc-$(date -u +%Y%m%dT%H%M%SZ)"
-work=$(mktemp -d "$folder/.backup-XXXXXX")
 
-query() {
-    docker compose exec -T clickhouse sh -c \
-        'exec clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "$1"' sh "$1"
-}
+case "$(setting COMPOSE_FILE)" in
+    *docker-compose.cluster.yml*)
+        . ./high-availability/databases.sh
+        [ -n "$clickhouse" ] && [ -n "$postgres" ] || { echo "Run this where one of each database runs." >&2; exit 1; } ;;
+    *)
+        clickhouse=clickhouse postgres=postgres
+        databases_do() { docker compose "$@"; }
+        query() {
+            docker compose exec -T clickhouse sh -c \
+                'exec clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "$1"' sh "$1"
+        } ;;
+esac
+work=$(mktemp -d "$folder/.backup-XXXXXX")
 cleanup() {
-    docker compose exec -T clickhouse rm -f "/backups/${name:?}.zip" || true
+    databases_do exec -T "$clickhouse" rm -f "/backups/${name:?}.zip" || true
     rm -r "${work:?}"
 }
 trap cleanup EXIT
 
 mkdir "$work/content"
 # PostgreSQL first: a case can then only point to alerts that are in the backup too.
-docker compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" --format=custom orisoc' > "$work/content/postgres.dump"
+databases_do exec -T "$postgres" sh -c 'exec pg_dump -U "$POSTGRES_USER" --format=custom orisoc' > "$work/content/postgres.dump"
 # Every tenant has two databases.
 databases=$(query "SELECT name FROM system.databases WHERE match(name, '^(analytics|app)(_[a-z0-9_]+)?\$') AND NOT endsWith(name, '_before_restore') ORDER BY name")
 [ -n "$databases" ] || { echo "There are no databases to back up." >&2; exit 1; }
@@ -49,7 +57,7 @@ if [ "$status" != BACKUP_CREATED ]; then
     echo "ClickHouse did not finish the backup: $status" >&2
     exit 1
 fi
-docker compose --progress quiet cp "clickhouse:/backups/$name.zip" "$work/content/clickhouse.zip" > /dev/null
+databases_do --progress quiet cp "$clickhouse:/backups/$name.zip" "$work/content/clickhouse.zip" > /dev/null
 echo "$databases" > "$work/content/databases"
 if [ "${WITH_ENV:-0}" = 1 ]; then cp .env "$work/content/env"; fi
 

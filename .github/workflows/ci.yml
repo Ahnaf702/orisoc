@@ -40,8 +40,8 @@ jobs:
       - run: pip install --require-hashes -r requirements-dev.lock
       - name: Lint
         run: |
-          ruff check . ../scripts ../ansible
-          ruff format --check . ../scripts ../ansible
+          ruff check . ../scripts ../ansible ../high-availability
+          ruff format --check . ../scripts ../ansible ../high-availability
       - name: Types
         run: mypy
       - name: Detection rules

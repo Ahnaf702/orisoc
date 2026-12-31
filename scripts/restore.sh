@@ -56,6 +56,9 @@ if [ "${2:-}" != --yes ]; then
     read -r answer
     [ "$answer" = restore ] || { echo "Nothing was changed."; exit 1; }
 fi
+case "$(setting COMPOSE_FILE)" in
+    *docker-compose.cluster.yml*) ./high-availability/restore.sh "$work"; exit ;;
+esac
 
 query() {
     docker compose exec -T clickhouse sh -c \

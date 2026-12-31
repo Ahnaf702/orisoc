@@ -13,7 +13,6 @@ x-clickhouse: &clickhouse
   image: clickhouse/clickhouse-server:26.8
   networks: [cluster]
   mem_limit: ${CLICKHOUSE_MEMORY:-4g}
-  ulimits: {nofile: {soft: 262144, hard: 262144}}
   healthcheck:
     test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
     interval: 5s
@@ -58,6 +57,7 @@ services:
     environment: {<<: *clickhouse-environment, REPLICA: clickhouse1}
     volumes:
       - clickhouse1:/var/lib/clickhouse
+      - clickhouse1_backups:/backups
       - ./cluster.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
       - ../clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
       - ../clickhouse/config/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
@@ -68,6 +68,7 @@ services:
     environment: {<<: *clickhouse-environment, REPLICA: clickhouse2}
     volumes:
       - clickhouse2:/var/lib/clickhouse
+      - clickhouse2_backups:/backups
       - ./cluster.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
       - ../clickhouse/config/limits.xml:/etc/clickhouse-server/config.d/limits.xml:ro
       - ../clickhouse/config/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
@@ -118,7 +119,9 @@ networks:
 
 volumes:
   clickhouse1:
+  clickhouse1_backups:
   clickhouse2:
+  clickhouse2_backups:
   keeper1:
   keeper2:
   keeper3:

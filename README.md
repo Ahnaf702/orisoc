@@ -1,7 +1,7 @@
 # OriSOC
 
 [![CI](https://github.com/Ahnaf702/orisoc/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahnaf702/orisoc/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.4.0-informational)
+![Version](https://img.shields.io/badge/version-0.5.0--rc-informational)
 ![License](https://img.shields.io/github/license/Ahnaf702/orisoc)
 
 **AI-Powered Security Operations Center.** A SOC and SIEM that you host yourself. OriSOC collects logs, brings them into

@@ -10,7 +10,8 @@
 # writes would tear the cases of an incident apart.
 set -euo pipefail
 cd "$(dirname "$0")"
-compose() { docker compose -f compose.yml "$@"; }
+settings=(); [ ! -f ../.env ] || settings=(--env-file ../.env)
+compose() { docker compose -f compose.yml "${settings[@]}" "$@"; }
 ask() { compose exec -T "$1" sh -c 'psql -qtAX -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' - "$2" 2>/dev/null; }
 other() { [ "$1" = postgres1 ] && echo postgres2 || echo postgres1; }
 fail() { echo "$1" >&2; exit 1; }

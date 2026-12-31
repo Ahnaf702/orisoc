@@ -127,6 +127,31 @@ https://siem.company.example/api/v1/blocklists/default/SECRET/ip.txt
 The address contains a secret and needs no password. Set the firewall to update every few minutes, and add
 a rule there that denies what is on the list. Tested as a download, not with a real firewall.
 
+## Times and service levels
+
+Each case shows five steps: taken by somebody, assessed, contained, recovered and closed. The first and the last three
+come from the work on the case, or from **Done now**. The first time counts, also when the case is opened again.
+
+**Report → Service levels** holds the targets for each severity, the working hours with time zone and holidays, and the
+severities that are worked on around the clock. Only working time counts for the others. **Pause the time** while a case
+waits for somebody outside. Time in which a case was closed does not count either. When a step is late, the route
+"Cases" gets one message. The figures are medians with the number of cases behind them. A step that nobody wrote down
+is shown as missing, and is in no average.
+
+## Evidence packages
+
+**Evidence package** on a case makes a ZIP file for somebody who has no access to OriSOC: the case, the timeline, the
+alerts with the rule as it was at that time, the searches, the events, who did what, the response actions with their
+approvals, and the log sources that were silent in the period. Check it with:
+
+```sh
+unzip -d case-7 case-7.zip && cd case-7 && sha256sum -c SHA256SUMS
+```
+
+The sum of `SHA256SUMS` is in the audit log under `case.package`, so a changed list is noticed too. **Without names**
+replaces accounts, people, computers and internal addresses by stand-ins. Read such a package before you give it away:
+free text can hold names that OriSOC does not know. You need the rights to see cases and logs and to export.
+
 ## Assets and vulnerabilities
 
 An alert on a payment server matters more than the same alert on a printer. For that, OriSOC has to
@@ -152,6 +177,28 @@ plc-07,ot_controller,ot,10.20.0.7,,Plant 2,4,
 - **Vulnerabilities** come from the export of your scanner, with the columns `asset`, `cve`, `title`, `cvss`
   and `exploited`. OriSOC does not scan. Mark each one as open, accepted or fixed.
 - **Changes** to an asset are kept with their author.
+
+### Public lists of vulnerabilities
+
+OriSOC compares the installed versions with the National Vulnerability Database and the list of vulnerabilities that
+attackers use. Set the two addresses from `.env.example`, or read files on a server without the internet:
+
+```sh
+sudo orisoc cp nvdcve-2.0-2026.json.gz backend:/tmp/
+sudo orisoc exec backend python -m app.cli.vulnerabilities /tmp/nvdcve-2.0-2026.json.gz
+```
+
+Only the lists are asked for. Nothing about your systems leaves. A match needs a product **and** a version, is marked
+as not seen by a scanner, and says how sure it is and why:
+
+| Case | Confidence |
+|---|---|
+| Maker, product and version fit | 80% |
+| The maker is not known | 50% |
+| A package of a Linux distribution, which may be repaired without a new number | 40 points less |
+
+Matches below 50% are shown on the asset, and count neither for its risk nor in reports. What a scanner reported is
+never changed. An update, or a record that was withdrawn, closes the match.
 
 ## Reports
 

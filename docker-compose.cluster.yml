@@ -1,0 +1,39 @@
+# Uses the databases of high-availability/compose.yml instead of the two of docker-compose.yml.
+# Only for a new installation. Read docs/HIGH_AVAILABILITY.md first, then set in .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.cluster.yml
+x-both: &both
+  CLICKHOUSE_HOST: ${CLICKHOUSE_HOSTS:-clickhouse1,clickhouse2}
+  POSTGRES_HOST: ${POSTGRES_HOSTS:-postgres1,postgres2}
+
+services:
+  # Not started.
+  clickhouse: {profiles: [single-server]}
+  postgres: {profiles: [single-server]}
+
+  migrate:
+    environment:
+      <<: *both
+      CLICKHOUSE_REPLICATED: "true"
+    depends_on: !reset {}
+    networks: [data, cluster]
+  seed:
+    environment: *both
+    networks: [data, cluster]
+  backend:
+    environment: *both
+    networks: [data, edge, cluster]
+  collector:
+    environment:
+      CLICKHOUSE_HOST: ${CLICKHOUSE_HOSTS:-clickhouse1,clickhouse2}
+    networks: [data, syslog, cluster]
+  detector:
+    environment: *both
+    networks: [data, edge, cluster]
+  inputs:
+    environment: *both
+    networks: [data, edge, cluster]
+
+networks:
+  cluster:
+    external: true
+    name: ${HA_NETWORK:-orisoc-cluster}

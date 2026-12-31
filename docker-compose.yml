@@ -266,6 +266,9 @@ services:
     <<: *backend
     command: ["python", "-m", "app.siem.inputs"]
     environment: *intel-environment
+    ports:
+      # For the input "SNMP version 3 traps". Nothing listens there without one.
+      - "${SYSLOG_BIND:-127.0.0.1}:${SNMP_V3_TRAP_PORT:-5163}:5163/udp"
     networks: [data, edge]
     mem_limit: 1g
     volumes:

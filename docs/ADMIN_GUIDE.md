@@ -28,6 +28,41 @@ sudo orisoc run --rm -it backend python -m app.cli.create_admin you@company.exam
 There is no single sign-on and no second factor. Restrict who can reach the web app with
 `orisoc_web_networks`, or put a proxy with single sign-on in front of it.
 
+## Sign-in
+
+**Admin → Sign-in** holds the rules for this tenant. As delivered, they are those of version 0.4: everybody uses a
+password, and a second factor is everybody's own choice.
+
+| Setting | What it does |
+|---|---|
+| Second factor | Optional, for administrators and approvers, or for everybody. Without one, a person sets it up at the next sign-in, before anything else opens. |
+| Idle time, end of a session | Sessions end after this time without use, and at the latest after the second one |
+| Fresh proof | Before changes with wide effects, such as roles, rules or approvals, the console asks for the password or the code again when the last proof is older |
+| Single sign-on | OpenID Connect: address of the provider, client id, the secret as a [credential](INTEGRATION_GUIDE.md#credentials), and which group gets which role |
+| Who may use a password | Everybody, or only the emergency accounts that you name |
+
+**Turn on single sign-on in this order.** Register OriSOC at your provider with the address
+`https://siem.company.example/api/v1/auth/sso/callback`. Enter the settings, and test with a second browser while you
+stay signed in with the first. Only then limit passwords to emergency accounts, of which you keep two, with long
+passwords in a safe. A person who has an account here with the same address is linked only after a sign-in with the
+password, so nobody takes over an account by an address at the provider.
+
+**Nobody can sign in any more?** On the server:
+
+```sh
+sudo orisoc exec backend python -m app.cli.sign_in passwords          # everybody may use passwords again
+sudo orisoc exec backend python -m app.cli.sign_in reset EMAIL        # remove the second factor of one account
+```
+
+**A lost phone.** The person uses a recovery code. Without one, an administrator removes the second factor under
+**Admin → Users**. This ends the sessions of the account and is in the audit log.
+
+**Tokens for other systems** belong to nobody's account. Each has its own rights, an end, and a last use. A token
+cannot manage users, approve actions or make other tokens.
+
+What was tested: a provider written for the tests, with signed tokens and PKCE. No product of a provider was connected.
+SAML, LDAP and passkeys are not built.
+
 ## Roles
 
 Admin, Roles shows the three built-in roles, and roles of your own. Useful examples:
@@ -62,6 +97,53 @@ To delete a tenant with everything in it:
 connect more. The [integration guide](INTEGRATION_GUIDE.md) explains it, with [credentials](INTEGRATION_GUIDE.md#credentials)
 and [what to do about a problem](INTEGRATION_GUIDE.md#health-and-problems). Inputs, connection tests and forwarding
 need an administrator of the platform, because they make the server connect to other addresses.
+
+## Messages
+
+**Messages** decides who hears about security alerts, reports, cases and log sources. Nothing is sent until you make a
+channel and a route.
+
+1. For mail, set `SMTP_HOST`, `SMTP_FROM` and the login in `.env`, and start again. See
+   [Configuration](CONFIGURATION.md#detection-and-notifications). For a chat, store its webhook address as a credential.
+2. **Add channel**, then **Send test**. "Accepted" means that the mail server or the webhook took the message. Nobody
+   can say more. "Unclear" means that the connection ended before it answered.
+3. **Add route**: what, from which severity, and optionally only the work of one person. An alert route can also wait,
+   and send only when nobody has taken the alert after so many minutes.
+
+- **Contents.** A message names the rule, the severity, the time and a link. It names no users, computers or addresses,
+  because mail passes servers of others. The link asks for a sign-in and shows only what the reader may see.
+- **A receiver that is down** delays messages. OriSOC tries again after 1, 2, 5, 15 minutes and so on, nine times in a
+  day. **History** shows every message, and **Send now** tries a failed one again. A message can arrive twice when a
+  connection breaks at the wrong moment. Both have the same id.
+- **Many alerts of one rule** at once are one message.
+- **Maintenance.** Matching messages stay in the history and are not sent. Alerts are still raised.
+- `ALERT_WEBHOOK_URL` works as before, next to the channels.
+
+## The test event
+
+`CANARY_MINUTES=5` sends a harmless event through the collector, the parser, the storage, a rule and, with
+`CANARY_CHANNEL`, the messages. **Messages → Test event** shows how long each stage took. It raises no alert and counts
+in no figure. When none came through for 30 minutes, Prometheus raises `TestEventMissing`. It reads the figure itself,
+so it notices also when the messages of OriSOC are what is broken.
+
+## Problems of the platform itself
+
+With `COMPOSE_PROFILES=monitoring`, Prometheus watches OriSOC, and Alertmanager sends what it finds to
+`MONITORING_EMAIL_TO` and `MONITORING_WEBHOOK_URL`, once when it starts and once when it is over. This way uses nothing
+of OriSOC except the settings of the mail server. For the case that the whole server is gone, set
+`MONITORING_HEARTBEAT_URL` to a service outside that expects a call every minute.
+
+## Health of log sources
+
+Every ten minutes, OriSOC compares what each source sends with the seven days before, and tells the route "Log sources"
+once when something is lost and once when it is back:
+
+- A source with a time limit is silent.
+- A field that at least half of the events had is now in less than half as many. The message names the rules that need it.
+- Many more lines than before are not understood.
+- The number of events is a tenth or ten times of the usual.
+
+It needs a day with at least 200 events to compare with. **Log sources** lists the problems of the last seven days.
 
 ## Language models
 

@@ -13,7 +13,18 @@ health() {
     id=$(docker compose ps -q "$1" 2>/dev/null)
     [ -n "$id" ] && docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null
 }
-for service in clickhouse postgres backend frontend collector detector inputs; do
+databases="clickhouse postgres"
+query() {
+    docker compose exec -T clickhouse sh -c \
+        'exec clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "$1"' sh "$1"
+}
+case "$(setting COMPOSE_FILE)" in
+    *docker-compose.cluster.yml*)
+        . ./high-availability/databases.sh
+        databases=
+        [ -n "$clickhouse" ] && [ -n "$postgres" ]; result $? "databases of the cluster run here" ;;
+esac
+for service in $databases backend frontend collector detector inputs; do
     state=$(health "$service")
     tries=0
     while [ "$state" = starting ] && [ "$tries" -lt 60 ]; do
@@ -47,9 +58,7 @@ PY
 result $? "test messages sent to port ${port:-5514}"
 found=0
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-    found=$(docker compose exec -T clickhouse sh -c \
-        'exec clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --query "$1"' sh \
-        "SELECT count() FROM analytics.security_events WHERE host = 'orisoc-verify' AND position(raw, '$marker') > 0" 2>/dev/null)
+    found=$(query "SELECT count() FROM analytics.security_events WHERE host = 'orisoc-verify' AND position(raw, '$marker') > 0" 2>/dev/null)
     [ "$found" = 2 ] && break
     sleep 1
 done
