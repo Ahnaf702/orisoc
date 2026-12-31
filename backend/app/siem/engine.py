@@ -7,13 +7,14 @@ answer for a minute of live data and for a day of history.
 
 import bisect
 import logging
+import threading
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.core.clickhouse import Database
 from app.core.config import IntelSettings
@@ -394,7 +395,7 @@ class Evaluator:
 
 # --- the engine ------------------------------------------------------------------------------
 
-_KIND_FIELDS = ("source_type", "source_name", "category", "action", "outcome", "severity")
+KIND_FIELDS = ("source_type", "source_name", "category", "action", "outcome", "severity")
 _STATE = ["rule_id", "evaluated_to", "last_run", "duration_ms", "alerts", "error", "version"]
 
 
@@ -411,10 +412,22 @@ class Engine:
         self.alerts = AlertService(db)
         self.evaluator = Evaluator(db, timedelta(seconds=settings.detection_lateness_seconds))
         self.state_table = f"{db.app}.rule_state"
+        # The urgent pass and the minutely one can meet at the same rule. Without this, both
+        # could raise the same alert.
+        self._locks: dict[UUID, threading.Lock] = defaultdict(threading.Lock)
+
+    def run_urgent(self, now: datetime | None = None) -> list[Alert]:
+        """Only the rules that are marked as urgent. Same definition, same position, same alerts:
+        the minutely pass looks at them too, and finds what arrived late."""
+        rules = [r for r in self.rules.all() if r.is_enabled and r.evaluation == "urgent"]
+        return self._run(rules, now or datetime.now(UTC)) if rules else []
 
     def run_all(self, now: datetime | None = None) -> list[Alert]:
         """Evaluate every enabled rule once. Returns alerts that are new."""
-        now = now or datetime.now(UTC)
+        rules = [r for r in self.rules.all() if r.is_enabled]
+        return self._run(rules, now or datetime.now(UTC), look_back=True)
+
+    def _run(self, rules: list[Rule], now: datetime, *, look_back: bool = False) -> list[Alert]:
         positions = {
             row[0]: row[1]
             for row in self.db.query(
@@ -422,13 +435,11 @@ class Engine:
             ).rows
         }
         since = min(positions.values(), default=None)
-        late = self._oldest_arrival(since, now) if since else None
+        late = self._oldest_arrival(since, now) if since and look_back else None
         created: list[Alert] = []
         states: list[list[Any]] = []
         kinds = self._kinds(now)
-        for rule in self.rules.all():
-            if not rule.is_enabled:
-                continue
+        for rule in rules:
             started = time.perf_counter()
             new: list[Alert] = []
             error = ""
@@ -437,7 +448,8 @@ class Engine:
             try:
                 start = min(position, late) if position and late else position
                 if self._can_match(rule, kinds, start or now - self._backfill):
-                    new, error = self.run_rule(rule, start, now)
+                    with self._locks[rule.id]:
+                        new, error = self.run_rule(rule, start, now)
             except AppError as exc:
                 error = exc.message
                 # Try the same period again next time, unless it is getting too long.
@@ -462,13 +474,13 @@ class Engine:
     def _kinds(self, now: datetime) -> dict[datetime, list[dict[str, Any]]]:
         """Which kinds of events there were in each hour, from the small hourly table."""
         rows = self.db.query(
-            f"SELECT DISTINCT hour, {', '.join(_KIND_FIELDS)} "
+            f"SELECT DISTINCT hour, {', '.join(KIND_FIELDS)} "
             f"FROM {self.db.analytics}.security_hourly WHERE hour >= {{start:DateTime('UTC')}}",
             {"start": now - self._backfill - timedelta(hours=26)},
         ).rows
         kinds: dict[datetime, list[dict[str, Any]]] = defaultdict(list)
         for hour, *values in rows:
-            kinds[hour].append(dict(zip(_KIND_FIELDS, values, strict=True)))
+            kinds[hour].append(dict(zip(KIND_FIELDS, values, strict=True)))
         return kinds
 
     def _can_match(
@@ -476,7 +488,7 @@ class Engine:
     ) -> bool:
         """False when no event of the period can match, so the query is not worth running. With
         more than a hundred rules, most look for something that has not happened at all."""
-        logic = rule.logic
+        logic = rule.effective
         window = 1440 if isinstance(logic, FirstSeen) else logic.window_minutes
         earliest = start - timedelta(
             minutes=window + 60, seconds=self.settings.detection_lateness_seconds
@@ -484,7 +496,7 @@ class Engine:
         present = [k for hour, found in kinds.items() if hour >= earliest for k in found]
         steps = logic.steps if isinstance(logic, SequenceLogic) else [logic]
         queries = [step.query for step in steps]
-        return all(any(compile_terms(q, _KIND_FIELDS)(k) for k in present) for q in queries)
+        return all(any(compile_terms(q, KIND_FIELDS)(k) for k in present) for q in queries)
 
     def _oldest_arrival(self, since: datetime, now: datetime) -> datetime | None:
         """The time of the oldest event that was stored since the last run.
@@ -604,7 +616,9 @@ class Engine:
         )  # fmt: skip
         self.alerts.write(alert)
         self.alerts.add_activity(alert.id, "created", "detection", f"Raised by {rule.name}",
-                                 {"response": rule.response, "investigation": rule.investigation,
+                                 {"delay_ms": round((now - episode.last).total_seconds() * 1000),
+                                  "evaluation": rule.evaluation, "response": rule.response,
+                                  "investigation": rule.investigation,
                                   "false_positives": rule.false_positives})  # fmt: skip
         logger.info("alert_created", extra={"alert": str(alert.id), "title": alert.title,
                                             "severity": alert.severity})  # fmt: skip

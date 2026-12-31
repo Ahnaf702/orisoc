@@ -96,6 +96,12 @@ class Worker:
         self._follow_up(created)
         return created
 
+    def tick_urgent(self) -> list[Alert]:
+        """Rules that cannot wait for the next minute."""
+        created = self.engine.run_urgent()
+        self._follow_up(created)
+        return created
+
     def _follow_up(self, created: list[Alert]) -> None:
         self.delivery.alerts(created)
         for alert in created:
@@ -208,6 +214,7 @@ class Detector:
     def run(self) -> None:
         threading.Thread(target=self._background, daemon=True).start()
         threading.Thread(target=self._messages, daemon=True).start()
+        threading.Thread(target=self._urgent, daemon=True).start()
         while not self.stop.is_set():
             started, created = time.monotonic(), 0
             try:
@@ -225,10 +232,10 @@ class Detector:
         self.close()
 
     @staticmethod
-    def _run_one(worker: Worker) -> int:
+    def _run_one(worker: Worker, *, urgent: bool = False) -> int:
         """The trouble of one tenant is not the trouble of the next."""
         try:
-            return len(worker.tick())
+            return len(worker.tick_urgent() if urgent else worker.tick())
         except AppError as exc:
             logger.error("tenant_failed", extra={"tenant": worker.db.app, "code": exc.code})
         except Exception:
@@ -240,6 +247,12 @@ class Detector:
             if self._leader is not None:
                 for worker in list(self.workers.values()):
                     worker.background()
+
+    def _urgent(self) -> None:
+        while not self.stop.wait(self.settings.detection_urgent_seconds):
+            if self._leader is not None:
+                for worker in list(self.workers.values()):
+                    self._run_one(worker, urgent=True)
 
     def _messages(self) -> None:
         """On its own, so a receiver that does not answer holds up nothing else."""

@@ -4,7 +4,7 @@ import json
 import threading
 import time
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID, uuid4, uuid5
 
@@ -260,6 +260,12 @@ class RuleInput(BaseModel):
     origin: dict[str, Any] = Field(default_factory=dict)
     # A field, its values, a reason, who asked for it, and the day it ends.
     exceptions: list["RuleException"] = Field(default_factory=list, max_length=50)
+
+    @model_validator(mode="after")
+    def _exceptions_fit(self) -> Self:
+        if self.exceptions:
+            required_fields(with_exceptions(self.logic, self.exceptions))  # reads every query
+        return self
 
     @property
     def effective(self) -> Logic:

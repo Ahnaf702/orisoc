@@ -148,10 +148,11 @@ CREATE TABLE source_quality (
     source_name text NOT NULL,
     source_type text NOT NULL,
     day         date NOT NULL,
+    part        text NOT NULL DEFAULT 'day',             -- or hour: the last one, for coverage
     events      bigint NOT NULL,
     unparsed    bigint NOT NULL,
     filled      jsonb NOT NULL,                         -- field: number of events that have it
-    PRIMARY KEY (tenant, source_name, source_type, day)
+    PRIMARY KEY (tenant, source_name, source_type, day, part)
 );
 
 CREATE TABLE source_problems (

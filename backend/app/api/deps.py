@@ -41,6 +41,7 @@ from app.siem.clusters import ClusterService
 from app.siem.delivery import DeliveryService
 from app.siem.detections import RuleService
 from app.siem.engine import Engine
+from app.siem.health import HealthService
 from app.siem.hunts import HuntService
 from app.siem.integrations import IntegrationService
 from app.siem.intel import IntelService
@@ -106,6 +107,7 @@ class Services:
     documents: DocumentService
     delivery: DeliveryService
     quality: QualityService
+    health: HealthService
     canary: Canary
 
 
@@ -199,6 +201,7 @@ def _build(platform: Platform, tenant: str) -> Services:
     integrations = IntegrationService(db, pg, sources)
     documents = DocumentService(pg)
     delivery = DeliveryService(pg, settings)
+    quality = QualityService(pg, db, delivery)
     tools = ToolServices(
         logs=logs, hunts=hunts, clusters=ClusterService(db), alerts=alerts, cases=cases,
         chains=chains, investigator=investigator, behavior=behavior, intel=intel, assets=assets,
@@ -209,7 +212,8 @@ def _build(platform: Platform, tenant: str) -> Services:
         soc_assistant=SocAssistant(pg, provider, tools, platform.workers),
         documents=documents,
         delivery=delivery,
-        quality=QualityService(pg, db, delivery),
+        quality=quality,
+        health=HealthService(pg, db, settings, quality),
         canary=Canary(pg, db, settings, delivery),
         assets=assets,
         behavior=behavior,
