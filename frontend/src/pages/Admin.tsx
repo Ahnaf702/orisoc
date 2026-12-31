@@ -6,6 +6,7 @@ import { Dialog, Empty, ErrorNote, Field, Loading, Panel, Status, Tabs } from ".
 import { formatDateTime, formatNumber } from "../format";
 import { ConfirmButton, Rows } from "../components/soc";
 import { useCan, useSession } from "../session";
+import { SignInPolicy, UserSignIn } from "./SignInPolicy";
 import type { RoleInfo, Tenant } from "../soc";
 import type { AuditPage, Role, User } from "../types";
 
@@ -115,6 +116,7 @@ function Users() {
       {editing && (
         <Dialog title={editing === "new" ? "New user" : editing.email} onClose={() => setEditing(null)}>
           <UserForm user={editing === "new" ? null : editing} onDone={() => setEditing(null)} />
+          {editing !== "new" && <UserSignIn userId={editing.id} />}
         </Dialog>
       )}
     </Panel>
@@ -253,7 +255,7 @@ function Tenants() {
 }
 
 const ACTIONS = [
-  "auth.login", "auth.logout", "access.denied", "alert.update", "alert.enrich", "alert.summary",
+  "auth.login", "auth.logout", "auth.emergency", "auth.policy", "auth.recovery_code", "auth.second_factor_on", "auth.second_factor_off", "auth.sso", "token.create", "token.revoke", "access.denied", "alert.update", "alert.enrich", "alert.summary",
   "assistant.ask", "dataset.load", "detection.create", "detection.update", "detection.delete",
   "event.view", "export.events", "export.timeseries", "export.breakdown", "export.rejects",
   "export.logs", "export.report", "ingest.events", "ingest.file", "intel.lookup", "intel.add",
@@ -341,7 +343,7 @@ function Audit() {
 }
 
 export default function Admin() {
-  const [tab, setTab] = useState<"users" | "roles" | "tenants" | "audit">("users");
+  const [tab, setTab] = useState<"users" | "roles" | "sign-in" | "tenants" | "audit">("users");
   const canTenants = useCan("tenants:manage");
   const canAudit = useCan("audit:read");
   return (
@@ -350,10 +352,11 @@ export default function Admin() {
       <Tabs label="Admin section" value={tab} onChange={setTab} options={[
         { value: "users", label: "Users" },
         { value: "roles", label: "Roles" },
+        { value: "sign-in", label: "Sign-in" },
         ...(canTenants ? [{ value: "tenants" as const, label: "Tenants" }] : []),
         ...(canAudit ? [{ value: "audit" as const, label: "Audit log" }] : []),
       ]} />
-      {tab === "users" ? <Users /> : tab === "roles" ? <Roles /> : tab === "tenants" ? <Tenants /> : <Audit />}
+      {tab === "users" ? <Users /> : tab === "roles" ? <Roles /> : tab === "sign-in" ? <SignInPolicy /> : tab === "tenants" ? <Tenants /> : <Audit />}
     </>
   );
 }

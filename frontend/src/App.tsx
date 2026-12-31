@@ -4,6 +4,7 @@ import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom"
 
 import { ErrorNote, Loading, Mark, PageBoundary } from "./components/ui";
 import { openTenant } from "./api";
+import { MustEnroll, ProofDialog } from "./pages/Account";
 import { Login } from "./pages/Login";
 import { applyTheme, savedTheme } from "./theme";
 import { SessionContext, useSessionQuery, useSignOut } from "./session";
@@ -12,6 +13,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Explorer = lazy(() => import("./pages/Explorer"));
 const Assistant = lazy(() => import("./pages/Assistant"));
 const Data = lazy(() => import("./pages/Data"));
+const Account = lazy(() => import("./pages/Account"));
 const Admin = lazy(() => import("./pages/Admin"));
 const SecurityOverview = lazy(() => import("./pages/security/Overview"));
 const Alerts = lazy(() => import("./pages/security/Alerts"));
@@ -90,6 +92,7 @@ export function App() {
     );
   }
   if (!session.data) return <Login />;
+  if (session.data.must_enroll) return <MustEnroll onSignOut={() => void signOut()} />;
 
   const { user, permissions, tenants = [] } = session.data;
   const change = (slug: string) => {
@@ -102,6 +105,7 @@ export function App() {
   const home = pages[0]?.path ?? "/dashboard";
   return (
     <SessionContext.Provider value={session.data}>
+      <ProofDialog />
       <div className="shell">
         <nav className="rail" aria-label="Main">
           <span className="brand"><Mark />OriSOC</span>
@@ -123,6 +127,7 @@ export function App() {
           <div className="rail-user">
             <span>{user.display_name}</span>
             <span className="rail-role">{user.role}</span>
+            <NavLink to="/account">Account</NavLink>
             <button type="button" onClick={() => {
               const next = theme === "dark" ? "light" : "dark";
               applyTheme(next);
@@ -145,6 +150,7 @@ export function App() {
                 <Route key={p.path} path={p.path} element={<p.page />} />
               ))}
               {DETAILS.filter((p) => permissions.includes(p.needs)).map((p) => <Route key={p.path} path={p.path} element={<p.page />} />)}
+              <Route path="/account" element={<Account />} />
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>
           </Suspense></PageBoundary>

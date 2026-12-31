@@ -31,6 +31,7 @@ dependencies = [
     "oracledb>=26.2,<27",
     "firebirdsql>=1.5,<2",
     "pysnmp>=7.1,<8",
+    "segno>=1.6,<2",
 ]
 
 [project.optional-dependencies]
@@ -72,5 +73,5 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["clickhouse_connect.*", "re2.*", "graphql.*", "sklearn.*", "aiokafka.*", "pyVim.*", "pyVmomi.*", "pyftpdlib.*", "pytds.*", "oracledb.*", "firebirdsql.*", "pysnmp.*"]
+module = ["clickhouse_connect.*", "re2.*", "graphql.*", "sklearn.*", "aiokafka.*", "pyVim.*", "pyVmomi.*", "pyftpdlib.*", "pytds.*", "oracledb.*", "firebirdsql.*", "pysnmp.*", "segno.*"]
 ignore_missing_imports = true

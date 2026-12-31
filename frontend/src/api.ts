@@ -13,6 +13,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly requestId = "",
+    readonly code = "",
   ) {
     super(message);
   }
@@ -20,6 +21,7 @@ export class ApiError extends Error {
 
 interface ErrorBody {
   error?: {
+    code?: string;
     message?: string;
     request_id?: string;
     details?: { field?: string; message?: string }[] | Record<string, unknown>;
@@ -29,10 +31,12 @@ interface ErrorBody {
 async function toError(response: Response): Promise<ApiError> {
   let message = `The server answered with an error (HTTP ${response.status}).`;
   let requestId = "";
+  let code = "";
   try {
     const { error } = (await response.json()) as ErrorBody;
     if (error?.message) message = error.message;
     requestId = error?.request_id ?? "";
+    code = error?.code ?? "";
     if (Array.isArray(error?.details) && error.details.length > 0) {
       const parts = error.details.map(
         (d) => `${(d.field ?? "").replace(/^(body|query)\./, "")}: ${d.message ?? ""}`,
@@ -42,11 +46,28 @@ async function toError(response: Response): Promise<ApiError> {
   } catch {
     // Not JSON, for example an error page from the proxy.
   }
-  return new ApiError(message, response.status, requestId);
+  return new ApiError(message, response.status, requestId, code);
+}
+
+/** Asks who this is once more. Resolves to true when the person proved it. */
+let askForProof: (() => Promise<boolean>) | null = null;
+export function onProofNeeded(ask: (() => Promise<boolean>) | null): void {
+  askForProof = ask;
 }
 
 /** Text is sent as it is, forms by the browser, and everything else as JSON. */
 async function send(method: string, path: string, body?: unknown, asText = false): Promise<Response> {
+  try {
+    return await sendOnce(method, path, body, asText);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "proof_required" && askForProof && await askForProof()) {
+      return sendOnce(method, path, body, asText);
+    }
+    throw error;
+  }
+}
+
+async function sendOnce(method: string, path: string, body?: unknown, asText = false): Promise<Response> {
   const isForm = body instanceof FormData;
   const headers: Record<string, string> = { "X-Requested-With": "orisoc" };
   if (tenant) headers["X-OriSOC-Tenant"] = tenant;

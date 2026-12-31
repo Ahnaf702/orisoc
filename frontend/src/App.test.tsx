@@ -60,6 +60,39 @@ describe("sign in", () => {
   });
 });
 
+describe("second factor", () => {
+  it("asks for the code after the password, and sends both", async () => {
+    let tries = 0;
+    serve({
+      "/auth/me": () => ({ status: 401, body: {} }),
+      "/auth/options": () => ({ body: { passwords: true, sso: "Example ID" } }),
+      "/auth/login": () => (tries++ ? { body: analyst } : { status: 401, body: { error: { code: "second_factor_required", message: "Enter the code" } } }),
+    });
+    show("/");
+    expect(await screen.findByRole("link", { name: "Example ID" })).toHaveAttribute("href", "/api/v1/auth/sso/start?tenant=default");
+    await userEvent.type(screen.getByLabelText("Email"), "a@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "a long password");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await userEvent.type(await screen.findByLabelText("Code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/auth/login")[1]?.body).toContain('"code":"123456"'));
+  });
+
+  it("shows nothing but the setup to a role that needs one", async () => {
+    serve({
+      "/auth/me": () => ({ body: { ...analyst, must_enroll: true } }),
+      "/auth/second-factor": () => ({ body: { secret: "ABCDEFGH", qr: "<svg/>" } }),
+      "/auth/second-factor/confirm": () => ({ body: { recovery_codes: ["AAAAA-BBBBB"] } }),
+    });
+    show("/alerts");
+    expect(await screen.findByRole("heading", { name: "Set up a second factor" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    await userEvent.type(await screen.findByLabelText("Code that the app shows"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    expect(await screen.findByText("AAAAA-BBBBB")).toBeInTheDocument();
+  });
+});
+
 describe("sign out", () => {
   it("returns to the sign-in page", async () => {
     serve({
