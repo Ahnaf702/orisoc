@@ -238,9 +238,11 @@ export interface Template {
   mitre: string[];
   group: string;
 }
+export type CoverageState = "live" | "degraded" | "failing" | "no_data" | "off" | "none";
 export interface Coverage {
   tactics: Record<string, string>;
-  techniques: Record<string, { id: string; name: string; rules: number }[]>;
+  techniques: Record<string, { id: string; name: string; rules: number; mapped: number; tested: number; state: CoverageState; states: Partial<Record<CoverageState, number>>; gap: string }[]>;
+  rule_states: Partial<Record<CoverageState, number>>;
 }
 
 export interface ReportInfo {
