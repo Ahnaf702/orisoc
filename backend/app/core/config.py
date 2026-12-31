@@ -131,6 +131,12 @@ class IntelSettings(ServiceSettings, PostgresSettings):
     alert_webhook_min_severity: Severity = "high"
     public_url: str = "http://127.0.0.1:8080"
 
+    # Public lists of vulnerabilities. Empty: only files that somebody imports.
+    cve_feed_url: str = ""
+    cve_api_key: SecretStr = SecretStr("")
+    exploited_feed_url: str = ""
+    cve_feed_hours: int = Field(default=6, ge=1, le=168)
+
     # A harmless test event takes the whole way every so many minutes. 0 turns it off.
     canary_minutes: int = Field(default=0, ge=0, le=1440)
     canary_target: str = "collector:5514"

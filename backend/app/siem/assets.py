@@ -220,7 +220,8 @@ class AssetService:
                 "SELECT name, version, vendor, seen_at FROM asset_software WHERE asset_id = %s "
                 "ORDER BY lower(name) LIMIT 1000", [asset_id]).fetchall()  # fmt: skip
             vulnerabilities = c.execute(
-                "SELECT cve, title, cvss::float, exploited, status, source, found_at, fixed_at "
+                "SELECT cve, title, cvss::float, exploited, status, source, found_at, fixed_at, "
+                "origin, confidence, evidence "
                 "FROM asset_vulnerabilities WHERE asset_id = %s "
                 "ORDER BY status <> 'open', exploited DESC, cvss DESC, cve LIMIT 1000",
                 [asset_id]).fetchall()  # fmt: skip
@@ -447,7 +448,8 @@ class AssetService:
                     "%(status)s, %(source)s) ON CONFLICT (asset_id, cve) DO UPDATE SET "
                     "title = excluded.title, cvss = excluded.cvss, exploited = excluded.exploited, "
                     "status = CASE WHEN asset_vulnerabilities.status = 'accepted' THEN 'accepted' "
-                    "ELSE excluded.status END, fixed_at = NULL, source = excluded.source "
+                    "ELSE excluded.status END, fixed_at = NULL, source = excluded.source, "
+                    "origin = 'scanner', confidence = 100, evidence = '' "
                     "RETURNING xmax = 0 AS is_new",
                     {**item.model_dump(), "id": row["id"], "source": source},
                 ).fetchone()

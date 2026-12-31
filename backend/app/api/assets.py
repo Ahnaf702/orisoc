@@ -96,6 +96,20 @@ async def import_assets(
     return report
 
 
+@router.get("/vulnerability-lists")
+def vulnerability_lists(context: Reader) -> dict[str, Any]:
+    """How fresh the public lists are, and how many open entries come from them."""
+    return context.services.vulnerabilities.state()
+
+
+@router.post("/vulnerability-lists/match")
+def match_vulnerabilities(context: Writer) -> dict[str, int]:
+    """Compares the installed versions with the lists now. It happens every hour by itself."""
+    found = context.services.vulnerabilities.match()
+    context.audit("asset.match_vulnerabilities", resource="software", result=found)
+    return found
+
+
 @router.post("/import-vulnerabilities")
 async def import_vulnerabilities(
     context: Writer, request: Request,

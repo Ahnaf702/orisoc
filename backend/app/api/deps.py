@@ -58,6 +58,7 @@ from app.siem.routing import RoutingService
 from app.siem.soc import SocService
 from app.siem.sources import PipelineRuntime, SourceService, tenant_of_key
 from app.siem.summary import AlertSummarizer
+from app.siem.vulnerabilities import VulnerabilityService
 
 COOKIE = "orisoc_session"
 CSRF_HEADER = "x-requested-with"
@@ -110,6 +111,7 @@ class Services:
     quality: QualityService
     health: HealthService
     proposals: ProposalService
+    vulnerabilities: VulnerabilityService
     canary: Canary
 
 
@@ -250,6 +252,7 @@ def _build(platform: Platform, tenant: str) -> Services:
         alerts=alerts,
         rules=rules,
         engine=engine,
+        vulnerabilities=VulnerabilityService(pg, settings),
         proposals=ProposalService(pg, db, engine, alerts),
         intel=intel,
         logs=logs,
