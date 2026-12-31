@@ -4,7 +4,6 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Context, require
-from app.siem import rulebook
 from app.siem.detections import (
     GROUPABLE,
     Rule,
@@ -13,6 +12,7 @@ from app.siem.detections import (
     in_words,
     required_fields,
 )
+from app.siem.health import RuleHealth
 
 router = APIRouter(prefix="/detections", tags=["detections"])
 Reader = Annotated[Context, Depends(require("detections:read"))]
@@ -43,9 +43,21 @@ def groupable_fields(context: Reader) -> list[str]:
 
 @router.get("/coverage")
 def coverage(context: Reader) -> dict[str, Any]:
-    """ATT&CK techniques per tactic, with the number of enabled rules that look for each."""
-    rules = [r for r in context.services.rules.all() if r.is_enabled]
-    return {"tactics": rulebook.tactics(), "techniques": rulebook.coverage(rules)}
+    """ATT&CK techniques per tactic: how many enabled rules look for each, and whether these
+    rules really get the events and fields that they need now."""
+    return context.services.health.coverage()
+
+
+@router.get("/health")
+def rule_health(context: Reader) -> list[RuleHealth]:
+    """For each rule: is it on, fed, evaluated, tested, and what is missing."""
+    return context.services.health.rule_states()
+
+
+@router.get("/latency")
+def latency(context: Reader, hours: Annotated[int, Query(ge=1, le=168)] = 24) -> dict[str, Any]:
+    """How long events take to each stage: median, 95th and 99th percentile, with the count."""
+    return context.services.health.latency(hours)
 
 
 @router.get("/{rule_id}/history")

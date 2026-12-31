@@ -94,7 +94,10 @@ class QualityService:
 
     def _keep_days(self, today: date) -> None:
         """Counts each finished day once."""
-        known = {r["day"] for r in self.pg.all("SELECT DISTINCT day FROM source_quality")}
+        known = {
+            r["day"]
+            for r in self.pg.all("SELECT DISTINCT day FROM source_quality WHERE part = 'day'")
+        }
         for back in range(1, DAYS + 1):
             day = today - timedelta(days=back)
             if day in known:
@@ -113,10 +116,35 @@ class QualityService:
                             "ON CONFLICT DO NOTHING", [day])  # fmt: skip
         self.pg.run("DELETE FROM source_quality WHERE day < %s", [today - timedelta(days=30)])
 
+    def _keep_hour(self, today: date, current: dict[tuple[str, str], Counts]) -> None:
+        for (name, kind), c in current.items():
+            self.pg.run(
+                "INSERT INTO source_quality (source_name, source_type, day, part, events, "
+                "unparsed, filled) VALUES (%s, %s, %s, 'hour', %s, %s, %s) "
+                "ON CONFLICT (tenant, source_name, source_type, day, part) DO UPDATE SET "
+                "events = excluded.events, unparsed = excluded.unparsed, filled = excluded.filled",
+                [name, kind, today, c.events, c.unparsed, json.dumps(c.filled)],
+            )
+
+    def shares(self) -> dict[str, dict[str, float]]:
+        """For each kind of log, how many of its events fill each field, from the newest count."""
+        rows = self.pg.all(
+            "SELECT DISTINCT ON (source_name, source_type) source_type, events, filled "
+            "FROM source_quality WHERE source_name <> '' AND events > 0 "
+            "AND day >= current_date - 7 ORDER BY source_name, source_type, day DESC, part DESC"
+        )
+        found: dict[str, dict[str, float]] = {}
+        for r in rows:  # the best source of a kind counts: one that works is enough for a rule
+            mine = found.setdefault(r["source_type"], {})
+            for name, number in r["filled"].items():
+                mine[name] = max(mine.get(name, 0), number / r["events"])
+        return found
+
     def _before(self, today: date) -> dict[tuple[str, str], tuple[Counts, int]]:
         rows = self.pg.all(
             "SELECT source_name, source_type, events, unparsed, filled FROM source_quality "
-            "WHERE day >= %s AND source_name <> ''", [today - timedelta(days=DAYS)],
+            "WHERE part = 'day' AND day >= %s AND source_name <> ''",
+            [today - timedelta(days=DAYS)],
         )  # fmt: skip
         found: dict[tuple[str, str], tuple[Counts, int]] = {}
         for r in rows:
@@ -133,6 +161,7 @@ class QualityService:
 
     def _compare(self, now: datetime, open_keys: set[tuple[str, str, str, str]]) -> list[Problem]:
         current = self._count(now - WINDOW, now)
+        self._keep_hour(now.date(), current)
         problems: list[Problem] = []
         for (name, kind), (before, days) in self._before(now.date()).items():
             seen = current.get((name, kind), Counts(events=0, unparsed=0, filled={}))

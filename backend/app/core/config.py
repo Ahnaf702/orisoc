@@ -163,6 +163,8 @@ class IntelSettings(ServiceSettings, PostgresSettings):
     behavior_alert_score: int = Field(default=80, ge=50, le=101)
 
     detection_interval_seconds: int = Field(default=60, ge=5, le=3600)
+    # For the rules that are marked as urgent.
+    detection_urgent_seconds: int = Field(default=10, ge=2, le=300)
     detection_lateness_seconds: int = Field(default=300, ge=0, le=3600)
     detection_backfill_hours: int = Field(default=24, ge=0, le=168)
 

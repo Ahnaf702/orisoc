@@ -21,7 +21,7 @@ from typing import Any
 
 from app.siem.schema import FIELDS, SEVERITIES
 
-MAX_LENGTH = 2000
+MAX_LENGTH = 8000
 MAX_TERMS = 80
 MAX_DEPTH = 4
 ALIASES = {"username": "user", "ip": "src_ip", "source": "source_name", "type": "source_type",
