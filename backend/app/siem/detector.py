@@ -40,6 +40,7 @@ from app.siem.proposals import ProposalService
 from app.siem.quality import QualityService
 from app.siem.reports import ReportService
 from app.siem.retro import match_history
+from app.siem.vulnerabilities import VulnerabilityService
 
 logger = logging.getLogger("detector")
 
@@ -86,6 +87,8 @@ class Worker:
         self.delivery = DeliveryService(pg, settings)
         self.quality = QualityService(pg, db, self.delivery)
         self.canary = Canary(pg, db, settings, self.delivery)
+        self.vulnerabilities = VulnerabilityService(pg, settings)
+        self._cve_at = 0.0
         self.proposals = ProposalService(pg, db, self.engine, self.engine.alerts)
         self._trial_at = self._quality_at = self._hourly_at = self._sync_at = self._retro_at = (
             self._clean_at
@@ -123,12 +126,21 @@ class Worker:
         if self._due(self._hourly_at, now, self.settings.behavior_interval_minutes):
             self._hourly_at = now
             self._try("rule_tuning", self.proposals.suggest)
+            self._try("vulnerabilities", self.vulnerabilities.match)
             self._try("asset_discovery", self.assets.discover)
             self._try("behavior", lambda: self._follow_up(self.behavior.analyze()))
         if self._due(self._retro_at, now, 5):
             self._retro_at = now
             self._try("retro_match", lambda: self._follow_up(match_history(self.db)))
         self._try("reports", self.reports.run_due)
+        s = self.settings
+        if (
+            self.pg.tenant == DEFAULT
+            and (s.cve_feed_url or s.exploited_feed_url)
+            and self._due(self._cve_at, now, s.cve_feed_hours * 60)
+        ):  # the lists are the same for every tenant
+            self._cve_at = now
+            self._try("vulnerability_lists", self.vulnerabilities.refresh)
         self._try("escalation", self._escalate)
         if self._due(self._trial_at, now, 5):
             self._trial_at = now
