@@ -33,7 +33,7 @@ Python. The words mean:
 | Cisco ASA, Firepower and IOS | Access lists, connections, logons, VPN, configuration | Syslog | Records |
 | Suricata EVE JSON | Alerts, DNS, HTTP, TLS, flows | Fluent Bit, or syslog with JSON | Records |
 | NetFlow, IPFIX and sFlow | NetFlow 5 and 9, IPFIX, sFlow 5 | UDP 2055 and 6343 | Packets built by the tests |
-| SNMP traps | Versions 1 and 2c. Not version 3. | UDP 162 | Packets built by the tests |
+| SNMP traps | Versions 1 and 2c. Version 3 has an [input](#snmp-version-3-traps) of its own. | UDP 162 | Packets built by the tests |
 | SNMP values of a device | Interfaces that go down, restarts, load, values above a limit | The input for SNMP | Tested: net-snmp, versions 2c and 3 |
 | nginx and Apache access logs, nginx error log | Combined format | Syslog, Fluent Bit | Tested: Fluent Bit 5.2.2 |
 | PostgreSQL server log | Logons, errors | Syslog, Fluent Bit | Records |
@@ -118,6 +118,7 @@ and tokens are stored as [credentials](INTEGRATION_GUIDE.md#credentials), and th
 | FTP and FTPS | New lines of files | Position in each file | A real FTP server |
 | VMware vCenter and ESXi events | Events | Time and key of the last one | VMware's simulator (vcsim) |
 | SNMP polling (versions 2c and 3) | Changes of interfaces, restarts, load, own values | The values of the last round | net-snmp |
+| SNMP version 3 traps | Signed and encrypted traps, on a port of its own | What it has seen, against repeats | Packets built by the tests, and `snmptrap` of net-snmp |
 | Apache Kafka | Logs | Offsets of its consumer group | Kafka 4.1 |
 | NATS JetStream | Logs | A durable consumer | NATS 2 |
 | STIX/TAXII 2.1 collection | Indicators | The time of the last one | A simulated server |
@@ -132,7 +133,17 @@ source does not answer, the input waits longer each time, up to five minutes, an
 **Test the connection** reads a few records without moving the position. The form lists every setting of each input,
 and so does `GET /api/v1/inputs/catalog`.
 
-**Example, SQL Server.** Make a view that shows what OriSOC may read, and an account that can read nothing else:
+### SNMP version 3 traps
+
+Store the two passwords of the device's SNMP user as credentials. Add the input with
+the user name, the first password for the signature, the second for the encryption, and the networks of the senders. Let
+the devices send to UDP port 5163, or the one in `SNMP_V3_TRAP_PORT`. A trap with a wrong user, a wrong signature, without
+the encryption that the input asks for, or sent a second time is refused and counted. SHA-1 and longer, and AES are
+supported. MD5 and DES are not, because they no longer protect.
+
+### Examples for a database and for code
+
+**SQL Server.** Make a view that shows what OriSOC may read, and an account that can read nothing else:
 
 ```sql
 CREATE VIEW dbo.orisoc_audit AS

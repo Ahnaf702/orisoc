@@ -70,8 +70,8 @@ Move to [several servers](DEPLOYMENT_GUIDE.md#option-b-several-servers) when one
 
 - more than 2,000 events a second for hours, or more than 3 TB of events
 - collection at several sites, or over connections that fail
-- an outage of the server for as long as a restore takes is not acceptable. **A database cluster is not part of
-  OriSOC yet**, so high availability needs [more work](PRODUCTION_READINESS.md#what-one-server-cannot-do).
+- an outage of the server for as long as a restore takes is not acceptable. Look at
+  [databases on two servers](HIGH_AVAILABILITY.md), which was tested on one computer only.
 
 ### Network
 
@@ -93,6 +93,7 @@ One network card is enough. Give the server a **fixed address**, by a DHCP reser
 | 6514 tcp | Syslog over TLS | Your devices |
 | 2055 udp, 6343 udp | NetFlow and IPFIX, sFlow | Switches, routers |
 | 162 udp | SNMP traps | Your devices |
+| 5163 udp | SNMP version 3 traps, only with that input | Your devices |
 
 The databases (ClickHouse, PostgreSQL) open no port to the network.
 

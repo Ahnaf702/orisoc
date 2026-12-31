@@ -47,6 +47,7 @@ limit tcp {{ orisoc_syslog_tls_port }} {{ orisoc_syslog_networks | join(' ') }}
 limit udp {{ orisoc_flow_port }} {{ orisoc_syslog_networks | join(' ') }}
 limit udp {{ orisoc_sflow_port }} {{ orisoc_syslog_networks | join(' ') }}
 limit udp {{ orisoc_snmp_trap_port }} {{ orisoc_syslog_networks | join(' ') }}
+limit udp {{ orisoc_snmp_v3_trap_port }} {{ orisoc_syslog_networks | join(' ') }}
 {% endif %}
 {% if orisoc_collector_networks %}
 limit tcp {{ orisoc_clickhouse_port }} {{ orisoc_collector_networks | join(' ') }}

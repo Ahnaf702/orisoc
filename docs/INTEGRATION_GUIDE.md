@@ -123,6 +123,11 @@ The input **Web API with JSON** reads any API that returns JSON. No code is need
 
 The presets in `integrations/presets.yml` are such settings for 39 APIs. They are good examples to copy from.
 
+**Client certificates.** Some services ask for a certificate instead of a password, or next to one. Store the
+certificate and its key, both as PEM and the key without a password, as two credentials, and name them in the input. When
+the service has a private CA, store that too. OriSOC reads them again for every connection, so a new certificate needs no
+restart, and warns 30 days before one ends.
+
 ## Webhooks
 
 For products that send an HTTP request when something happens, such as GitHub, GitLab or a payment service.

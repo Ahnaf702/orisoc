@@ -1,5 +1,7 @@
 - name: Start or remove Prometheus, Alertmanager and Grafana
-  ansible.builtin.command: /usr/local/bin/orisoc {{ 'up -d' if orisoc_monitoring else '--profile monitoring rm --stop --force' }} prometheus alertmanager grafana
+  ansible.builtin.command: >-
+    /usr/local/bin/orisoc {{ 'up -d' if orisoc_monitoring else '--profile monitoring rm --stop --force' }}
+    prometheus alertmanager grafana
   register: orisoc_monitoring_run
   changed_when: orisoc_monitoring_run.stderr is search("Recreated|Created|Started|Removed")
 

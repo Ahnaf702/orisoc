@@ -24,7 +24,7 @@ the rest.
 
 **466 products and standards of 295 vendors.** Tested: 29. Limited: 173. Generic: 263. Planned: 1.
 
-**123 normalizers**: 20 built-in parsers and 103 profiles. 39 presets for APIs, and 12 kinds of inputs.
+**123 normalizers**: 20 built-in parsers and 103 profiles. 39 presets for APIs, and 13 kinds of inputs.
 
 ## Products
 

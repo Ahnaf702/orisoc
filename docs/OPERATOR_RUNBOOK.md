@@ -64,8 +64,8 @@ run these playbooks has full control of the server.** Do not add analysts to the
 
 **Watch from outside.** A server cannot report that it is down. Let another system request
 `https://siem.company.example/` every minute. With `orisoc_monitoring: true`, Prometheus and Grafana also watch disk, spool,
-inputs and services, see [monitoring](DEPLOYMENT_GUIDE.md#monitoring). Prometheus shows its alerts, but sends them nowhere
-until you connect an Alertmanager.
+inputs and services, see [monitoring](DEPLOYMENT_GUIDE.md#monitoring). Set `MONITORING_EMAIL_TO` and
+the mail server, and Alertmanager tells you, see [problems of the platform](ADMIN_GUIDE.md#problems-of-the-platform-itself).
 
 ## Start, stop, reboot
 
@@ -202,6 +202,16 @@ How long this takes with your data, only a test on your hardware can tell. Write
 1. Put the new files where `orisoc_tls_cert` and `orisoc_tls_key` point to.
 2. `sudo ./install.sh playbooks/preflight.yml` checks that key, name and date fit.
 3. `sudo ./install.sh playbooks/configure.yml` installs them. The services that read them restart.
+
+## Nobody can sign in
+
+When the identity provider fails, use an emergency account. Without one, on the server:
+
+```sh
+sudo orisoc exec backend python -m app.cli.sign_in passwords      # everybody may use passwords again
+```
+
+It is in the audit log. Set the rule again when the provider is back.
 
 ## When something is wrong
 

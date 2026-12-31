@@ -70,6 +70,9 @@ assistant**:
 Then open a case and copy what you confirmed into it. Conversations are private to you, and are deleted after 90
 days (your administrator can change that). A case is the place for what has to last.
 
+**Runbooks.** "Is there a runbook for phishing?" finds the approved documents of your team on the page
+[Knowledge](AI_INTEGRATION_GUIDE.md#knowledge-of-your-team), with the revision that was used.
+
 ## What it cannot do
 
 - **It cannot change anything.** It does not block, isolate, close, or write rules. Response actions need a person who

@@ -53,6 +53,7 @@ A backup needs as much space as the data. Each nightly one is a full copy, and 1
 | 2055 udp | NetFlow and IPFIX | Routers, switches |
 | 6343 udp | sFlow | Switches |
 | 162 udp | SNMP traps | Your devices |
+| 5163 udp | SNMP version 3 traps, only with that input | Your devices |
 | 8443 tcp | ClickHouse over TLS, only with remote collectors | The collector servers |
 | 3000 tcp | Grafana, on 127.0.0.1 only | Use an SSH tunnel |
 
@@ -114,14 +115,14 @@ flowchart TB
 | Two detectors, the standby takes over | Implemented, on one server |
 | Older events on S3-compatible storage | Implemented, tested with SeaweedFS |
 | Kafka or NATS in front | Implemented as [inputs](CONNECTOR_CATALOG.md#inputs) |
-| ClickHouse with shards and replicas | Planned |
-| PostgreSQL with a replica and failover | Planned |
-| Load balancer in front of several web servers | Planned. It works as soon as both databases are outside. |
+| Both databases on two servers | [Optional](HIGH_AVAILABILITY.md). Tested on one computer. |
+| ClickHouse with shards | Planned |
+| Load balancer in front of several web servers | Not tested |
 
-So the web app, the detection and the collection survive the failure of a process, but **the databases
-still run on one server**. If that server fails, collectors keep their logs, and you restore a
-[backup](BACKUP_RESTORE.md) on another one. The migrations use engines without replication; a cluster needs
-their replicated versions and ClickHouse Keeper, which is the next step of this project.
+So the web app, the detection and the collection survive the failure of a process, but in an ordinary installation
+**the databases run on one server**. If that server fails, collectors keep their logs, and you restore a
+[backup](BACKUP_RESTORE.md) on another one. When that takes too long, look at
+[databases on two servers](HIGH_AVAILABILITY.md).
 
 ### Remote collectors with Ansible
 
@@ -197,8 +198,8 @@ ssh -L 3000:127.0.0.1:3000 siem.company.example      # then open http://127.0.0.
 sudo grep GRAFANA_ADMIN_PASSWORD /etc/orisoc/orisoc.env
 ```
 
-Alerts are shown in Prometheus. To send them somewhere, add an Alertmanager to
-`monitoring/prometheus.yml`. A server cannot report its own failure, so also check
+Alertmanager sends problems to `MONITORING_EMAIL_TO` and `MONITORING_WEBHOOK_URL`, see
+[problems of the platform](ADMIN_GUIDE.md#problems-of-the-platform-itself). A server cannot report its own failure, so also check
 `https://siem.company.example/` from another system.
 
 ## Without the internet

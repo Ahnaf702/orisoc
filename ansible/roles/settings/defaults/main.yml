@@ -20,6 +20,8 @@ orisoc_syslog_tls_port: 6514
 orisoc_flow_port: 2055
 orisoc_sflow_port: 6343
 orisoc_snmp_trap_port: 162
+# Only for the input "SNMP version 3 traps". Nothing answers there without one.
+orisoc_snmp_v3_trap_port: 5163
 # Docker opens its ports past UFW, so these lists are enforced with Docker's own firewall chain.
 # An empty list allows everybody.
 orisoc_syslog_networks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]

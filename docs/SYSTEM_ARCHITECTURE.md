@@ -204,7 +204,7 @@ it. `backend/tests/integration` holds the tests that try to get from one tenant 
   Searches read both, and only touch cold storage when their period reaches into it.
 - **Retention** is set per log source, and can be changed by a routing rule. ClickHouse deletes what is
   too old.
-- **HDFS** is planned. ClickHouse can use it as a disk, but it was not set up or tested here.
+- **HDFS** is not built. Current versions of ClickHouse have no supported HDFS disk. S3 works.
 
 ## Technology choices
 
@@ -218,10 +218,10 @@ it. `backend/tests/integration` holds the tests that try to get from one tenant 
 | **A catalog and profiles in files** | `integrations/` and `normalizers/` can be read, reviewed and tested without Python. Expressions run in RE2, which cannot hang. |
 | **No Redis** | Caches are small and live in each process. Sessions are signed tokens, and revoked ones are in ClickHouse. |
 | **No event bus inside** | The collector's disk spool does what a queue would do here: nothing is lost while the database is away. Kafka and NATS JetStream are supported as [inputs](CONNECTOR_CATALOG.md#inputs), for sites that have one. |
-| **Detection by query, once a minute** | Rules see stored events, so they survive restarts, handle late logs, and can be tested on the past. The price is a delay of up to a minute. |
+| **Detection by query, once a minute** | Rules see stored events, so they survive restarts, handle late logs, and can be tested on the past. The price is a delay of up to a minute, or of 10 seconds for rules marked as urgent. |
 | **nginx, unprivileged** | TLS, request limits and static files without root |
 | **React, TypeScript, no component library** | The console needs few parts, and each one is accessible and small. No fonts or scripts come from other servers. |
-| **Docker Compose** | One file, one server, easy to understand. No automatic failover across servers. |
+| **Docker Compose** | One file, one server, easy to understand. For two servers there is an [optional cluster](HIGH_AVAILABILITY.md) of the databases. |
 | **Ansible** | Works over SSH without an agent, and shows with `--check` what it would change |
 | **Prometheus, Grafana** | Optional. They watch the platform, not the security events. |
 

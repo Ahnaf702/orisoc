@@ -136,6 +136,11 @@ with room for short bursts (`frontend/limits.conf`).
 | `GET` | `/cases/by-alert/{alert_id}` | `cases:read` | Case of alert |
 | `GET` | `/cases/{case_id}` | `cases:read` | Get case |
 | `PATCH` | `/cases/{case_id}` | `cases:write` | Update case |
+| `GET` | `/cases/{case_id}/service-levels` | `cases:read` | How much of the time counted so far, for each step. |
+| `POST` | `/cases/{case_id}/steps/{step}` | `cases:write` | Reach step |
+| `POST` | `/cases/{case_id}/pause` | `cases:write` | While the case waits for somebody outside, the time does not count. |
+| `POST` | `/cases/{case_id}/resume` | `cases:write` | Resume case |
+| `GET` | `/cases/{case_id}/package` | `exports:read` | A ZIP file with everything about the case and a list of check sums. |
 | `GET` | `/cases/{case_id}/related` | `cases:read` | Other cases with the same people, computers, addresses or indicators, and why. |
 | `POST` | `/cases/{case_id}/alerts` | `cases:write` | Add alerts |
 | `DELETE` | `/cases/{case_id}/alerts/{alert_id}` | `cases:write` | Remove alert |
@@ -149,7 +154,9 @@ with room for short bursts (`frontend/limits.conf`).
 |---|---|---|---|
 | `GET` | `/detections` | `detections:read` | List rules |
 | `GET` | `/detections/fields` | `detections:read` | Groupable fields |
-| `GET` | `/detections/coverage` | `detections:read` | ATT&CK techniques per tactic, with the number of enabled rules that look for each. |
+| `GET` | `/detections/coverage` | `detections:read` | ATT&CK techniques per tactic: how many enabled rules look for each, and whether these rules really get the events and fields that they need now. |
+| `GET` | `/detections/health` | `detections:read` | For each rule: is it on, fed, evaluated, tested, and what is missing. |
+| `GET` | `/detections/latency` | `detections:read` | How long events take to each stage: median, 95th and 99th percentile, with the count. |
 | `GET` | `/detections/{rule_id}/history` | `detections:read` | Rule history |
 | `POST` | `/detections` | `detections:write` | Create rule |
 | `POST` | `/detections/test` | `detections:read` | What the rule would have found in the last hours. Creates no alerts. |
@@ -215,6 +222,8 @@ with room for short bursts (`frontend/limits.conf`).
 | `PUT` | `/assets/groups/{name}` | `assets:write` | Save group |
 | `DELETE` | `/assets/groups/{name}` | `assets:write` | Delete group |
 | `POST` | `/assets/import` | `assets:write` | The body is CSV with a header line, or a JSON list, for example an export of a CMDB. |
+| `GET` | `/assets/vulnerability-lists` | `assets:read` | How fresh the public lists are, and how many open entries come from them. |
+| `POST` | `/assets/vulnerability-lists/match` | `assets:write` | Compares the installed versions with the lists now. It happens every hour by itself. |
 | `POST` | `/assets/import-vulnerabilities` | `assets:write` | Columns: asset (name or address), cve, title, cvss, exploited. |
 | `POST` | `/assets/discover` | `assets:write` | Discover |
 | `POST` | `/assets` | `assets:write` | Create asset |
@@ -394,3 +403,38 @@ with room for short bursts (`frontend/limits.conf`).
 | `PUT` | `/documents/{document_id}` | `cases:write` | Makes a new revision. It is a draft until somebody else approves it. |
 | `POST` | `/documents/{document_id}/approve` | `cases:write` | Approve document |
 | `POST` | `/documents/{document_id}/withdraw` | `cases:write` | Withdraw document |
+| `GET` | `/messages/settings` | `sources:read` | Read settings |
+| `POST` | `/messages/channels` | `sources:write` | Create channel |
+| `PUT` | `/messages/channels/{channel_id}` | `sources:write` | Update channel |
+| `DELETE` | `/messages/channels/{channel_id}` | `sources:write` | Its routes go too. The history stays. |
+| `POST` | `/messages/channels/{channel_id}/test` | `sources:write` | Test channel |
+| `POST` | `/messages/routes` | `sources:write` | Create route |
+| `DELETE` | `/messages/routes/{route_id}` | `sources:write` | Delete route |
+| `POST` | `/messages/silences` | `sources:write` | A maintenance period. Messages are kept in the history, but not sent. |
+| `DELETE` | `/messages/silences/{silence_id}` | `sources:write` | End silence |
+| `GET` | `/messages` | `sources:read` | History |
+| `POST` | `/messages/{message_id}/again` | `sources:write` | Send again |
+| `GET` | `/source-problems` | `sources:read` | Log sources that are silent or send something other than before. Open ones come first. |
+| `GET` | `/platform-check` | `sources:read` | The test events that go through the whole way of a real one. |
+| `GET` | `/detection-proposals` | `detections:read` | List proposals |
+| `POST` | `/detection-proposals` | `detections:write` | Compares the change with the rule of today on the last week, and changes nothing. |
+| `POST` | `/detection-proposals/compare` | `detections:read` | The same comparison without a proposal. |
+| `POST` | `/detection-proposals/sigma` | `detections:write` | With `dry_run`, the default, it only shows what it would do. |
+| `POST` | `/detection-proposals/suggest` | `detections:write` | Looks for exceptions in alerts that were closed as false positives. It only proposes. |
+| `GET` | `/detection-proposals/{proposal_id}` | `detections:read` | Read proposal |
+| `POST` | `/detection-proposals/{proposal_id}/compare` | `detections:write` | Compare again |
+| `POST` | `/detection-proposals/{proposal_id}/trial` | `detections:write` | The rule runs, but its matches are only listed in the proposal. |
+| `POST` | `/detection-proposals/{proposal_id}/approve` | `detections:write` | Needs another person than the author. Only this changes the rule. |
+| `POST` | `/detection-proposals/{proposal_id}/reject` | `detections:write` | Reject |
+| `POST` | `/detection-proposals/{proposal_id}/roll-back` | `detections:write` | Puts the rule back to what it was before the approval. |
+| `GET` | `/service-levels` | `cases:read` | Read service levels |
+| `PUT` | `/service-levels` | `reports:write` | Save service levels |
+| `GET` | `/service-levels/report` | `cases:read` | Median and 90th percentile for each severity and step, with the number of cases that each figure is made of, and the steps that nobody wrote down. |
+| `GET` | `/controls` | `reports:read` | List controls |
+| `GET` | `/controls/templates` | `reports:read` | Templates |
+| `POST` | `/controls/templates/{framework:path}` | `reports:write` | Add templates |
+| `POST` | `/controls` | `reports:write` | Create control |
+| `PUT` | `/controls/{control_id}` | `reports:write` | Also takes the last review back, because something else was looked at then. |
+| `DELETE` | `/controls/{control_id}` | `reports:write` | Delete control |
+| `GET` | `/controls/{control_id}/evidence` | `reports:read` | What exists for a period, and what is missing. It is no statement about compliance. |
+| `POST` | `/controls/{control_id}/review` | `reports:write` | Review control |
