@@ -6,13 +6,16 @@ The catalog of integrations holds ready descriptions for many products."""
 import base64
 import hashlib
 import json
+import logging
 import ssl
+import tempfile
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Self
 from urllib.parse import urljoin, urlsplit
 
 import httpx
+from cryptography import x509
 from pydantic import Field, field_validator, model_validator
 
 from app.siem import json_path
@@ -30,6 +33,8 @@ from app.siem.inputs.base import (
 )
 from app.siem.parsers.base import parse_time
 
+logger = logging.getLogger("inputs")
+
 MAX_ANSWER = 50_000_000
 MAX_WAIT = 60.0
 _PLACEHOLDERS = ("{since}", "{until}", "{cursor}", "{page}", "{offset}")
@@ -44,15 +49,21 @@ class HttpBase(Input):
 
     @property
     def _client(self) -> httpx.Client:
-        """The shared client, or one that trusts the certificate authority of this server."""
-        name = getattr(self.s, "ca_file", "")
-        if not name:
+        """The shared client, or one with the certificates of this input: an authority to trust,
+        and a certificate that says who we are."""
+        name, own = getattr(self.s, "ca_file", ""), getattr(self.s, "client_cert_file", "")
+        if not name and not own:
             return self.setup.client
         if self._own is None:
             try:
-                context = ssl.create_default_context(cadata=self.setup.secret(name))
+                context = ssl.create_default_context(
+                    cadata=self.setup.secret(name) if name else None
+                )
             except ssl.SSLError as exc:
                 raise InputError(f"{name} holds no certificate in PEM format.", "config") from exc
+            if own:
+                _identify(context, own, self.setup.secret(own),
+                          self.setup.secret(self.s.client_key_file))  # fmt: skip
             self._own = httpx.Client(timeout=30, follow_redirects=False, verify=context)
         return self._own
 
@@ -115,11 +126,45 @@ def _seconds(value: str) -> float:
     return float(value) if value.strip().isdigit() else 30.0
 
 
+def _identify(context: ssl.SSLContext, name: str, certificate: str, key: str) -> None:
+    """The certificate that the server asks for. Its key never reaches an answer or a log."""
+    try:
+        found = x509.load_pem_x509_certificates(certificate.encode())[0]
+    except (ValueError, IndexError) as exc:
+        raise InputError(f"{name} holds no certificate in PEM format.", "config") from exc
+    ends = found.not_valid_after_utc
+    if ends < datetime.now(UTC):
+        raise InputError(
+            f"The client certificate {name} ended on {ends:%Y-%m-%d}. Store a new one.", "config"
+        )
+    if ends < datetime.now(UTC) + timedelta(days=30):
+        logger.warning("client_certificate_ends", extra={"credential": name, "on": f"{ends:%F}"})
+    # Python reads it only from a file. This one is private, and gone after the next lines.
+    with tempfile.NamedTemporaryFile("w", suffix=".pem") as file:
+        file.write(f"{certificate.strip()}\n{key.strip()}\n")
+        file.flush()
+        try:
+            context.load_cert_chain(file.name)
+        except (ssl.SSLError, ValueError) as exc:
+            raise InputError(
+                f"The private key does not belong to the certificate {name}, or it has a password.",
+                "config",
+            ) from exc
+
+
 class HttpSettings(Common):
     url: Url
     auth_header: str = Field(default="Authorization", pattern=r"^[A-Za-z0-9-]{1,60}$")
     auth_file: SecretName = ""  # the whole value, for example "Bearer abc"
     ca_file: SecretName = ""  # PEM, for a server with a certificate of your own authority
+    client_cert_file: SecretName = ""  # PEM, when the server asks for a certificate
+    client_key_file: SecretName = ""  # PEM, without a password
+
+    @model_validator(mode="after")
+    def _certificate_and_key(self) -> Self:
+        if bool(self.client_cert_file) != bool(self.client_key_file):
+            raise ValueError("A client certificate and its key belong together.")
+        return self
 
 
 @register

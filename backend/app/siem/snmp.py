@@ -1,4 +1,4 @@
-"""SNMP traps and informs, versions 1 and 2c. Version 3 needs keys and is not supported.
+"""SNMP traps and informs, versions 1 and 2c. Version 3 needs keys, see app/siem/snmp_v3.py.
 
 Only the part of BER that traps use is read here, so no library with C code has to parse packets
 from strangers.
@@ -80,10 +80,14 @@ def decode(data: bytes) -> dict[str, Any]:
         raise SnmpError("this is not an SNMP message")
     version = int.from_bytes(parts[0][1])
     if version not in (0, 1):
-        raise SnmpError("only versions 1 and 2c are supported")
+        raise SnmpError("only versions 1 and 2c arrive here, version 3 needs its own input")
     kind, pdu = parts[2]
     # The community is a password, so it is left out.
-    record: dict[str, Any] = {TRAP: "1" if version == 0 else "2c"}
+    return read_pdu(kind, pdu, "1" if version == 0 else "2c")
+
+
+def read_pdu(kind: int, pdu: bytes, version: str) -> dict[str, Any]:
+    record: dict[str, Any] = {TRAP: version}
     if kind == 0xA4:  # version 1
         fields = _items(pdu)
         if len(fields) < 6:

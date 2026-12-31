@@ -1,11 +1,14 @@
 """Virtualization and network devices."""
 
 import asyncio
+import ipaddress
+import logging
+import socket
 import ssl
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from app.siem.inputs.base import (
     Common,
@@ -15,8 +18,13 @@ from app.siem.inputs.base import (
     InputError,
     Records,
     SecretName,
+    Setup,
     register,
 )
+from app.siem.snmp import SnmpError
+from app.siem.snmp_v3 import TrapUser
+
+logger = logging.getLogger("inputs")
 
 
 @register
@@ -236,3 +244,99 @@ class SnmpInput(Input):
         if status:
             raise InputError(f"{host}: {status.prettyPrint()}", "api")
         return found
+
+
+@register
+class SnmpTrapInput(Input):
+    """Waits for signed traps on a port. Versions 1 and 2c arrive at the collector, without keys."""
+
+    kind, title = "snmp_v3_trap", "SNMP version 3 traps"
+
+    class Settings(Common):
+        username: str = Field(min_length=1, max_length=32, pattern=r"^[!-~]+$")
+        auth_password_file: SecretName = Field(min_length=1)
+        auth_protocol: Literal["sha1", "sha256", "sha384", "sha512"] = "sha256"
+        privacy_password_file: SecretName = ""  # empty: signed, but not encrypted
+        privacy_protocol: Literal["aes128", "aes256"] = "aes128"
+        senders: list[str] = Field(default_factory=list, max_length=100)  # networks, empty: all
+        engine_ids: list[Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F]{10,64}$")]] = (
+            Field(default_factory=list, max_length=1000)
+        )
+        port: int = Field(default=5163, ge=1024, le=65535)
+        interval_seconds: int = Field(default=5, ge=5, le=86_400)
+
+        @field_validator("senders")
+        @classmethod
+        def _networks(cls, values: list[str]) -> list[str]:
+            return [str(ipaddress.ip_network(v, strict=False)) for v in values]
+
+        @model_validator(mode="after")
+        def _long_enough(self) -> Self:
+            if self.privacy_protocol == "aes256" and self.auth_protocol == "sha1":
+                raise ValueError("AES-256 needs SHA-256 or longer for the signature.")
+            return self
+
+    def __init__(self, settings: Any, setup: Setup) -> None:
+        super().__init__(settings, setup)
+        self._socket: socket.socket | None = None
+        self._user: TrapUser | None = None
+        self._networks = [ipaddress.ip_network(n) for n in settings.senders]
+        self.last_refusal = ""
+
+    def _open(self) -> socket.socket:
+        if self._socket is None:
+            s = self.s
+            passwords = [self.setup.secret(s.auth_password_file),
+                         self.setup.secret(s.privacy_password_file)]  # fmt: skip
+            if any(p and len(p) < 8 for p in passwords) or not passwords[0]:
+                raise InputError("The passwords of SNMP version 3 have at least 8 characters.",
+                                 "config")  # fmt: skip
+            self._user = TrapUser(
+                s.username, *passwords, auth=s.auth_protocol, privacy=s.privacy_protocol,
+                engines=frozenset(bytes.fromhex(e) for e in s.engine_ids),
+            )  # fmt: skip
+            found = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                found.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4_000_000)
+                found.bind(("0.0.0.0", s.port))  # noqa: S104  # Compose decides who reaches it
+            except OSError as exc:
+                found.close()
+                raise InputError(f"Port {s.port} cannot be used. Another input may have it.",
+                                 "config") from exc  # fmt: skip
+            found.setblocking(False)
+            self._socket = found
+        return self._socket
+
+    def fetch(self, position: dict[str, Any]) -> Fetched:
+        """What came since the last time. The system keeps it for us until then."""
+        listener, refused = self._open(), 0
+        records: Records = []
+        while len(records) + refused < self.s.batch:
+            try:
+                data, (sender, _) = listener.recvfrom(65_535)
+            except BlockingIOError:
+                break
+            address = ipaddress.ip_address(sender)
+            try:
+                if self._networks and not any(address in n for n in self._networks):
+                    raise SnmpError("this sender is not allowed")
+                assert self._user  # noqa: S101
+                record = self._user.decode(data)
+            except SnmpError as exc:
+                refused += 1
+                self.last_refusal = str(exc)
+                logger.warning("trap_refused", extra={"sender": sender, "problem": str(exc)})
+                continue
+            records.append({**record, "agent": sender, "timestamp": datetime.now(UTC).isoformat()})
+        return Fetched(records, position, more=len(records) + refused >= self.s.batch,
+                       refused=refused, why=self.last_refusal)  # fmt: skip
+
+    def test(self) -> Fetched:
+        """Shows that the port and the passwords can be used. A trap comes when it comes."""
+        self._open()
+        return Fetched([{"snmp_version": "3", "trap": "waiting"}])
+
+    def close(self) -> None:
+        if self._socket:
+            self._socket.close()
+            self._socket = None

@@ -227,7 +227,7 @@ def test_fields_are_mapped_without_a_parser(services: Services, make: Any, api: 
     )
     assert problem == {
         "kind": "data",
-        "message": "1 records without a required field were left out.",
+        "message": "1 records were left out: a required field is missing.",
     }
 
 
