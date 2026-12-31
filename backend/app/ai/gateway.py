@@ -12,7 +12,7 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Protocol
@@ -23,6 +23,7 @@ import re2
 from psycopg.types.json import Json
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.ai.privacy import Outbound, OutboundFilter
 from app.ai.providers import (
     GenerateRequest,
     Kind,
@@ -72,7 +73,14 @@ class AiPolicyInput(BaseModel):
     share_aggregates: bool = False
     share_alerts: bool = False
     share_events: bool = False
+    # Messages, command lines, notes and other texts that anybody can write anything into.
+    share_free_text: bool = False
     hide_names: bool = True
+    # People, projects and other words that must not leave, apart from those that OriSOC knows.
+    protected_words: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=3,
+                                                           max_length=100)]] = Field(
+        default_factory=list, max_length=500
+    )  # fmt: skip
     hidden_fields: list[str] = Field(default_factory=list, max_length=60)
     patterns: list[Annotated[str, StringConstraints(min_length=2, max_length=300)]] = Field(
         default_factory=list, max_length=30
@@ -207,12 +215,15 @@ class _State:
 
 class AiGateway:
     def __init__(
-        self, pg: Postgres, settings: Settings, credentials: Credentials, transport: Any = None
-    ) -> None:
+        self, pg: Postgres, settings: Settings, credentials: Credentials, transport: Any = None,
+        known_names: Callable[[], dict[str, list[str]]] | None = None,
+    ) -> None:  # fmt: skip
         self.pg = pg
         self.settings = settings
         self.credentials = credentials
+        self.known_names = known_names  # from accounts and logs, which are not in PostgreSQL
         self._transport = transport  # for tests
+        self._outbound = OutboundFilter(self._directory)
         self._state = _State()
         self._health: dict[str, _Health] = {}
         self._lock = threading.Lock()
@@ -231,6 +242,7 @@ class AiGateway:
 
     def changed(self) -> None:
         self._state.read_at = 0
+        self._outbound.forget()
 
     def _read_policy(self) -> AiPolicy:
         row = self.pg.one("SELECT settings, updated_by, updated_at FROM ai_policy")
@@ -343,12 +355,34 @@ class AiGateway:
         ]  # fmt: skip
         return sorted(allowed, key=lambda c: self._health.get(c.key, _Health()).until > now)
 
-    def clean(self, text: str, *, is_local: bool) -> str:
+    def clean(self, text: str, *, is_local: bool, used: Outbound | None = None) -> str:
         """The last check before a text is sent, whatever the callers did before."""
+        policy = self.policy()
         text = redact_secrets(text) if is_local else redact(text)
-        for pattern in self.policy().patterns:
+        for pattern in policy.patterns:
             text = re2.sub(pattern, "[removed]", text)
-        return text
+        if is_local:
+            return text
+        used = used if used is not None else Outbound()
+        if policy.hide_names:
+            return self._outbound.hide(text, used, free_text=policy.share_free_text)
+        return text if policy.share_free_text else self._outbound.without_free_text(text)
+
+    def _directory(self) -> dict[str, Iterable[str]]:
+        """The names of this tenant: accounts, people, computers and own domains."""
+        found: dict[str, list[str]] = {"account": [], "person": [], "computer": [], "domain": []}
+        for row in self.pg.all(
+            "SELECT name, owner FROM assets ORDER BY criticality DESC, last_seen DESC NULLS LAST "
+            "LIMIT 20000"
+        ):
+            found["computer"].append(row["name"])
+            found["person"].append(row["owner"])
+        if self.known_names:
+            for kind, values in self.known_names().items():
+                found.setdefault(kind, []).extend(values)
+        found["domain"] += [d for d in self.settings.intel_internal_domains.split(",") if "." in d]
+        found["person"] += self.policy().protected_words
+        return dict(found)
 
     def _client(self, candidate: _Candidate) -> Any:
         key = candidate.config.key
@@ -383,9 +417,10 @@ class AiGateway:
         actor: str, purpose: str, shared: Shared, max_tokens: int = 0,
     ) -> Reply:  # fmt: skip
         """One provider, with a record of the request and of the answer."""
-        config = candidate.config
+        config, used = candidate.config, Outbound()
         messages = [
-            {**m, "content": self.clean(m["content"], is_local=config.is_local)} for m in messages
+            {**m, "content": self.clean(m["content"], is_local=config.is_local, used=used)}
+            for m in messages
         ]
         started = time.perf_counter()
         reply, outcome = Reply(""), "ok"
@@ -395,7 +430,8 @@ class AiGateway:
             )
             reply = answered
             self._health.pop(candidate.key, None)
-            return reply
+            # The log keeps the answer as it came, with the stand-ins.
+            return replace(answered, text=used.restore(answered.text))
         except AppError as exc:
             outcome = exc.message
             self._health[candidate.key] = _Health(time.monotonic() + PAUSE, exc.message)

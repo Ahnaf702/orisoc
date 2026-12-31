@@ -341,8 +341,11 @@ class SocAssistant:
         )  # fmt: skip
         return [Conversation(**r) for r in rows]
 
-    def get(self, conversation_id: UUID, owner: str) -> Conversation:
-        """Conversations belong to one person. Nobody else can read them here."""
+    def get(
+        self, conversation_id: UUID, owner: str, permissions: frozenset[str] | None = None
+    ) -> Conversation:
+        """Conversations belong to one person. Nobody else can read them here. An answer that used
+        something this person may no longer see is not shown again."""
         row = self.pg.one(
             "SELECT id, title, created_at, updated_at, subject FROM conversations "
             "WHERE id = %s AND owner = %s", [conversation_id, owner],
@@ -354,6 +357,13 @@ class SocAssistant:
             "SELECT id, ts, role, content FROM messages WHERE conversation_id = %s ORDER BY id",
             [conversation_id],
         )]  # fmt: skip
+        if permissions is not None:
+            for message in found.messages:
+                if message.answer and not _still_allowed(message.answer, permissions):
+                    message.answer = Answer(
+                        status="done", question=message.answer.question,
+                        headline="Your role does not allow the data of this answer any more.",
+                    )  # fmt: skip
         return found
 
     @staticmethod
@@ -387,7 +397,7 @@ class SocAssistant:
     ) -> Message:  # fmt: skip
         """Stores the question, and answers it in the background. A slow local model can need
         minutes, so the caller reads the message again until it is done."""
-        conversation = self.get(conversation_id, asker.email)
+        conversation = self.get(conversation_id, asker.email, frozenset(asker.permissions))
         if any(m.answer and m.answer.status == "working" for m in conversation.messages[-2:]):
             raise BadRequestError("The last answer is not finished yet.")
         history = _history(conversation.messages)
@@ -446,6 +456,11 @@ def _arguments(tool: Tool, given: dict[str, Any]) -> BaseModel:
         if not wrong or wrong & needed:
             raise
         return tool.arguments.model_validate({k: v for k, v in given.items() if k not in wrong})
+
+
+def _still_allowed(answer: Answer, permissions: frozenset[str]) -> bool:
+    used = {s.tool for s in answer.steps if not s.error and s.tool in TOOLS}
+    return all(p in permissions for tool in used for p in TOOLS[tool].permissions)
 
 
 def _history(messages: list[Message]) -> list[dict[str, Any]]:

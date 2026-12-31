@@ -123,7 +123,9 @@ def start_conversation(context: User, data: NewConversation, wait: Wait = 0) -> 
 
 @router.get("/conversations/{conversation_id}")
 def read_conversation(context: User, conversation_id: UUID) -> Conversation:
-    return context.services.soc_assistant.get(conversation_id, context.user.email)
+    return context.services.soc_assistant.get(
+        conversation_id, context.user.email, frozenset(context.permissions)
+    )
 
 
 @router.delete("/conversations/{conversation_id}", status_code=204)
