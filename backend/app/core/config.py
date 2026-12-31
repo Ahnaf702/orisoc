@@ -131,6 +131,23 @@ class IntelSettings(ServiceSettings, PostgresSettings):
     alert_webhook_min_severity: Severity = "high"
     public_url: str = "http://127.0.0.1:8080"
 
+    # A harmless test event takes the whole way every so many minutes. 0 turns it off.
+    canary_minutes: int = Field(default=0, ge=0, le=1440)
+    canary_target: str = "collector:5514"
+    # The channel that has to accept a message about it. Empty: the check ends with the rule.
+    canary_channel: str = ""
+
+    # Mail. Off without a host.
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
+    smtp_ca_file: str = ""
+    # Comma-separated. Empty: any recipient that an administrator enters.
+    smtp_allowed_domains: str = ""
+
     # Response actions are simulated until this is "live". Live actions need an approval.
     response_mode: Literal["simulation", "live"] = "simulation"
     response_webhook_url: SecretStr = SecretStr("")

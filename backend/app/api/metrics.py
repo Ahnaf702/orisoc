@@ -5,6 +5,7 @@ nginx does not forward this path, so only the container network can read it.
 
 import threading
 import time
+from collections import Counter as Counter_
 from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING, Any
 
@@ -13,6 +14,8 @@ from prometheus_client.core import GaugeMetricFamily, Metric
 from prometheus_client.registry import Collector
 
 from app.core.errors import AppError
+from app.core.tenants import DEFAULT
+from app.siem.pipeline import CHECK_TYPE
 from app.siem.posture import failing_rules
 
 if TYPE_CHECKING:
@@ -83,6 +86,14 @@ class PlatformCollector(Collector):
         actions = gauge("response_actions_waiting", "Response actions that wait for an approval")
         inputs = gauge("inputs_failing", "Inputs that report an error")
         rules = gauge("rules_failing", "Detection rules that report an error")
+        waiting = gauge("messages_waiting", "Messages that no receiver has accepted yet")
+        oldest = gauge("message_waiting_seconds", "Age of the oldest message that waits")
+        failed = gauge("messages_failed", "Messages of the last day that were given up")
+        problems = gauge("source_problems", "Problems of log sources that are open", "kind")
+        check = GaugeMetricFamily(
+            "orisoc_check_age_seconds",
+            "Time since a test event last came through collector, storage, rule and message",
+        )
         for tenant in self.platform.tenants.by_slug().values():
             if tenant.status != "active":
                 continue
@@ -102,7 +113,17 @@ class PlatformCollector(Collector):
             actions.add_metric([slug], row["waiting"])
             inputs.add_metric([slug], row["failing"])
             rules.add_metric([slug], failing_rules(services.alerts))
+            figures = services.delivery.figures()
+            waiting.add_metric([slug], figures.get("waiting", 0))
+            oldest.add_metric([slug], figures.get("oldest", 0))
+            failed.add_metric([slug], figures.get("failed", 0))
+            found = Counter_(p.kind for p in services.quality.open())
+            for kind in ("silent", "field", "unparsed", "volume"):
+                problems.add_metric([slug, kind], found.get(kind, 0))
+            if slug == DEFAULT and (age := services.canary.age()) is not None:
+                check.add_metric([], age)
         yield from (events, delay, alerts, cases, actions, inputs, rules)
+        yield from (waiting, oldest, failed, problems, check)
 
 
 def _recent(services: "Services") -> tuple[float, float]:
@@ -110,7 +131,8 @@ def _recent(services: "Services") -> tuple[float, float]:
         "SELECT count(), "
         "quantile(0.5)(greatest(0, dateDiff('second', e.timestamp, e.received_at))) "
         f"FROM {services.db.analytics}.security_events AS e "
-        "WHERE e.received_at > now() - INTERVAL 5 MINUTE AND e.timestamp > now() - INTERVAL 2 DAY",
+        "WHERE e.received_at > now() - INTERVAL 5 MINUTE "
+        f"AND e.source_type != '{CHECK_TYPE}' AND e.timestamp > now() - INTERVAL 2 DAY",
         account="ro",
     ).rows[0]  # fmt: skip
     return float(row[0]), float(row[1]) if row[0] else 0.0

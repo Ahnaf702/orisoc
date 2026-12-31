@@ -37,7 +37,7 @@ QUESTIONS = [
         ("supported", "Where are the blind spots in our ATT&CK coverage?", "", ""),
         ("supported", "Write an executive briefing for the last 7 days", "", ""),
         ("supported", "Show open attack chains", "", ""),
-        ("supported", "Hunt for persistence in the last 7 days", "", ""),
+        ("incomplete", "Hunt for persistence in the last 7 days", "", ""),
         ("ambiguous", "What about this one?", "", ""),
         ("ambiguous", "Summarize this alert", "", ""),
         ("ambiguous", "Is it bad?", "", ""),

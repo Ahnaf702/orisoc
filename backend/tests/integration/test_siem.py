@@ -24,7 +24,8 @@ from app.core.clickhouse import Database
 from app.core.config import CollectorSettings, IntelSettings, Settings
 from app.core.errors import AppError, UpstreamError
 from app.siem.collector import Collector
-from app.siem.detector import Notifier, Worker, enrich
+from app.siem.delivery import DeliveryService
+from app.siem.detector import Worker, enrich
 from app.siem.engine import Engine
 from app.siem.intel import IntelResult, IntelService, OpenCTIProvider
 from app.siem.summary import AlertSummarizer
@@ -564,12 +565,13 @@ def test_detector_notifies(settings: Settings, services: Services) -> None:
     config = settings.model_copy(update={
         "alert_webhook_url": SecretStr("https://chat.example/hook"), "alert_webhook_min_severity": "high",
         "public_url": "https://siem.example"})  # fmt: skip
-    notifier = Notifier(config, httpx.MockTransport(receive))
+    delivery = DeliveryService(services.pg, config, httpx.MockTransport(receive))
     page = services.alerts.page(page=1, page_size=200).alerts
     high = next(a for a in page if a.severity == "critical")
     low = next(a for a in page if a.severity == "medium")
-    notifier.send(high)
-    notifier.send(low)
+    delivery.alerts([high, low])
+    assert delivery.send_due() == 1
+    assert delivery.send_due() == 0, "once is enough"
     assert len(sent) == 1
     assert f"https://siem.example/alerts/{high.id}" in json.dumps(sent[0][1])
     worker = Worker(settings, services.db, services.pg)

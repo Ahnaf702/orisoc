@@ -33,7 +33,7 @@ from app.core.logging import configure_logging
 from app.core.tenants import DEFAULT
 from app.siem import snmp
 from app.siem.flows import FlowDecoder, FlowError
-from app.siem.pipeline import Incoming
+from app.siem.pipeline import CHECK_LINE, Incoming
 from app.siem.plugins import load_plugins
 from app.siem.sources import TenantRuntimes
 
@@ -147,7 +147,8 @@ class Collector:
 
     def receive(self, message: str | dict[str, Any], sender: str) -> None:
         self.stats["received"] += 1
-        if not self.settings.collector_accept_unknown and not self.tenants.is_known(sender):
+        if (not self.settings.collector_accept_unknown and not self.tenants.is_known(sender)
+                and not (isinstance(message, str) and CHECK_LINE.fullmatch(message))):  # fmt: skip
             self.stats["refused"] += 1
             return
         limit = self.tenants.limits.get(self.tenants.tenant_of(sender))

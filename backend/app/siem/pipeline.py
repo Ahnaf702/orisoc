@@ -30,6 +30,12 @@ logger = logging.getLogger(__name__)
 
 NAMESPACE = UUID("0b8e8a39-5a55-4c54-9b0a-3f6a0f3f9d11")
 UNASSIGNED = "Unassigned"
+# The regular test event of app/siem/canary.py. The whole line has to look like this, so nothing
+# can hide behind the mark.
+CHECK_TYPE = "orisoc_check"
+CHECK_LINE = re.compile(
+    r"<134>1 \S{20,35} orisoc-check orisoc-check - - - orisoc_check=([0-9a-f]{32})"
+)
 # These formats start with their own time, which would be mistaken for a syslog header.
 _STANDALONE = ("web", "postgresql", "mysql", "paloalto")
 _SPECIFIC_JSON = (
@@ -210,6 +216,9 @@ class Pipeline:
     def parse(self, item: Incoming, source: Source) -> Parsed:
         """Parsed fields for one record. Never raises: a parser bug must not lose a log."""
         raw = item.payload if isinstance(item.payload, str) else _dump(item.payload)
+        if check := CHECK_LINE.fullmatch(raw.strip()):
+            return {"source_type": CHECK_TYPE, "message": f"OriSOC check {check[1]}",
+                    "category": "system", "action": "other"}  # fmt: skip
         try:
             if isinstance(item.payload, str):
                 result = self._parse_line(item.payload, item, source)

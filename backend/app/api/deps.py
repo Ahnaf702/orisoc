@@ -34,9 +34,11 @@ from app.services.users import Permission, User, UserService
 from app.siem.alerts import AlertService
 from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
+from app.siem.canary import Canary
 from app.siem.cases import CaseService
 from app.siem.chains import ChainService
 from app.siem.clusters import ClusterService
+from app.siem.delivery import DeliveryService
 from app.siem.detections import RuleService
 from app.siem.engine import Engine
 from app.siem.hunts import HuntService
@@ -47,6 +49,7 @@ from app.siem.logs import LogSearchService
 from app.siem.netflow_view import NetworkService
 from app.siem.notify import Notifier
 from app.siem.posture import current
+from app.siem.quality import QualityService
 from app.siem.reports import ReportService
 from app.siem.response import ResponseService
 from app.siem.routing import RoutingService
@@ -101,6 +104,9 @@ class Services:
     soc_assistant: SocAssistant
     chains: ChainService
     documents: DocumentService
+    delivery: DeliveryService
+    quality: QualityService
+    canary: Canary
 
 
 class Platform:
@@ -192,6 +198,7 @@ def _build(platform: Platform, tenant: str) -> Services:
     assistant = AssistantService(db, provider, schemas, settings)
     integrations = IntegrationService(db, pg, sources)
     documents = DocumentService(pg)
+    delivery = DeliveryService(pg, settings)
     tools = ToolServices(
         logs=logs, hunts=hunts, clusters=ClusterService(db), alerts=alerts, cases=cases,
         chains=chains, investigator=investigator, behavior=behavior, intel=intel, assets=assets,
@@ -201,6 +208,9 @@ def _build(platform: Platform, tenant: str) -> Services:
     return Services(
         soc_assistant=SocAssistant(pg, provider, tools, platform.workers),
         documents=documents,
+        delivery=delivery,
+        quality=QualityService(pg, db, delivery),
+        canary=Canary(pg, db, settings, delivery),
         assets=assets,
         behavior=behavior,
         cases=cases,
