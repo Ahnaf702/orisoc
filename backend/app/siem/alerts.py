@@ -184,6 +184,13 @@ class AlertService:
         return self._select("status = 'new' AND assignee = '' AND created_at > now() - INTERVAL "
                             "2 DAY", {}, "ORDER BY created_at LIMIT 1000")  # fmt: skip
 
+    def closed_as(self, status: str, since: datetime) -> list[Alert]:
+        return self._select(
+            "status = {st:String} AND closed_at > {since:DateTime64(3, 'UTC')}",
+            {"st": status, "since": since},
+            "ORDER BY closed_at DESC LIMIT 5000",
+        )
+
     def open_by_severity(self) -> dict[str, int]:
         rows = self.db.query(
             f"SELECT toString(severity), count() FROM {self.table} "

@@ -50,6 +50,7 @@ from app.siem.logs import LogSearchService
 from app.siem.netflow_view import NetworkService
 from app.siem.notify import Notifier
 from app.siem.posture import current
+from app.siem.proposals import ProposalService
 from app.siem.quality import QualityService
 from app.siem.reports import ReportService
 from app.siem.response import ResponseService
@@ -108,6 +109,7 @@ class Services:
     delivery: DeliveryService
     quality: QualityService
     health: HealthService
+    proposals: ProposalService
     canary: Canary
 
 
@@ -201,6 +203,7 @@ def _build(platform: Platform, tenant: str) -> Services:
     integrations = IntegrationService(db, pg, sources)
     documents = DocumentService(pg)
     delivery = DeliveryService(pg, settings)
+    engine = Engine(db, settings, assets=assets, behavior=behavior)
     quality = QualityService(pg, db, delivery)
     tools = ToolServices(
         logs=logs, hunts=hunts, clusters=ClusterService(db), alerts=alerts, cases=cases,
@@ -246,7 +249,8 @@ def _build(platform: Platform, tenant: str) -> Services:
         assistant=assistant,
         alerts=alerts,
         rules=rules,
-        engine=Engine(db, settings, assets=assets, behavior=behavior),
+        engine=engine,
+        proposals=ProposalService(pg, db, engine, alerts),
         intel=intel,
         logs=logs,
         soc=soc,

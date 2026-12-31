@@ -36,6 +36,7 @@ from app.siem.chains import ChainService
 from app.siem.delivery import DeliveryService
 from app.siem.engine import Engine
 from app.siem.intel import IntelError, IntelService
+from app.siem.proposals import ProposalService
 from app.siem.quality import QualityService
 from app.siem.reports import ReportService
 from app.siem.retro import match_history
@@ -85,7 +86,10 @@ class Worker:
         self.delivery = DeliveryService(pg, settings)
         self.quality = QualityService(pg, db, self.delivery)
         self.canary = Canary(pg, db, settings, self.delivery)
-        self._quality_at = self._hourly_at = self._sync_at = self._retro_at = self._clean_at = 0.0
+        self.proposals = ProposalService(pg, db, self.engine, self.engine.alerts)
+        self._trial_at = self._quality_at = self._hourly_at = self._sync_at = self._retro_at = (
+            self._clean_at
+        ) = 0.0
 
     def tick(self) -> list[Alert]:
         """Rules and source checks, every minute."""
@@ -118,6 +122,7 @@ class Worker:
             self._try("opencti_sync", self.intel.sync_opencti)
         if self._due(self._hourly_at, now, self.settings.behavior_interval_minutes):
             self._hourly_at = now
+            self._try("rule_tuning", self.proposals.suggest)
             self._try("asset_discovery", self.assets.discover)
             self._try("behavior", lambda: self._follow_up(self.behavior.analyze()))
         if self._due(self._retro_at, now, 5):
@@ -125,6 +130,9 @@ class Worker:
             self._try("retro_match", lambda: self._follow_up(match_history(self.db)))
         self._try("reports", self.reports.run_due)
         self._try("escalation", self._escalate)
+        if self._due(self._trial_at, now, 5):
+            self._trial_at = now
+            self._try("rule_trials", self.proposals.run_trials)
         is_due = self._due(self._quality_at, now, 10)
         self._quality_at = now if is_due else self._quality_at
         self._try("source_quality", lambda: self.quality.check(fields=is_due))

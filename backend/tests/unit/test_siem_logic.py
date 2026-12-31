@@ -95,7 +95,7 @@ def test_search_values_never_reach_the_sql_text(text: str) -> None:
         ("src_ip:10.0.0.0/99", "is not a network"),
         ("user:", "needs a value"),
         ('"open quote', "quote"),
-        ("x " * 60, "terms"),
+        ("x " * 100, "terms"),
     ],
 )
 def test_search_mistakes_are_explained(text: str, message: str) -> None:
