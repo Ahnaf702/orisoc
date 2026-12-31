@@ -43,10 +43,14 @@ or device was available.
 | **Integration health** | **Vendor catalog** with honest test states |
 | ![Detections](docs/images/detections.png) | ![ATT&CK coverage](docs/images/coverage.png) |
 | **315 detection rules** | **ATT&CK coverage** |
+| ![Proposal](docs/images/proposal.png) | ![Service levels](docs/images/service-levels.png) |
+| **Proposals**: a rule compared on past events before somebody approves it | **Service levels** |
 | ![Logs](docs/images/logs.png) | ![Similar events](docs/images/clusters.png) |
 | **Log search** | **Hunting**: groups of similar events |
 | ![Behavior](docs/images/behavior.png) | ![Light theme](docs/images/overview-light.png) |
 | **Behavior analysis** | **Light theme** |
+| ![Sign-in](docs/images/sign-in.png) | ![Policy for language models](docs/images/ai-policy.png) |
+| **Second factor and single sign-on** | **What may leave for a language model** |
 
 On a phone: [overview](docs/images/phone-overview.png), [alerts](docs/images/phone-alerts.png), [assistant](docs/images/phone-assistant.png).
 All screenshots show invented demo data.
