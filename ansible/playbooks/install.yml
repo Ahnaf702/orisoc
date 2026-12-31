@@ -18,7 +18,7 @@
   ansible.builtin.import_playbook: configure.yml
 
 - name: Start the platform
-  ansible.builtin.import_playbook: deploy.yml
+  ansible.builtin.import_playbook: release.yml
 
 - name: Check the result
   ansible.builtin.import_playbook: verify.yml

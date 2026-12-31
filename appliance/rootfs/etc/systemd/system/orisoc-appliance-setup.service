@@ -1,0 +1,16 @@
+[Unit]
+Description=Prepare this OriSOC appliance: own passwords, keys and certificate
+After=network-online.target docker.service
+Wants=network-online.target
+ConditionPathExists=!/var/lib/orisoc-appliance/configured
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/local/sbin/orisoc-appliance-banner
+ExecStart=/usr/local/sbin/orisoc-appliance-setup
+ExecStopPost=/usr/local/sbin/orisoc-appliance-banner
+TimeoutStartSec=3600
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

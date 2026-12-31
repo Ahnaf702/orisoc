@@ -1,0 +1,61 @@
+#!/bin/bash
+# Runs once inside the build machine: installs OriSOC from the images in the disk image, then removes
+# everything that has to be different on each appliance, and switches the machine off.
+set -euxo pipefail
+exec > >(tee /dev/ttyS0 /var/log/orisoc-appliance-build.log) 2>&1
+
+diagnose() {   # what a failed start looks like, for the log
+    docker ps -a --format '{{.Names}} {{.Status}}' || true
+    for c in $(docker ps -a --filter health=unhealthy --format '{{.Names}}'); do
+        docker inspect --format '{{json .State.Health.Log}}' "$c" | tail -c 1500; echo
+        docker logs --tail 30 "$c" 2>&1 | tail -30
+    done
+}
+
+# With the slow-host marker, a start counts when everything works and only health checks were too
+# slow to answer. Without it, every check has to pass.
+only_slow_health_checks() {
+    [ -e /var/lib/orisoc-appliance/slow-host ] || return 1
+    local out; out=$(orisoc verify 2>&1) && return 0
+    echo "$out"
+    local others; others=$(grep "^FAIL" <<<"$out" | grep -v " is healthy, it is unhealthy" || true)
+    [ -z "$others" ] || return 1
+    echo "WARNING: only health checks were too slow. The services work; continuing on this slow host."
+}
+if [ -e /var/lib/orisoc-appliance/images.tar.zst ]; then
+    zstd -dc /var/lib/orisoc-appliance/images.tar.zst | docker load
+    rm /var/lib/orisoc-appliance/images.tar.zst
+fi
+touch /var/lib/apt/periodic/update-success-stamp
+# A slow build machine can miss the health checks of a first start. The next try finds them healthy.
+slow=(); [ -e /var/lib/orisoc-appliance/slow-host ] && \
+    slow=(-e '{"orisoc_compose_files": ["/usr/share/orisoc-appliance/slow-host.yml"]}')
+for try in 1 2 3; do
+    /opt/orisoc-source/ansible/install.sh playbooks/install.yml -e orisoc_start_retries=600 "${slow[@]}" && break
+    diagnose
+    only_slow_health_checks && break
+    [ "$try" = 3 ] && exit 1
+    sleep 120
+done
+orisoc ps
+
+# Seal: no data, secrets or keys of this build machine stay in the image.
+systemctl stop orisoc.service
+(cd /opt/orisoc/current && docker compose down --volumes --remove-orphans)
+docker builder prune -af >/dev/null || true
+rm -rf /etc/orisoc/orisoc.env /etc/orisoc/admin-password /etc/orisoc/.admin-created \
+    /etc/orisoc/backup-passphrase /etc/orisoc/certs/server.* /etc/orisoc/certs/clickhouse.* \
+    /var/backups/orisoc/* /etc/ssh/ssh_host_* /root/.ansible /opt/orisoc-source/ansible/.ansible
+find /etc/orisoc/secrets -type f -delete
+rm -f /var/lib/orisoc-appliance/slow-host
+systemctl disable orisoc-appliance-build.service
+systemctl enable orisoc-appliance-setup.service
+apt-get clean
+journalctl --rotate && journalctl --vacuum-time=1s
+find /var/log -type f \( -name "*.gz" -o -name "*.1" \) -delete
+find /var/log -type f -exec truncate -s 0 {} +
+rm -rf /tmp/* /var/tmp/* /root/.bash_history
+truncate -s 0 /etc/machine-id; rm -f /var/lib/dbus/machine-id
+fstrim -av
+echo ORISOC-BUILD-DONE > /dev/ttyS0
+systemctl poweroff

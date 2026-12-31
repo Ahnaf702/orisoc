@@ -1,0 +1,26 @@
+# Your settings. Copy to local.yml in this folder, and change the values:
+#   cp local.yml.example local.yml
+# Git ignores local.yml. Passwords do not belong here, but into vault.yml.
+
+# --- Required ---
+# The name or the address that people type into the browser, without https://
+orisoc_domain: siem.company.example
+# The first administrator of the web console
+orisoc_admin_email: admin@company.example
+
+# --- What it is for ---
+# poc: a trial, 2 CPUs and 4 GB. production: 4 CPUs, 16 GB, 200 GB free, your own certificate, and
+# stricter checks before the installation.
+orisoc_profile: poc
+
+# --- Who may connect ---
+orisoc_syslog_networks: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+orisoc_web_networks: []                  # empty: everybody who can reach the server
+
+# --- For production, remove the # ---
+# orisoc_tls_cert: files/siem.crt        # with the whole chain. Files on the machine with Ansible.
+# orisoc_tls_key: files/siem.key
+# orisoc_monitoring: true
+# orisoc_settings:
+#   CLICKHOUSE_MEMORY: 8g                # half of the memory of the server
+#   SIEM_RETENTION_DAYS: "90"

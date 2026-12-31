@@ -1,5 +1,5 @@
 # Installs only the collector, on servers near the devices. Set orisoc_collector_networks for the
-# central server and run configure.yml and deploy.yml there first.
+# central server and run configure.yml and release.yml there first.
 #   ansible-playbook -i inventory/hosts.ini playbooks/collectors.yml
 - name: Install collectors
   hosts: collectors

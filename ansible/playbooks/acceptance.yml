@@ -1,0 +1,41 @@
+# Sends synthetic attack logs, and follows them to the search, an alert and a case. It leaves one
+# closed case and one closed alert, both named "Synthetic".
+#   ansible-playbook playbooks/acceptance.yml                 # a new run
+#   ansible-playbook playbooks/acceptance.yml -e recheck=yes  # is the last run still there? For use
+#                                                             # after a restart, upgrade or restore
+# It signs in as orisoc_admin_email, with orisoc_admin_password from vault.yml, or with the random
+# password in /etc/orisoc/admin-password while that file exists.
+- name: Follow synthetic events through OriSOC
+  hosts: orisoc
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Read your settings
+      ansible.builtin.import_tasks: tasks/settings.yml
+  tasks:
+    - name: Look for the random password
+      ansible.builtin.slurp:
+        src: /etc/orisoc/admin-password
+      register: orisoc_password_file
+      failed_when: false
+      no_log: true
+      when: orisoc_admin_password | default('') | length == 0
+    - name: Run the test
+      ansible.builtin.command:
+        argv: >-
+          {{ ['python3', '/opt/orisoc/current/scripts/acceptance.py', '--url',
+              'https://127.0.0.1:' ~ orisoc_https_port | default(443), '--syslog',
+              '127.0.0.1:' ~ orisoc_syslog_port | default(514), '--email', orisoc_admin_email]
+             + (['--recheck'] if recheck | default(false) | bool else []) }}
+        stdin: "{{ orisoc_admin_password | default('') or orisoc_password_file.content | default('') | b64decode | trim }}"
+      register: orisoc_acceptance
+      changed_when: not recheck | default(false) | bool
+      failed_when: false
+    - name: Show the steps
+      ansible.builtin.debug:
+        msg: "{{ orisoc_acceptance.stdout_lines + orisoc_acceptance.stderr_lines }}"
+    - name: Stop when a step failed
+      ansible.builtin.assert:
+        that: orisoc_acceptance.rc == 0
+        fail_msg: The test did not pass. See the lines that begin with FAIL.
+        success_msg: Search, alert and case work.

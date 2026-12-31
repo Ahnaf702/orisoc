@@ -12,7 +12,7 @@
     validate_certs: false
   register: orisoc_ready
   until: orisoc_ready.status == 401
-  retries: 60
+  retries: "{{ orisoc_start_retries }}"
   delay: 3
   when: not ansible_check_mode
 

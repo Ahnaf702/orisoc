@@ -1,0 +1,66 @@
+{#- One line for each check. BLOCK stops the run, WARN does not. -#}
+{%- set read = dict(preflight_read.stdout_lines | map('split', '=', 1)) -%}
+{%- set need = preflight_profiles[orisoc_profile] | default(preflight_profiles.poc) -%}
+{%- set real = orisoc_profile == 'production' -%}
+{%- set fresh = not preflight_installed.stat.exists -%}
+{%- set out = [] -%}
+{%- macro add(name, ok, good, bad, level='BLOCK') -%}
+{%- set state = 'ok' if ok else level -%}
+{%- set _ = out.append({'state': state, 'line': '%-5s %s: %s' | format(state, name, good if ok else bad)}) -%}
+{%- endmacro -%}
+{%- set memory = ansible_facts.memtotal_mb -%}
+{%- set cpus = ansible_facts.processor_vcpus -%}
+{%- set email = orisoc_admin_email | string -%}
+{{- add('Profile', orisoc_profile in preflight_profiles, orisoc_profile, orisoc_profile ~ ' is not poc or production') -}}
+{{- add('Operating system', ansible_facts.distribution == 'Ubuntu' and ansible_facts.distribution_version in ['22.04', '24.04'],
+        ansible_facts.distribution ~ ' ' ~ ansible_facts.distribution_version,
+        ansible_facts.distribution ~ ' ' ~ ansible_facts.distribution_version ~ ', but Ubuntu Server 24.04 (or 22.04) is needed') -}}
+{{- add('Processor type', ansible_facts.architecture == 'aarch64' or (ansible_facts.architecture == 'x86_64' and read.sse42 == 'yes'),
+        ansible_facts.architecture, ansible_facts.architecture ~ ' without SSE 4.2. In a virtual machine, show the processor of the host') -}}
+{{- add('systemd', read.init == 'systemd', 'runs', 'does not run. Use a full Ubuntu Server, not a container image') -}}
+{{- add('CPUs', cpus >= need.cpus, cpus, cpus ~ ', but ' ~ orisoc_profile ~ ' needs ' ~ need.cpus) -}}
+{{- add('Memory', memory >= need.memory_mb, memory ~ ' MB', memory ~ ' MB, but ' ~ orisoc_profile ~ ' needs ' ~ need.memory_mb) -}}
+{{- add('Free disk', not fresh or read.disk_gb | int >= need.disk_gb, read.disk_gb ~ ' GB in ' ~ read.disk_path,
+        read.disk_gb ~ ' GB in ' ~ read.disk_path ~ ', but ' ~ orisoc_profile ~ ' needs ' ~ need.disk_gb ~ '. The Ubuntu installer often leaves part of the disk unused') -}}
+{{- add('Disk type', read.rotating != '1', 'SSD, or not known', 'the disk reports that it rotates. Use SSD storage', 'WARN') -}}
+{{- add('Clock', read.time_synced == 'yes', 'synchronized', 'not synchronized. Rules compare times: allow NTP (UDP 123), then see timedatectl',
+        'BLOCK' if real else 'WARN') -}}
+{{- add('Docker', read.docker_snap | int == 0, 'no snap package', 'is installed as a snap, which cannot read /opt and /etc. Remove it: sudo snap remove docker') -}}
+{%- set wanted = {'tcp/' ~ orisoc_http_port: 'HTTP', 'tcp/' ~ orisoc_https_port: 'HTTPS', 'tcp/' ~ orisoc_syslog_port: 'syslog',
+                  'udp/' ~ orisoc_syslog_port: 'syslog', 'tcp/' ~ orisoc_syslog_tls_port: 'syslog over TLS', 'udp/' ~ orisoc_flow_port: 'NetFlow',
+                  'udp/' ~ orisoc_sflow_port: 'sFlow', 'udp/' ~ orisoc_snmp_trap_port: 'SNMP traps'} -%}
+{%- set taken = wanted.keys() | select('in', read.ports.split()) | list -%}
+{{- add('Ports', not fresh or not taken, 'free' if fresh else 'used by OriSOC', taken | join(', ') ~ ' already used by another program. See: sudo ss -lntup') -}}
+{{- add('orisoc_domain', orisoc_domain is match('^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$') and not orisoc_domain is search('company\\.example$|^localhost$'),
+        orisoc_domain, '"' ~ orisoc_domain ~ '" is empty, an example or not a name. Set it in local.yml') -}}
+{%- set mine = ansible_facts.all_ipv4_addresses -%}
+{{- add('DNS', orisoc_domain is match('^[0-9.]+$') or read.resolves.split() | intersect(mine) | length > 0,
+        'an address is used' if orisoc_domain is match('^[0-9.]+$') else orisoc_domain ~ ' is this server',
+        orisoc_domain ~ ' resolves to ' ~ (read.resolves or 'nothing') ~ ', and this server has ' ~ mine | join(', '), 'WARN') -}}
+{{- add('orisoc_admin_email', not fresh or email is match('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') and not email is search('company\\.example$'),
+        email or 'not needed, OriSOC is installed', '"' ~ email ~ '" is empty, an example or not an address. Set it in local.yml') -}}
+{{- add('orisoc_admin_password', not orisoc_admin_password or orisoc_admin_password | length >= 12,
+        'set' if orisoc_admin_password else 'a random one is created', 'has fewer than 12 characters') -}}
+{%- set trouble = preflight_certificate.stdout | default('') -%}
+{%- if orisoc_tls_cert or orisoc_tls_key -%}
+{{- add('Certificate', not trouble, 'belongs to the key and the name', trouble) -}}
+{%- else -%}
+{{- add('Certificate', orisoc_accept_self_signed or not real, 'self-signed, browsers will warn',
+        'production needs your own certificate: orisoc_tls_cert and orisoc_tls_key') -}}
+{%- endif -%}
+{%- if real -%}
+{{- add('Demo data', not orisoc_demo, 'off', 'orisoc_demo creates public accounts. Turn it off') -}}
+{{- add('Backup', orisoc_backup_enabled and orisoc_backup_encrypt, 'every night, encrypted', 'production needs orisoc_backup_enabled and orisoc_backup_encrypt') -}}
+{{- add('Log senders', orisoc_syslog_networks | length > 0, orisoc_syslog_networks | join(', '), 'orisoc_syslog_networks is empty, so everybody can send logs') -}}
+{{- add('Monitoring', orisoc_monitoring, 'on', 'off. Set orisoc_monitoring: true, or watch the server with your own tools', 'WARN') -}}
+{%- endif -%}
+{%- if orisoc_offline -%}
+{{- add('Downloads', true, 'not asked, orisoc_offline is set', '') -}}
+{%- else -%}
+{%- for answer in preflight_answers.results -%}
+{%- set reached = answer.status | default(-1) | int in [200, 401] -%}
+{{- add('Download from ' ~ answer.item.name, reached, 'reachable', 'cannot be reached at ' ~ answer.item.url ~ '. ' ~ answer.msg | default('') | truncate(120),
+        'BLOCK' if fresh else 'WARN') -}}
+{%- endfor -%}
+{%- endif -%}
+{{- out | to_json -}}

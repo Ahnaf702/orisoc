@@ -1,0 +1,31 @@
+#!/bin/bash
+# Writes the text that the console shows before the sign-in.
+STATE=/var/lib/orisoc-appliance
+address=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')
+name=$(cat "$STATE/name" 2>/dev/null)
+{
+    echo "OriSOC — AI-Powered Security Operations Center"
+    echo
+    if [ -e "$STATE/configured" ]; then
+        echo "  Web console:   https://${name:-$address}"
+        [ -n "$address" ] && [ "$address" != "$name" ] && \
+            echo "  This address:  $address. Run \"sudo orisoc-appliance-setup\" to use it."
+        echo "  First sign-in: admin@orisoc.local, password: sudo cat /etc/orisoc/admin-password"
+    elif systemctl is-active -q orisoc-appliance-setup.service; then
+        echo "  First start: creating passwords, keys and the certificate, and starting the services."
+        echo "  This takes 3 to 10 minutes. Press Enter to refresh this text."
+    else
+        echo "  The first start failed. Sign in, and read /var/log/orisoc-appliance-setup.log."
+        echo "  To try again: sudo orisoc-appliance-setup"
+    fi
+    echo
+    if [ -e "$STATE/initial-os-password" ] && \
+       [ "$(getent shadow socadmin | cut -d: -f2)" = "$(cat "$STATE/initial-os-password.hash")" ]; then
+        echo "  Sign in here or over SSH as socadmin, password $(cat "$STATE/initial-os-password")"
+        echo "  You have to choose a new password at the first sign-in."
+    else
+        rm -f "$STATE/initial-os-password" "$STATE/initial-os-password.hash"
+        echo "  Sign in as socadmin."
+    fi
+    echo
+} > /etc/issue
