@@ -37,6 +37,7 @@ class Fetched:
     position: dict[str, Any] = field(default_factory=dict)
     more: bool = False  # there is more right now, so do not wait
     refused: int = 0  # records that were left out, because required fields are missing
+    why: str = ""  # they were left out, when it is something else
 
 
 class Common(BaseModel):

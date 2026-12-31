@@ -104,7 +104,8 @@ class Runner:
              "took": int((time.monotonic() - started) * 1000)},
         )  # fmt: skip
         if fetched.refused:
-            text = f"{fetched.refused} records without a required field were left out."
+            why = fetched.why or "a required field is missing"
+            text = f"{fetched.refused} records were left out: {why}."
             self.log.log(self.name, "data", text)
         if fetched.records:
             self.input.stored()
