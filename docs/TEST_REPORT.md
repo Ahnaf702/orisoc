@@ -16,9 +16,9 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 
 | Check | Result |
 |---|---|
-| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | @@BACKEND@@ |
+| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 1,942 passed, 9 skipped (queues and other databases, see below) |
 | The same tests of version 0.4.0 before the work began | 1,761 passed, 9 skipped |
-| Frontend: tests, types, lint, build | @@FRONTEND@@ |
+| Frontend: tests, types, lint, build | 60 passed, no findings |
 | Detection rules | 315 rules, all 671 cases as expected, in Python and as queries |
 | Normalizers | 20 parsers and 103 profiles, all sample lines as expected |
 | Types and lint of the backend, `ansible-lint` in the profile for production | No findings |
@@ -28,11 +28,12 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 | Upgrade of a populated 0.4.0 with Compose | 26,312 events with the same checksum, 30 alerts, 1 case, 19 assets, all there. All checks pass. |
 | The migration a second time | Nothing applied |
 | Back to 0.4.0, and forward again | The same data each time, all checks pass |
-| Upgrade with Ansible on Ubuntu 24.04 | @@ANSIBLE@@ |
+| Upgrade with Ansible on Ubuntu 24.04 | 0.4.0 with a case and its events, `upgrade.yml`, again, `rollback.yml`, and forward: all data there, all checks pass. In a system container. |
 | [Databases on two servers](HIGH_AVAILABILITY.md#what-was-measured) | Servers killed while writing: no event lost, none twice |
 | Settings of Alertmanager with mail, webhook, heartbeat, and none | Accepted by `amtool` |
 | Rules of Prometheus | Accepted by `promtool`, with tests |
-| Secrets in the repository | @@SECRETS@@ |
+| Secrets in the repository | None in the files and in 82 commits, with gitleaks |
+| Known vulnerabilities in both images, high and critical, with a fix | None |
 | First run of the pipeline on GitHub for this version | See the pull request |
 
 ## Scenarios
@@ -80,7 +81,9 @@ them. It says nothing about a large language model, because none was available.
 - A rule with alternatives in brackets would be read by version 0.4 in a wrong way. `prepare_rollback` turns such rules off first.
 - In a cluster, a backup was saved under the name of a database server, so it would never have been cleaned up.
 - In a cluster, ClickHouse stopped when it started before the keepers. It waits for them now.
-- With Ansible, the new port for traps was open to every network. The firewall limits it like the other log ports now.
+- With Ansible, the new port for traps was open to every network, and an upgrade did not renew the firewall. Both are
+  corrected, and an upgrade limits new ports before the start.
+- The release that Ansible packs did not hold the files of the cluster.
 - Lists of vulnerabilities with an unsure match raised the risk of an asset. They need at least 50% now.
 - On a phone, the page Reports was wider than the screen. Long names of browsers pushed a button out of the page Account.
 
