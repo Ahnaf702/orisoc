@@ -224,6 +224,11 @@ def test_from_connection_test_to_health(
         raise AssertionError(instance())
 
     active = wait_for("active")
+    for _ in range(20):  # the batch is stored a moment after the input has read it
+        if active["events_24h"]:
+            break
+        time.sleep(0.5)
+        active = instance()
     assert (active["health"], active["events_24h"], active["vendor"]) == ("good", 1, "Any")
     assert active["last_data"]
     assert active["delay_seconds"] is not None
