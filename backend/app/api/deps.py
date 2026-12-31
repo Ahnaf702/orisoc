@@ -174,7 +174,9 @@ def _build(platform: Platform, tenant: str) -> Services:
     pg = Postgres(platform.pool, tenant)
     schemas = SchemaRegistry(db)
     credentials = CredentialService(pg, settings.credentials_key)
-    provider = AiGateway(pg, settings, credentials)
+    provider = AiGateway(
+        pg, settings, credentials, known_names=lambda: _known_names(db, platform.users, tenant)
+    )
     alerts = AlertService(db)
     logs = LogSearchService(db)
     assets = AssetService(pg, db)
@@ -234,6 +236,22 @@ def _build(platform: Platform, tenant: str) -> Services:
         pipeline=PipelineRuntime(db, "http-intake", retention_days=settings.siem_retention_days),
         summarizer=AlertSummarizer(db, alerts, provider, settings),
     )
+
+
+def _known_names(db: Database, users: UserService, tenant: str) -> dict[str, list[str]]:
+    """People and accounts of the platform, and the names that occur in the logs."""
+    people = users.all(tenant)
+    rows = db.query(
+        f"SELECT kind, entity FROM {db.analytics}.entity_hourly "
+        "WHERE kind IN ('user', 'host') AND hour > now() - INTERVAL 30 DAY "
+        "GROUP BY kind, entity ORDER BY sum(events) DESC LIMIT 50000", account="rw",
+    ).rows  # fmt: skip
+    return {
+        "account": [*(u.email.partition("@")[0] for u in people),
+                    *(e for k, e in rows if k == "user")],
+        "person": [u.display_name for u in people],
+        "computer": [e for k, e in rows if k == "host"],
+    }  # fmt: skip
 
 
 def get_services(request: Request) -> Services:
