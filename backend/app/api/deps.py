@@ -38,9 +38,11 @@ from app.siem.canary import Canary
 from app.siem.cases import CaseService
 from app.siem.chains import ChainService
 from app.siem.clusters import ClusterService
+from app.siem.controls import ControlService
 from app.siem.delivery import DeliveryService
 from app.siem.detections import RuleService
 from app.siem.engine import Engine
+from app.siem.evidence import EvidencePackages
 from app.siem.health import HealthService
 from app.siem.hunts import HuntService
 from app.siem.integrations import IntegrationService
@@ -55,6 +57,7 @@ from app.siem.quality import QualityService
 from app.siem.reports import ReportService
 from app.siem.response import ResponseService
 from app.siem.routing import RoutingService
+from app.siem.service_levels import ServiceLevelService
 from app.siem.soc import SocService
 from app.siem.sources import PipelineRuntime, SourceService, tenant_of_key
 from app.siem.summary import AlertSummarizer
@@ -112,6 +115,9 @@ class Services:
     health: HealthService
     proposals: ProposalService
     vulnerabilities: VulnerabilityService
+    service_levels: ServiceLevelService
+    controls: ControlService
+    packages: EvidencePackages
     canary: Canary
 
 
@@ -207,6 +213,7 @@ def _build(platform: Platform, tenant: str) -> Services:
     delivery = DeliveryService(pg, settings)
     engine = Engine(db, settings, assets=assets, behavior=behavior)
     quality = QualityService(pg, db, delivery)
+    health = HealthService(pg, db, settings, quality)
     tools = ToolServices(
         logs=logs, hunts=hunts, clusters=ClusterService(db), alerts=alerts, cases=cases,
         chains=chains, investigator=investigator, behavior=behavior, intel=intel, assets=assets,
@@ -218,7 +225,7 @@ def _build(platform: Platform, tenant: str) -> Services:
         documents=documents,
         delivery=delivery,
         quality=quality,
-        health=HealthService(pg, db, settings, quality),
+        health=health,
         canary=Canary(pg, db, settings, delivery),
         assets=assets,
         behavior=behavior,
@@ -252,6 +259,9 @@ def _build(platform: Platform, tenant: str) -> Services:
         alerts=alerts,
         rules=rules,
         engine=engine,
+        service_levels=ServiceLevelService(pg, delivery),
+        controls=ControlService(pg, logs, health, sources),
+        packages=EvidencePackages(pg, db, cases, logs, provider.names),
         vulnerabilities=VulnerabilityService(pg, settings),
         proposals=ProposalService(pg, db, engine, alerts),
         intel=intel,

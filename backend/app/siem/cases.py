@@ -61,6 +61,10 @@ class Case(BaseModel):
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None
+    acknowledged_at: datetime | None = None
+    triaged_at: datetime | None = None
+    contained_at: datetime | None = None
+    recovered_at: datetime | None = None
     alert_count: int = 0
     evidence_count: int = 0
 
@@ -88,6 +92,16 @@ _SELECT = (
     "alert_count, (SELECT count(*) FROM case_evidence e WHERE e.case_id = c.id) AS evidence_count "
     "FROM cases c"
 )
+
+
+def _milestones(row: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    """The first time that something happened to a case. Later changes do not move it."""
+    now, found = datetime.now(UTC), {}
+    if not row["acknowledged_at"] and (values.get("assignee") or values.get("status")):
+        found["acknowledged_at"] = now
+    if not row["contained_at"] and values.get("status") == "contained":
+        found["contained_at"] = now
+    return found
 
 
 class CaseService:
@@ -204,6 +218,8 @@ class CaseService:
             ).fetchone()  # fmt: skip
             assert row is not None  # noqa: S101  # INSERT ... RETURNING returns its row
             case_id: UUID = row["id"]
+            if data.assignee:
+                c.execute("UPDATE cases SET acknowledged_at = created_at WHERE id = %s", [case_id])
             self._log(c, case_id, "created", actor, f"Opened with {counted(len(alerts), 'alert')}")
             self._attach(c, case_id, alerts, actor)
         self._follow_alerts(alerts, actor, data.assignee)
@@ -289,8 +305,15 @@ class CaseService:
                 values["closed_at"] = datetime.now(UTC)
             elif status and row["status"] == "closed":
                 values |= {"closed_at": None, "resolution": ""}
+                # The time in which it was closed does not count for the service levels.
+                c.execute(
+                    "INSERT INTO case_pauses (case_id, reason, started_at, started_by, ended_at, "
+                    "ended_by) VALUES (%s, 'The case was closed', %s, %s, now(), %s)",
+                    [case_id, row["closed_at"], actor, actor],
+                )
             if not values and not change.note.strip():
                 raise BadRequestError("Nothing was changed.")
+            values |= _milestones(row, values)
             sets = ", ".join(f"{name} = %({name})s" for name in values)
             c.execute(f"UPDATE cases SET {sets}{', ' if sets else ''}updated_at = now() "
                       "WHERE id = %(id)s", {**values, "id": case_id})  # fmt: skip
@@ -304,6 +327,8 @@ class CaseService:
                 before, after = LEVELS[row["escalation"]], LEVELS[values["escalation"]]
                 self._log(c, case_id, "escalation", actor, f"{before} to {after}")
             if status == "closed":
+                c.execute("UPDATE case_pauses SET ended_at = now(), ended_by = %s WHERE "
+                          "case_id = %s AND ended_at IS NULL", [actor, case_id])  # fmt: skip
                 self._log(c, case_id, "closed", actor, values.get("closing_note") or "")
             if change.note.strip():
                 self._log(c, case_id, "note", actor, change.note.strip())

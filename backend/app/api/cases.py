@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
 from app.api.deps import Context, require
@@ -18,6 +18,7 @@ from app.siem.trace import RelatedCase
 router = APIRouter(prefix="/cases", tags=["cases"])
 Reader = Annotated[Context, Depends(require("cases:read"))]
 Writer = Annotated[Context, Depends(require("cases:write"))]
+Packager = Annotated[Context, Depends(require("exports:read"))]
 
 
 class AlertIds(BaseModel):
@@ -76,6 +77,54 @@ def update_case(context: Writer, case_id: UUID, change: CaseUpdate) -> Case:
     changed = change.model_dump(exclude_none=True, exclude={"note", "description"})
     context.audit("case.update", resource=f"#{case.number}", **changed, note=bool(change.note))
     return case
+
+
+class PauseReason(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@router.get("/{case_id}/service-levels")
+def case_service_levels(context: Reader, case_id: UUID) -> dict[str, Any]:
+    """How much of the time counted so far, for each step."""
+    return context.services.service_levels.of_case(case_id)
+
+
+@router.post("/{case_id}/steps/{step}", status_code=204)
+def reach_step(
+    context: Writer, case_id: UUID, step: Literal["triage", "contain", "recover"]
+) -> None:
+    context.services.service_levels.reach(case_id, step, context.user.email)
+    context.audit("case.step", resource=str(case_id), step=step)
+
+
+@router.post("/{case_id}/pause", status_code=204)
+def pause_case(context: Writer, case_id: UUID, data: PauseReason) -> None:
+    """While the case waits for somebody outside, the time does not count."""
+    context.services.service_levels.pause(case_id, data.reason, context.user.email)
+    context.audit("case.pause", resource=str(case_id), reason=data.reason)
+
+
+@router.post("/{case_id}/resume", status_code=204)
+def resume_case(context: Writer, case_id: UUID) -> None:
+    context.services.service_levels.resume(case_id, context.user.email)
+    context.audit("case.resume", resource=str(case_id))
+
+
+@router.post("/{case_id}/package")
+def evidence_package(context: Packager, case_id: UUID, redact: bool = False) -> Response:
+    """A ZIP file with everything about the case and a list of check sums."""
+    if "logs:read" not in context.permissions or "cases:read" not in context.permissions:
+        raise ForbiddenError("The package holds events and the case, so you need both rights.")
+    services = context.services
+    levels = services.service_levels.of_case(case_id)
+    content, summary = services.packages.build(
+        case_id, context.user.email, redact=redact, levels=levels
+    )
+    context.audit("case.package", resource=f"#{summary['number']}", summary=summary)
+    name = f"case-{summary['number']}{'-redacted' if redact else ''}.zip"
+    return Response(content, media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="{name}"',
+        "X-Sums-SHA256": summary["sums_sha256"]})  # fmt: skip
 
 
 @router.get("/{case_id}/related")
