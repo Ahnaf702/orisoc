@@ -27,14 +27,16 @@ from app.core.config import IntelSettings
 from app.core.errors import AppError, DatabaseUnavailableError
 from app.core.logging import configure_logging
 from app.core.postgres import Postgres, connect, open_pool
-from app.core.tenants import TenantService, scoped
+from app.core.tenants import DEFAULT, TenantService, scoped
 from app.siem.alerts import Alert, AlertService
 from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
+from app.siem.canary import Canary
 from app.siem.chains import ChainService
+from app.siem.delivery import DeliveryService
 from app.siem.engine import Engine
 from app.siem.intel import IntelError, IntelService
-from app.siem.notify import Notifier
+from app.siem.quality import QualityService
 from app.siem.reports import ReportService
 from app.siem.retro import match_history
 
@@ -80,8 +82,10 @@ class Worker:
         self.chains = ChainService(pg, self.engine.alerts)
         self.intel = IntelService(db, settings)
         self.reports = ReportService(pg, db, settings)
-        self.notifier = Notifier(settings)
-        self._hourly_at = self._sync_at = self._retro_at = self._clean_at = 0.0
+        self.delivery = DeliveryService(pg, settings)
+        self.quality = QualityService(pg, db, self.delivery)
+        self.canary = Canary(pg, db, settings, self.delivery)
+        self._quality_at = self._hourly_at = self._sync_at = self._retro_at = self._clean_at = 0.0
 
     def tick(self) -> list[Alert]:
         """Rules and source checks, every minute."""
@@ -93,8 +97,8 @@ class Worker:
         return created
 
     def _follow_up(self, created: list[Alert]) -> None:
+        self.delivery.alerts(created)
         for alert in created:
-            self.notifier.send(alert)
             if self.settings.intel_auto_enrich and alert.severity in ("high", "critical"):
                 enrich(alert, self.intel, self.engine.alerts, "automatic")
 
@@ -114,9 +118,23 @@ class Worker:
             self._retro_at = now
             self._try("retro_match", lambda: self._follow_up(match_history(self.db)))
         self._try("reports", self.reports.run_due)
+        self._try("escalation", self._escalate)
+        is_due = self._due(self._quality_at, now, 10)
+        self._quality_at = now if is_due else self._quality_at
+        self._try("source_quality", lambda: self.quality.check(fields=is_due))
+        if self.canary.is_on and self.pg.tenant == DEFAULT:
+            self._try("check", self.canary.tick)
         if self._due(self._clean_at, now, 60):
             self._clean_at = now
             self._try("assistant_records", lambda: clean_up(self.pg))
+            self._try("old_messages", self.delivery.clean_up)
+
+    def send_messages(self) -> None:
+        self._try("messages", self.delivery.send_due)
+
+    def _escalate(self) -> None:
+        if any(r.after_minutes for r in self.delivery.routes()):
+            self.delivery.escalate(self.engine.alerts.untouched())
 
     @staticmethod
     def _due(last: float, now: float, minutes: int) -> bool:
@@ -189,6 +207,7 @@ class Detector:
 
     def run(self) -> None:
         threading.Thread(target=self._background, daemon=True).start()
+        threading.Thread(target=self._messages, daemon=True).start()
         while not self.stop.is_set():
             started, created = time.monotonic(), 0
             try:
@@ -222,6 +241,13 @@ class Detector:
                 for worker in list(self.workers.values()):
                     worker.background()
 
+    def _messages(self) -> None:
+        """On its own, so a receiver that does not answer holds up nothing else."""
+        while not self.stop.wait(5):
+            if self._leader is not None:
+                for worker in list(self.workers.values()):
+                    worker.send_messages()
+
     def close(self) -> None:
         if self._leader:
             self._leader.close()
@@ -243,6 +269,7 @@ def main(argv: list[str]) -> int:
         for worker in detector.refresh():
             alerts = len(worker.tick())
             worker.background()
+            worker.send_messages()
             logger.info("run_done", extra={"tenant": worker.db.app, "alerts": alerts})
         detector.close()
         return 0

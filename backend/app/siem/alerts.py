@@ -179,6 +179,11 @@ class AlertService:
             open_by_severity=self.open_by_severity(),
         )  # fmt: skip
 
+    def untouched(self) -> list[Alert]:
+        """New alerts of the last two days that nobody took."""
+        return self._select("status = 'new' AND assignee = '' AND created_at > now() - INTERVAL "
+                            "2 DAY", {}, "ORDER BY created_at LIMIT 1000")  # fmt: skip
+
     def open_by_severity(self) -> dict[str, int]:
         rows = self.db.query(
             f"SELECT toString(severity), count() FROM {self.table} "

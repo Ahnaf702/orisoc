@@ -94,7 +94,8 @@ class CredentialService:
         for row in self.pg.all(
             "SELECT i.name AS owner, s.value AS name FROM inputs i, jsonb_each_text(i.settings) s "
             "WHERE s.key LIKE '%%_file' AND s.value <> '' "
-            "UNION ALL SELECT name, credential FROM ai_providers WHERE credential <> ''",
+            "UNION ALL SELECT name, credential FROM ai_providers WHERE credential <> '' "
+            "UNION ALL SELECT name, credential FROM notification_channels WHERE credential <> ''",
             [],
         ):
             found.setdefault(row["name"], []).append(row["owner"])

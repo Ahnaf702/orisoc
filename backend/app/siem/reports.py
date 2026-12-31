@@ -23,8 +23,8 @@ from app.services.semantic import TimeRange
 from app.siem import rulebook
 from app.siem.alerts import AlertService
 from app.siem.assets import AssetService
+from app.siem.delivery import DeliveryService
 from app.siem.detections import RuleService
-from app.siem.notify import Notifier
 from app.siem.soc import SocService
 
 logger = logging.getLogger("reports")
@@ -464,9 +464,14 @@ class ReportService:
             period = TimeRange(start=end - timedelta(days=_DAYS[schedule.period]), end=end)
             report = self.create(schedule.kind, period, f"schedule {schedule.name}")
             created.append(report)
-            Notifier(self.settings).message(
-                f"{report.title} is ready: {self.settings.public_url.rstrip('/')}/report"
+            # The link asks for a sign-in, and the page shows only what the reader may see.
+            delivery = DeliveryService(self.pg, self.settings)
+            link = f"{self.settings.public_url.rstrip('/')}/report"
+            delivery.tell_server(
+                "report", f"report:{report.id}", f"{report.title} is ready: {link}"
             )
+            delivery.queue("report", f"report:{report.id}", f"Report: {report.title}",
+                           f"{report.title} is ready.", link="/report")  # fmt: skip
             logger.info("report_created", extra={"schedule": schedule.name, "kind": schedule.kind})
         return created
 

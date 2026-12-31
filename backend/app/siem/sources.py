@@ -29,7 +29,7 @@ from app.core.errors import AuthenticationError, BadRequestError, ConflictError,
 from app.core.tenants import DEFAULT, SLUG, RateLimit, TenantService, scoped
 from app.siem.custom import NAME, CustomParser, CustomParserDefinition, check_name
 from app.siem.parsers import REGISTRY
-from app.siem.pipeline import UNASSIGNED, Batch, Incoming, Indicator, Pipeline, Source
+from app.siem.pipeline import CHECK_TYPE, UNASSIGNED, Batch, Incoming, Indicator, Pipeline, Source
 from app.siem.routing import RoutingService
 from app.siem.schema import COLUMNS
 
@@ -282,8 +282,10 @@ class SourceService:
         rows = self.db.query(
             "SELECT host_ip AS sender, topK(1)(source_type)[1] AS source_type, count() AS events, "
             "max(received_at) AS last_received, substring(any(raw), 1, 300) AS sample "
-            f"FROM {self.db.analytics}.security_events WHERE source_name = {{u:String}} "
+            f"FROM {self.db.analytics}.security_events AS e "
+            "WHERE e.source_name = {u:String} "
             "AND received_at > now() - INTERVAL 24 HOUR AND host_ip != '' "
+            f"AND e.source_type != '{CHECK_TYPE}' "
             "GROUP BY sender ORDER BY events DESC LIMIT 100",
             {"u": UNASSIGNED},
         ).dicts()

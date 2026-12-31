@@ -97,6 +97,7 @@ CREATE TABLE notification_routes (
     topic        text NOT NULL,                         -- alert, report, source, case, platform
     min_severity text NOT NULL DEFAULT 'high',
     owner        text NOT NULL DEFAULT '',              -- only for work of this person
+    after_minutes integer NOT NULL DEFAULT 0,           -- alerts: only when nobody took it by then
     channel_id   uuid NOT NULL REFERENCES notification_channels (id) ON DELETE CASCADE,
     updated_by   text NOT NULL,
     updated_at   timestamptz NOT NULL DEFAULT now()
@@ -115,7 +116,8 @@ CREATE TABLE notifications (
     subject     text NOT NULL,
     body        jsonb NOT NULL,
     status      text NOT NULL DEFAULT 'queued'
-                CHECK (status IN ('queued', 'sending', 'accepted', 'failed', 'unknown')),
+                CHECK (status IN ('queued', 'sending', 'accepted', 'failed', 'unknown',
+                                  'silenced')),
     attempts    integer NOT NULL DEFAULT 0,
     next_try    timestamptz NOT NULL DEFAULT now(),
     accepted_at timestamptz,
@@ -163,6 +165,8 @@ CREATE TABLE source_problems (
     resolved_at timestamptz,
     PRIMARY KEY (tenant, source_name, source_type, kind, subject, since)
 );
+CREATE UNIQUE INDEX source_problems_open
+    ON source_problems (tenant, source_name, source_type, kind, subject) WHERE resolved_at IS NULL;
 
 -- The test event that goes through every stage.
 CREATE TABLE canary_runs (
