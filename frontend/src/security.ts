@@ -186,6 +186,9 @@ export interface RuleInput {
   false_positives: string;
   investigation: string;
   code: string;
+  evaluation: "scheduled" | "urgent";
+  origin: Record<string, unknown>;
+  exceptions: { query: string; reason: string; owner: string; expires: string }[];
 }
 export interface Rule extends RuleInput {
   id: string;

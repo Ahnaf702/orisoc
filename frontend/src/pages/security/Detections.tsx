@@ -7,7 +7,8 @@ import { Dialog, Empty, ErrorNote, Field, Loading, Status, Tabs } from "../../co
 import { counted, formatDateTime, formatNumber } from "../../format";
 import { ago, evidenceRange, SEVERITIES, type Logic, type Rule, type RuleInput, type Severity } from "../../security";
 import { useCan } from "../../session";
-import { Coverage } from "./Coverage";
+import { Coverage, Delay } from "./Coverage";
+import { Proposals } from "./Proposals";
 
 const KINDS: Record<Logic["type"], string> = {
   threshold: "Number of events", sequence: "Steps in order", first_seen: "Seen for the first time",
@@ -24,7 +25,7 @@ const NEW_LOGIC: Record<Logic["type"], Logic> = {
 };
 const NEW_RULE: RuleInput = {
   name: "", description: "", severity: "medium", is_enabled: true, logic: NEW_LOGIC.threshold, mitre: [],
-  suppress_minutes: 60, response: "", confidence: 60, sources: [], false_positives: "", investigation: "", code: "",
+  suppress_minutes: 60, response: "", confidence: 60, sources: [], false_positives: "", investigation: "", code: "", evaluation: "scheduled", origin: {}, exceptions: [],
 };
 
 /** The rule in one sentence, for people who do not know the form. */
@@ -199,8 +200,8 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
   const client = useQueryClient();
   const [draft, setDraft] = useState<RuleInput>(() => {
     if (!rule) return NEW_RULE;
-    const { name, description, severity, is_enabled, logic, mitre, suppress_minutes, response, confidence, sources, false_positives, investigation, code } = rule;
-    return { name, description, severity, is_enabled, logic, mitre, suppress_minutes, response, confidence, sources, false_positives, investigation, code };
+    const { name, description, severity, is_enabled, logic, mitre, suppress_minutes, response, confidence, sources, false_positives, investigation, code, evaluation, origin, exceptions } = rule;
+    return { name, description, severity, is_enabled, logic, mitre, suppress_minutes, response, confidence, sources, false_positives, investigation, code, evaluation, origin, exceptions };
   });
   const [mitre, setMitre] = useState(draft.mitre.join(", "));
   const [confirming, setConfirming] = useState(false);
@@ -215,6 +216,11 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
     mutationFn: () => (rule ? api.put(`/detections/${rule.id}`, body()) : api.post("/detections", body())),
     onSuccess: done,
   });
+  const [reason, setReason] = useState("");
+  const propose = useMutation({ mutationFn: () => api.post("/detection-proposals", { rule_id: rule?.id ?? null, reason, proposed: body() }), onSuccess: () => {
+    void client.invalidateQueries({ queryKey: ["proposals"] });
+    onClose();
+  } });
   const remove = useMutation({ mutationFn: () => api.delete(`/detections/${rule?.id ?? ""}`), onSuccess: done });
   return (
     <Dialog side title={rule ? rule.name : "New rule"} onClose={onClose}>
@@ -256,12 +262,22 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
           <Field label="Harmless causes">{(id) => <textarea id={id} className="text" rows={2} maxLength={2000} value={draft.false_positives} onChange={(e) => setDraft({ ...draft, false_positives: e.target.value })} />}</Field>
           <Field label="How to investigate">{(id) => <textarea id={id} className="text" rows={2} maxLength={2000} value={draft.investigation} onChange={(e) => setDraft({ ...draft, investigation: e.target.value })} />}</Field>
           <Field label="What the analyst should do">{(id) => <textarea id={id} className="text" rows={3} maxLength={2000} value={draft.response} onChange={(e) => setDraft({ ...draft, response: e.target.value })} />}</Field>
+          <Field label="How often" hint="Urgent rules cost more, so use this for few rules">
+            {(id) => <select id={id} value={draft.evaluation} onChange={(e) => setDraft({ ...draft, evaluation: e.target.value as RuleInput["evaluation"] })}><option value="scheduled">Every minute</option><option value="urgent">Urgent, every few seconds</option></select>}
+          </Field>
+          {draft.exceptions.length > 0 && (
+            <Field label="Exceptions">{() => (
+              <ul>{draft.exceptions.map((e, i) => (
+                <li key={e.query}><code>{e.query}</code> until {e.expires}. {e.reason} {e.owner}. <button type="button" className="link" onClick={() => setDraft({ ...draft, exceptions: draft.exceptions.filter((_, j) => j !== i) })}>Remove</button></li>
+              ))}</ul>
+            )}</Field>
+          )}
           <label className="check">
             <input type="checkbox" checked={draft.is_enabled} onChange={(e) => setDraft({ ...draft, is_enabled: e.target.checked })} />
             Run this rule
           </label>
         </fieldset>
-        <ErrorNote error={save.error ?? remove.error ?? test.error} />
+        <ErrorNote error={save.error ?? remove.error ?? test.error ?? propose.error} />
         <div className="actions">
           {canEdit && <button type="submit" className="primary" disabled={save.isPending}>{save.isPending ? "Saving" : "Save rule"}</button>}
           <button type="button" disabled={test.isPending} onClick={() => test.mutate()}>
@@ -274,6 +290,13 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
           )}
         </div>
       </form>
+      {canEdit && (
+        <details className="sql">
+          <summary>Let another person decide<span>compares on past events first</span></summary>
+          <Field label="Reason for the change">{(id) => <input id={id} minLength={5} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+          <button type="button" disabled={propose.isPending || reason.trim().length < 5} onClick={() => propose.mutate()}>{propose.isPending ? "Comparing" : "Propose this change"}</button>
+        </details>
+      )}
       {rule && <History id={rule.id} />}
       {test.data && (
         <section className="report" aria-live="polite">
@@ -304,7 +327,7 @@ function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () => void 
 export default function Detections() {
   const canEdit = useCan("detections:write");
   const [open, setOpen] = useState<Rule | "new" | null>(null);
-  const [tab, setTab] = useState<"rules" | "coverage">("rules");
+  const [tab, setTab] = useState<"rules" | "proposals" | "coverage" | "delay">("rules");
   const [filter, setFilter] = useState("");
   const rules = useQuery({ queryKey: ["rules"], queryFn: () => api.get<Rule[]>("/detections"), refetchInterval: 60_000 });
   const wanted = filter.trim().toLowerCase();
@@ -315,11 +338,13 @@ export default function Detections() {
       <header className="page-head">
         <h1>Detections</h1>
         <div className="actions">
-          <Tabs label="Show" value={tab} onChange={setTab} options={[{ value: "rules", label: "Rules" }, { value: "coverage", label: "ATT&CK coverage" }]} />
+          <Tabs label="Show" value={tab} onChange={setTab} options={[{ value: "rules", label: "Rules" }, { value: "proposals", label: "Proposals" }, { value: "coverage", label: "ATT&CK coverage" }, { value: "delay", label: "Delay" }]} />
           {canEdit && <button type="button" className="primary" onClick={() => setOpen("new")}>New rule</button>}
         </div>
       </header>
       {tab === "coverage" && <Coverage />}
+      {tab === "proposals" && <Proposals />}
+      {tab === "delay" && <Delay />}
       <ErrorNote error={rules.error} retry={() => void rules.refetch()} />
       {tab === "rules" && (
         <div className="search">
