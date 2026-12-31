@@ -129,13 +129,15 @@ function PolicyForm({ policy }: { policy: Policy }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState(policy);
   const [fields, setFields] = useState(policy.hidden_fields.join(", "));
+  const [words, setWords] = useState(policy.protected_words.join("\n"));
   const [patterns, setPatterns] = useState(policy.patterns.join("\n"));
   const set = (change: Partial<Policy>) => setDraft({ ...draft, ...change });
   const save = useMutation({
     mutationFn: () => {
-      const { use_models, allow_external, share_aggregates, share_alerts, share_events, hide_names, max_requests_per_hour, max_tokens_per_day, keep_log_days, keep_conversations_days } = draft;
+      const { use_models, allow_external, share_aggregates, share_alerts, share_events, share_free_text, hide_names, max_requests_per_hour, max_tokens_per_day, keep_log_days, keep_conversations_days } = draft;
       return api.put<Policy>("/ai/policy", {
-        use_models, allow_external, share_aggregates, share_alerts, share_events, hide_names, max_requests_per_hour, max_tokens_per_day, keep_log_days, keep_conversations_days,
+        use_models, allow_external, share_aggregates, share_alerts, share_events, share_free_text, hide_names, max_requests_per_hour, max_tokens_per_day, keep_log_days, keep_conversations_days,
+        protected_words: words.split("\n").map((w) => w.trim()).filter(Boolean),
         hidden_fields: fields.split(/[\s,]+/).filter(Boolean), patterns: patterns.split("\n").map((p) => p.trim()).filter(Boolean),
       });
     },
@@ -144,7 +146,7 @@ function PolicyForm({ policy }: { policy: Policy }) {
       void client.invalidateQueries({ queryKey: ["assistant-info"] });
     },
   });
-  const check = (key: "use_models" | "allow_external" | "share_aggregates" | "share_alerts" | "share_events" | "hide_names", label: string, hint: string, off = false) => (
+  const check = (key: "use_models" | "allow_external" | "share_aggregates" | "share_alerts" | "share_events" | "share_free_text" | "hide_names", label: string, hint: string, off = false) => (
     <div>
       <label className="check"><input type="checkbox" disabled={off} checked={draft[key]} onChange={(e) => set({ [key]: e.target.checked })} />{label}</label>
       <p className="hint">{hint}</p>
@@ -166,8 +168,10 @@ function PolicyForm({ policy }: { policy: Policy }) {
         {check("share_aggregates", "Share small totals", "Up to 50 rows of counts, without names, to explain a result.", !hosted)}
         {check("share_alerts", "Share summaries of alerts and cases", "Titles, times, counts and techniques, for summaries and answers.", !hosted)}
         {check("share_events", "Share fields of single events", "Up to eight events for each piece of evidence. The original records are never sent.", !hosted)}
-        {check("hide_names", "Replace names before sending", "Users, computers, internal addresses and domains become user_1, host_2 and so on.", !hosted)}
+        {check("share_free_text", "Share free text", "Messages, command lines, web addresses, notes and runbooks. Nobody can foresee what they contain, so they stay inside unless you turn this on.", !hosted)}
+        {check("hide_names", "Replace names before sending", "Users, people, computers, internal addresses and domains become stand-ins such as user_1. Names inside of sentences are found with the directory of this tenant.", !hosted)}
         <Field label="Fields that are never sent" hint="Names of event fields, with commas. This also counts for local models.">{(id) => <input id={id} spellCheck={false} placeholder="command_line, message" value={fields} onChange={(e) => setFields(e.target.value)} />}</Field>
+        <Field label="More names to replace" hint="One on each line: people, projects or customers that OriSOC cannot know. At least three letters each.">{(id) => <textarea id={id} rows={3} spellCheck={false} value={words} onChange={(e) => setWords(e.target.value)} />}</Field>
         <Field label="Texts to remove" hint="One expression on each line. Passwords, keys, card numbers and email addresses are always removed.">{(id) => <textarea id={id} rows={3} spellCheck={false} value={patterns} onChange={(e) => setPatterns(e.target.value)} />}</Field>
         <div className="form-row">
           {number("max_requests_per_hour", "Requests in an hour", 0, 100000, "0 is no limit")}

@@ -325,6 +325,7 @@ code { font-family: var(--mono); font-size: 0.86rem; overflow-wrap: anywhere; }
 .with-side { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1rem; align-items: start; }
 .stack { display: grid; gap: 1rem; min-width: 0; }
 .prose { max-width: 72ch; overflow-wrap: anywhere; }
+.prose.pre { white-space: pre-wrap; }
 .inset { margin-inline: 1.1rem; }
 .inset-bottom { padding: 0 1.1rem 0.9rem; }
 td.message { max-width: 340px; overflow: hidden; text-overflow: ellipsis; }

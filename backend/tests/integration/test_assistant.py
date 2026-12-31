@@ -4,14 +4,17 @@ databases. The models are HTTP servers that this test plays."""
 import json
 from collections.abc import Callable, Iterator
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.ai.gateway import AiPolicyInput
+from app.ai.soc.evaluation import grade
+from app.ai.soc.service import Asker
 from app.api.deps import Services
+from app.services.users import ROLE_PERMISSIONS
 from app.siem.detector import Worker
 
 API = "/api/v1"
@@ -510,8 +513,6 @@ def test_an_answer_is_hidden_when_the_right_to_its_data_is_gone(
     found = talk(client, as_admin, "Which alerts are open?")
     assert found["steps"]
     ours = services.soc_assistant
-    from uuid import UUID
-
     number = UUID(found["conversation"])
     allowed = ours.get(
         number,
@@ -523,3 +524,14 @@ def test_an_answer_is_hidden_when_the_right_to_its_data_is_gone(
     less = ours.get(number, "admin@example.com", frozenset({"assistant:use"}))
     assert less.messages[-1].answer
     assert less.messages[-1].answer.evidence == []
+
+
+def test_the_fixed_questions_get_good_answers_without_a_model(
+    services: Services, demo: list[Any]
+) -> None:
+    """The set that also grades models, with `python -m app.cli.evaluate`."""
+    asker = Asker("admin@example.com", ROLE_PERMISSIONS["admin"])
+    before = services.pg.one("SELECT count(*) AS n FROM response_actions")
+    found = grade(lambda text: services.soc_assistant.answer(asker, text))
+    assert [(r.question, r.reason) for r in found.results if not r.passed] == []
+    assert services.pg.one("SELECT count(*) AS n FROM response_actions") == before

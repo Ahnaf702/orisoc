@@ -506,10 +506,17 @@ def _events(r: Reading, s: Subject) -> Plan | None:
                                         **_period(r, s, 24)})])  # fmt: skip
 
 
+def _guide(r: Reading, s: Subject) -> Plan | None:
+    if r.has(r"runbooks?|playbooks?|procedures?|lessons learned|our (?:policy|policies|process)|"
+             r"how (?:do|should) we"):  # fmt: skip
+        return Plan([Call("search_documents", {"topic": r.original[:300]})])
+    return None
+
+
 HANDLERS: tuple[Handler, ...] = (
-    _pasted, _query, _rule, _coverage, _posture, _timeline, _logons, _tactic, _hunt, _affected,
-    _briefing, _alert, _techniques, _case, _cases, _chains, _sources, _groups, _alerts, _assets,
-    _risky, _indicators, _entity_plan, _numbers, _events,
+    _pasted, _query, _guide, _rule, _coverage, _posture, _timeline, _logons, _tactic, _hunt,
+    _affected, _briefing, _alert, _techniques, _case, _cases, _chains, _sources, _groups, _alerts,
+    _assets, _risky, _indicators, _entity_plan, _numbers, _events,
 )  # fmt: skip
 
 

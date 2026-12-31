@@ -171,6 +171,9 @@ def _facts_for_model(run: Run, *, with_events: bool, hidden: frozenset[str]) -> 
     for item in run.evidence:
         entry: dict[str, Any] = {"ref": item.ref, "kind": item.kind, "title": item.title,
                                  "text": item.text}  # fmt: skip
+        if item.kind == "document":
+            # Free text of the organization: hosted models get it only when the policy shares it.
+            entry["body"] = entry.pop("text")
         if item.count is not None:
             entry["count"] = item.count
         if item.first_seen:

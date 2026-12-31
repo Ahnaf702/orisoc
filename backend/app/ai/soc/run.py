@@ -21,6 +21,7 @@ class Run:
     suggestions: list[str] = field(default_factory=list)
     subject: Subject = field(default_factory=Subject)
     calls: list[Any] = field(default_factory=list)
+    permissions: frozenset[str] = frozenset()  # of the person who asks
     names: dict[str, list[str]] = field(default_factory=dict)  # kind: values, for "these users"
 
     def add(self, evidence: Evidence) -> str:
