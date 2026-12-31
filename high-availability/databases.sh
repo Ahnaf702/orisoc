@@ -9,8 +9,8 @@ query() {
 running=$(databases_do ps --services --status running)
 clickhouse=$(echo "$running" | grep '^clickhouse' | head -n 1) || clickhouse=
 postgres=
-for name in $(echo "$running" | grep '^postgres'); do
-    postgres=$name
+for candidate in $(echo "$running" | grep '^postgres'); do
+    postgres=$candidate
     # The one that takes writes, when it is here. A copy can be read too.
     [ "$(sql "SELECT pg_is_in_recovery()" 2> /dev/null)" != f ] || break
 done

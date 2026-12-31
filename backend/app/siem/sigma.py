@@ -1,7 +1,7 @@
 """Reads Sigma rules and writes them in the search language of OriSOC.
 
 What cannot be written exactly is reported as a problem, and the rule stays a candidate that
-nobody can turn on. It is never made wider to make it fit. docs/DETECTION_ENGINEERING.md has the
+nobody can turn on. It is never made wider to make it fit. docs/DETECTION_RULE_GUIDE.md has the
 list of what is supported.
 """
 

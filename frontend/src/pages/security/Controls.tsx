@@ -102,6 +102,9 @@ function EvidenceDialog({ id, onEdit, onClose }: { id: string; onEdit: (control:
   );
 }
 
+// 8.3.4 comes before 10.2.1.
+const inOrder = (all: Control[]) => [...all].sort((a, b) => a.framework.localeCompare(b.framework) || a.control.localeCompare(b.control, "en", { numeric: true }));
+
 export function Controls() {
   const client = useQueryClient();
   const canEdit = useCan("reports:write");
@@ -115,7 +118,7 @@ export function Controls() {
       {canEdit && <p className="actions inset">{FRAMEWORKS.map((f) => <button key={f} type="button" disabled={add.isPending} onClick={() => add.mutate(f)}>Add a start for {f}</button>)}</p>}
       <ErrorNote error={list.error ?? add.error} />
       {list.isPending && <Loading />}
-      {list.data && <Rows head={["Framework", "Number", "About", "Owner", "Assigned", "Reviewed (UTC)"]} empty="No controls yet." rows={list.data.map((c) => ({ key: c.id, cells: [
+      {list.data && <Rows head={["Framework", "Number", "About", "Owner", "Assigned", "Reviewed (UTC)"]} empty="No controls yet." rows={inOrder(list.data).map((c) => ({ key: c.id, cells: [
         `${c.framework} ${c.edition}`, <button key="n" type="button" className="link" onClick={() => setOpen(c.id)}>{c.control}</button>, c.title, c.owner || "nobody",
         !c.in_scope ? "Out of scope" : `${c.evidence.sources.length} sources, ${c.evidence.rules.length} rules, ${c.evidence.searches.length} searches`, c.reviewed_at ? formatDateTime(c.reviewed_at) : "",
       ] }))} />}

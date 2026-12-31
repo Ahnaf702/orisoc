@@ -8,6 +8,7 @@ databases=$(cat "$work/databases")
 . ./high-availability/databases.sh
 [ -n "$clickhouse" ] && [ -n "$postgres" ] || { echo "Start the databases first, and run this where one of each runs." >&2; exit 1; }
 
+[ "$(query "SELECT 1")" = 1 ] || { echo "$clickhouse does not answer yet. Try again in a minute." >&2; exit 1; }
 for database in $databases; do
     if [ "$(query "SELECT count() FROM system.databases WHERE name = '$database'")" != 0 ]; then
         echo "$database exists. A backup goes only into an empty cluster. See docs/HIGH_AVAILABILITY.md." >&2

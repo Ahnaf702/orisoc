@@ -18,7 +18,11 @@ x-clickhouse: &clickhouse
     interval: 5s
     timeout: 3s
     retries: 60
-  depends_on: [keeper1, keeper2, keeper3]
+  # It does not start before two keepers have agreed on a leader.
+  depends_on:
+    keeper1: { condition: service_healthy }
+    keeper2: { condition: service_healthy }
+    keeper3: { condition: service_healthy }
   restart: unless-stopped
 
 x-clickhouse-environment: &clickhouse-environment
@@ -31,6 +35,11 @@ x-keeper: &keeper
   image: clickhouse/clickhouse-keeper:26.8
   networks: [cluster]
   mem_limit: 512m
+  healthcheck:
+    test: ["CMD-SHELL", "echo mntr | nc 127.0.0.1 9181 | grep -qE 'zk_server_state\\s+(leader|follower)'"]
+    interval: 3s
+    timeout: 3s
+    retries: 40
   restart: unless-stopped
 
 x-postgres: &postgres
