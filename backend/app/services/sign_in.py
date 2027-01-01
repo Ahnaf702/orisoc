@@ -35,7 +35,16 @@ PRIVILEGED: frozenset[Permission] = frozenset({
 })  # fmt: skip
 # Decisions that a person has to make. No token gets these.
 ONLY_PEOPLE: frozenset[Permission] = frozenset(
-    {"users:manage", "tenants:manage", "response:approve", "ai:manage"}
+    {
+        "users:manage",
+        "tenants:manage",
+        "response:approve",
+        "ai:manage",
+        "compliance:approve",
+        "reports:approve",
+        "boards:publish",
+        "restricted:read",
+    }
 )
 TOKEN_PREFIX = "orik_"  # noqa: S105  # how a token begins, not a token
 CACHE_SECONDS = 5.0

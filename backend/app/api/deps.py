@@ -26,6 +26,7 @@ from app.core.config import Settings
 from app.core.errors import AuthenticationError, EnrollmentError, ForbiddenError, ProofError
 from app.core.postgres import Postgres, open_pool
 from app.core.tenants import DEFAULT, RateLimit, TenantService, scoped
+from app.mcp.servers import McpServers
 from app.services.access import AccessService, ExportService, View, ViewService
 from app.services.audit import AuditService, Outcome
 from app.services.credentials import CredentialService
@@ -170,6 +171,7 @@ class Services:
     duties: DutyService
     audits: AuditWorkService
     seal: SealService
+    mcp: McpServers
 
 
 class Platform:
@@ -281,6 +283,9 @@ def _build(
     behavior = BehaviorService(db, settings)
     cases = CaseService(pg, alerts, logs)
     intel = IntelService(db, settings)
+    # Servers that speak MCP answer when a person asks, and never by themselves.
+    mcp = base.mcp if base else McpServers(pg, credentials)
+    intel.approved = lambda: mcp.providers("lookup")
     sources = SourceService(db, tenant)
     rules, soc, hunts = RuleService(db), SocService(db), HuntService(pg, logs)
     chains = ChainService(pg, alerts)
@@ -311,6 +316,7 @@ def _build(
         drift=drift, usage=usage, people=lambda: platform.users.all(tenant), signing=signing, credentials=credentials, delivery=delivery,
     )  # fmt: skip
     return Services(
+        mcp=mcp,
         soc_assistant=helper,
         workflows=WorkflowService(pg, provider, helper),
         documents=documents,
