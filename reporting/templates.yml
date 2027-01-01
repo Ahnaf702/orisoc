@@ -98,7 +98,7 @@ audiences:
     outputs:
       attack-coverage: {title: ATT&CK coverage by usable telemetry, bn: ব্যবহারযোগ্য তথ্য অনুযায়ী ATT&CK আওতা, m: [rules_mapped, rules_enabled, rules_supplied, rules_evaluated, rules_tested], d: [attack_coverage]}
       untested-techniques: {title: Untested techniques, bn: অপরীক্ষিত কৌশল, d: [untested_rules]}
-      failed-rules: {title: Failed rules, bn: ব্যর্থ নিয়ম, d: [rule_states, rules_not_working]}
+      failed-rules: {title: Failed rules, bn: ব্যর্থ নিয়ম, d: [rule_states, rules_not_working, affected_detections]}
       detection-latency: {title: Latency, bn: বিলম্ব, m: [activity_to_detection, receipt_to_detection], d: [latency]}
       noisy-rules: {title: Noisy rules, bn: অতিরিক্ত সতর্কতার নিয়ম, m: [false_alarm_share], d: [noisy_rules]}
       exception-expiry: {title: Exception expiry, bn: ব্যতিক্রমের মেয়াদ, m: [suppressed], d: [exception_expiry, silences, suppression]}
@@ -275,7 +275,7 @@ audiences:
     outputs:
       release-approvals: {title: Release approvals, bn: প্রকাশের অনুমোদন, d: [rule_proposals, configuration_changes]}
       emergency-changes: {title: Emergency changes, bn: জরুরি পরিবর্তন, d: [emergency_access]}
-      build-provenance: {title: Build provenance, bn: নির্মাণের উৎস, d: [config_drift], note: "The signed list of a release and its parts come with the release. See docs/RELEASE_SECURITY.md."}
+      build-provenance: {title: Build provenance, bn: নির্মাণের উৎস, d: [config_drift], note: "The signed list of a release and its parts come with the release. scripts/release_package.py makes and checks it."}
       supplier-risk: {title: Supplier risk, bn: সরবরাহকারীর ঝুঁকি, d: [suppliers]}
       external-access: {title: External access, bn: বাইরের প্রবেশাধিকার, d: [external_access]}
       dependency-exposure: {title: Dependency exposure, bn: নির্ভরতার ঝুঁকি, d: [dependencies]}

@@ -33,10 +33,10 @@ def contract() -> dict[str, Any]:
     made = create_app(
         Settings(
             app_env="development",
-            jwt_secret="only-to-write-the-contract-down-000000",
-            clickhouse_password="x",
+            jwt_secret="only-to-write-the-contract-down-000000",  # noqa: S106
+            clickhouse_password="x",  # noqa: S106
         )
-    ).openapi()  # type: ignore[arg-type]  # noqa: S106
+    ).openapi()  # type: ignore[arg-type]
     made["info"] = {"title": "OriSOC API", "version": __version__, "description": "Version 1 of the API. Every path begins with /api/v1. Sign in for a token, or use an API token.",
                     "license": {"name": "Apache-2.0", "identifier": "Apache-2.0"}}  # fmt: skip
     made["servers"] = [

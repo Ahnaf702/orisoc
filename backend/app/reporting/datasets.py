@@ -719,19 +719,7 @@ def _applies(s: Any, p: Period) -> tuple[list[list[Any]], str]:
     for item in s.compliance.obligations.catalog():
         made, text = item["decision"], item["instrument"]
         if made:
-            d = made.data
-            rows.append(
-                [
-                    text.name,
-                    text.issuer,
-                    text.edition,
-                    "yes" if d.applies else "no",
-                    d.why,
-                    d.owner,
-                    made.status,
-                    d.next_review,
-                ]
-            )
+            rows.append([text.name, text.issuer, text.edition, "yes" if made["applies"] else "no", made["why"], made["owner"], made["status"], made["next_review"]])  # fmt: skip
     return rows, "" if rows else "?Nobody decided yet which texts apply."
 
 
@@ -748,8 +736,10 @@ def _matrix(s: Any, p: Period) -> tuple[list[list[Any]], str]:
     for text in s.compliance.assess(p.now):
         for clause in text["clauses"]:
             for part in clause["parts"]:
-                used.setdefault(part["control"], []).append(f"{text['name']} {clause['clause']}")
-    return [[r["control"].id, r["control"].title, r["state"], r.get("measured_at"), "yes" if r["exception"] else "", used.get(r["control"].id, [])[:6]]
+                used.setdefault(part.get("control") or "", []).append(
+                    f"{text['name']} {clause['clause']}"
+                )
+    return [[r["control"].id, r["control"].title, r["state"], r["result"]["measured_at"] if r["result"] else None, "yes" if r["exception"] else "", used.get(r["control"].id, [])[:6]]
             for r in s.compliance.overview(p.now)["controls"]], ""  # fmt: skip
 
 

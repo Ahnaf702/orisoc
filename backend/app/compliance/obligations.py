@@ -119,7 +119,7 @@ class ObligationService:
         return [{
             "pack": p.id, "pack_title": p.title, "pack_version": p.version, "asks": p.asks,
             "fits": bool(places & set(p.jurisdictions)), "instrument": i,
-            "decision": {"id": r.id, "status": r.status, "applies": r.data.applies, "version": r.version,
+            "decision": {"id": r.id, "status": r.status, "applies": r.data.applies, "why": r.data.why, "version": r.version,
                          "owner": r.data.owner, "next_review": r.data.next_review,
                          "is_old": r.data.sha != content_sha(i)} if (r := known.get((p.id, i.id))) else None,
         } for p in packs() for i in p.instruments]  # fmt: skip

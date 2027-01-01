@@ -44,9 +44,9 @@ def place(client: TestClient, as_admin: Headers) -> dict[str, str]:
 
 
 def run(command: list[str], place: dict[str, str]) -> str:
-    done = subprocess.run(
+    done = subprocess.run(  # noqa: S603
         command, env=place, capture_output=True, text=True, timeout=60, check=False
-    )  # noqa: S603
+    )
     assert done.returncode == 0, done.stderr
     return done.stdout
 

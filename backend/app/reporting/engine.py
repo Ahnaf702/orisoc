@@ -198,15 +198,24 @@ class ReportEngine:
             return {"text": "Not shown: you need the right sources:read."}
         try:
             found = measure("source_coverage", services, period, permissions)
-            problems = services.pg.one(
-                "SELECT count(*) AS n FROM source_problems WHERE since < %s AND (resolved_at IS NULL OR resolved_at >= %s)",
-                [period.end, period.start],
-            )["n"]
+            named = [
+                f"{r['source_name']} ({r['kind']}{' ' + r['subject'] if r['subject'] else ''})"
+                for r in services.pg.all(
+                    "SELECT source_name, kind, subject FROM source_problems WHERE since < %s AND (resolved_at IS NULL OR resolved_at >= %s) "
+                    "ORDER BY resolved_at IS NOT NULL, since, source_name, kind, subject",
+                    [period.end, period.start],
+                )
+            ]
+            problems = len(named)
         except AppError as exc:
             return {"text": f"unknown: {exc.message}"}
         if found.status != "ok":
             return {"text": f"unknown. {found.note}", "problems": problems}
         text = f"{found.numerator:.0f} of {found.denominator:.0f} expected sources sent readable records. {problems} problems of sources fall into this period."
+        if named:
+            text += (
+                f" What is missing: {', '.join(named[:10])}{' and more' if problems > 10 else ''}."
+            )
         return {
             "text": text,
             "expected": found.denominator,

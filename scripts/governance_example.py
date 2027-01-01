@@ -20,8 +20,18 @@ LABEL = "Synthetic example data"
 CHOSEN = [
     ("bangladesh-banking", "bb-ict-4", "We are a bank in Bangladesh (example).", []),
     ("bangladesh-banking", "bb-csf-1", "We are a bank in Bangladesh (example).", []),
-    ("cards-and-swift", "pci-dss-401", "We issue cards (example).", ["Core banking (example)"]),
-    ("security-operations", "cis-controls", "Our own policy names these controls (example).", []),
+    (
+        "cards-and-swift",
+        "pci-dss-401",
+        "We issue cards (example).",
+        ["Core banking (example)"],
+    ),
+    (
+        "security-operations",
+        "cis-controls",
+        "Our own policy names these controls (example).",
+        [],
+    ),
 ]
 
 
@@ -68,7 +78,16 @@ def obligations(admin: str, second: str) -> None:
 
 def controls(admin: str, second: str) -> None:
     print("\n2. Controls: measured, entered by hand, and an exception")
-    for name in ("LOG-01", "LOG-05", "LOG-08", "IAM-01", "DET-01", "INC-01", "INC-04", "PAY-01"):
+    for name in (
+        "LOG-01",
+        "LOG-05",
+        "LOG-08",
+        "IAM-01",
+        "DET-01",
+        "INC-01",
+        "INC-04",
+        "PAY-01",
+    ):
         ask("POST", f"/compliance/controls/{name}/measure", admin)
     made = ask("POST", "/compliance/controls/RES-01/results", admin, {
         "state": "passed", "summary": "Example: a backup was restored on another server.", "population": 1, "passed": 1,
@@ -80,7 +99,12 @@ def controls(admin: str, second: str) -> None:
         "reason": "Example: the new disks come in March.", "risk": "Older events cannot be found.",
         "compensating": "The archive keeps a copy.", "until": (NOW + timedelta(days=60)).isoformat()})  # fmt: skip
     if "id" in asked:
-        ask("POST", f"/compliance/exceptions/{asked['id']}/decision", second, {"approve": True})
+        ask(
+            "POST",
+            f"/compliance/exceptions/{asked['id']}/decision",
+            second,
+            {"approve": True},
+        )
     ask("POST", "/findings", admin, {
         "title": "Two administrators share one account", "severity": "high", "expected": "Each person has an account.",
         "actual": "The account ops-root was used from two desks at the same time.", "owner": "admin@example.com",
@@ -157,8 +181,7 @@ def reports(maker: str, approver: str) -> None:
         wait_for(
             f"{template} is ready",
             lambda path=path: (
-                call("GET", f"/api/v1{path}", None, maker)[1]["status"]
-                not in ("queued", "running")
+                call("GET", f"/api/v1{path}", None, maker)[1]["status"] not in ("queued", "running")
             ),
         )
         if template in ("board", "soc-daily"):
@@ -190,7 +213,13 @@ def playbooks_and_sources(admin: str) -> None:
         "POST",
         "/onboarding",
         admin,
-        {"settings": {"name": "Branch firewall (example)", "parser": "json", "transport": "http"}},
+        {
+            "settings": {
+                "name": "Branch firewall (example)",
+                "parser": "json",
+                "transport": "http",
+            }
+        },
     )
     if "id" in made:
         line = json.dumps(
@@ -206,7 +235,11 @@ def playbooks_and_sources(admin: str) -> None:
             "POST",
             f"/onboarding/{made['id']}/check",
             admin,
-            {"text": line, "parser": "json", "expected": ["timestamp", "src_ip", "user"]},
+            {
+                "text": line,
+                "parser": "json",
+                "expected": ["timestamp", "src_ip", "user"],
+            },
         )
 
 

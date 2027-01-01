@@ -305,9 +305,7 @@ def test_a_dashboard_of_version_0_6_becomes_a_board_of_its_author(
         {"title": "How many", "query": "", "show": "number", "hours": 72, "warn_at": 0, "field": ""},
         {"title": "Who", "query": "action:logon", "show": "top", "field": "", "hours": 72, "warn_at": 0},
         {"title": "Where", "query": "action:logon", "show": "top", "field": "src_ip", "hours": 72, "warn_at": 0}]}  # fmt: skip
-    made = client.post(
-        f"{API}/boards", headers=as_analyst, json={"name": name, **old}
-    )
+    made = client.post(f"{API}/boards", headers=as_analyst, json={"name": name, **old})
     assert made.status_code == 201, made.text
     text = (REPO_ROOT / "postgres/migrations/0005_version_0_7.sql").read_text()
     statement = text[text.index("INSERT INTO config_records") : text.index("INSERT INTO config_history")]  # fmt: skip
@@ -322,4 +320,6 @@ def test_a_dashboard_of_version_0_6_becomes_a_board_of_its_author(
         ("series", "action:logon outcome:failure", "", 24, 10, 0, 0), ("kpi", "", "", 72, None, 4, 0),
         ("distribution", "action:logon", "user", 72, None, 8, 0), ("distribution", "action:logon", "src_ip", 72, None, 0, 4)]  # fmt: skip
     for widget in board["widgets"]:
-        assert client.post(f"{B}/data", headers=as_analyst, json={"widget": widget}).status_code == 200
+        assert (
+            client.post(f"{B}/data", headers=as_analyst, json={"widget": widget}).status_code == 200
+        )

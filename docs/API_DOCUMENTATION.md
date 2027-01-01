@@ -309,6 +309,44 @@ with room for short bursts (`frontend/limits.conf`).
 | `GET` | `/service-levels` | `cases:read` | Read service levels |
 | `PUT` | `/service-levels` | `reports:write` | Save service levels |
 | `GET` | `/service-levels/report` | `cases:read` | Median and 90th percentile for each severity and step, with the number of cases that each figure is made of, and the steps that nobody wrote down. |
+| `GET` | `/reporting/catalog` | `reports:read` | Every named report with the rights that its data need, and the own ones. |
+| `GET` | `/reporting/catalog/{name}` | `reports:read` | Template |
+| `GET` | `/reporting/datasets` | `reports:read` | Datasets |
+| `GET` | `/reporting/datasets/{name}` | `reports:read` | One table, with the rights and the view of the person who asks. |
+| `GET` | `/reporting/metrics` | `reports:read` | The dictionary: what each figure means, how it is counted and what stays out. |
+| `GET` | `/reporting/metrics/{name}` | `reports:read` | Metric |
+| `GET` | `/reporting/designs` | `reports:read` | Designs |
+| `POST` | `/reporting/designs` | `reports:author` | Create design |
+| `PUT` | `/reporting/designs/{record_id}` | `reports:author` | Update design |
+| `GET` | `/reporting/designs/{record_id}/history` | `reports:read` | Design history |
+| `POST` | `/reporting/designs/{record_id}/restore/{version}` | `reports:author` | Restore design |
+| `DELETE` | `/reporting/designs/{record_id}` | `reports:author` | Delete design |
+| `POST` | `/reporting/preview` | `reports:read` | The first rows of each part. Nothing is kept, and the rights are those of the reader. |
+| `GET` | `/reporting/calendar` | `reports:read` | Calendar |
+| `PUT` | `/reporting/calendar` | `reports:write` | Save calendar |
+| `GET` | `/reporting/policy` | `reports:read` | Policy |
+| `PUT` | `/reporting/policy` | `users:manage` | Save policy |
+| `GET` | `/reporting/runs` | `reports:read` | Runs |
+| `POST` | `/reporting/runs` | `exports:read` | Begins a report. It is made in the background, and a fast one is ready in the answer. |
+| `GET` | `/reporting/runs/{run_id}` | `reports:read` | Run |
+| `GET` | `/reporting/runs/{run_id}/content` | `reports:read` | The snapshot, and whether it still fits its sum. |
+| `GET` | `/reporting/runs/{run_id}/file.{form}` | `exports:read` | Download |
+| `POST` | `/reporting/runs/{run_id}/cancel` | `exports:read` | Cancel |
+| `PUT` | `/reporting/runs/{run_id}/narrative` | `reports:author` | Narrative |
+| `POST` | `/reporting/runs/{run_id}/review` | `reports:approve` | Review |
+| `POST` | `/reporting/runs/{run_id}/approve` | `reports:approve` | Approve |
+| `POST` | `/reporting/runs/{run_id}/correct` | `exports:read` | Correct |
+| `DELETE` | `/reporting/runs/{run_id}` | `reports:write` | Delete |
+| `GET` | `/reporting/runs/{run_id}/access` | `reports:write` | Who read it, who got a link and who was refused. |
+| `GET` | `/reporting/runs/{run_id}/links` | `reports:share` | Links |
+| `POST` | `/reporting/runs/{run_id}/links` | `reports:share` | Share |
+| `DELETE` | `/reporting/links/{link_id}` | `reports:share` | Revoke |
+| `GET` | `/reporting/mine` | `reports:read` | Reports that somebody sent to me and that I can still open. |
+| `GET` | `/reporting/links/{link_id}` | `reports:read` | Open link |
+| `GET` | `/reporting/schedules` | `reports:read` | Schedules |
+| `POST` | `/reporting/schedules` | `reports:write` | Create schedule |
+| `PUT` | `/reporting/schedules/{record_id}` | `reports:write` | Update schedule |
+| `DELETE` | `/reporting/schedules/{record_id}` | `reports:write` | Delete schedule |
 
 ### Assistant
 
@@ -378,6 +416,14 @@ with room for short bursts (`frontend/limits.conf`).
 | `PUT` | `/parsers/custom/{name}` | `sources:write` | Update custom |
 | `DELETE` | `/parsers/custom/{name}` | `sources:write` | Delete custom |
 | `POST` | `/parsers/test` | `sources:read` | Parse sample lines without storing them. Pass a definition to try one before saving. |
+| `GET` | `/onboarding` | `sources:read` | Sources on their way |
+| `POST` | `/onboarding/check` | `sources:read` | Looks at samples. Nothing of them is kept, and nothing reaches the logs or the rules. |
+| `POST` | `/onboarding` | `sources:write` | Begin |
+| `POST` | `/onboarding/{record_id}/check` | `sources:write` | Keep check |
+| `POST` | `/onboarding/{record_id}/promote` | `sources:write` | The key of an HTTP source is in this answer only. |
+| `GET` | `/onboarding/{record_id}` | `sources:read` | Watch |
+| `POST` | `/onboarding/{record_id}/roll-back` | `sources:write` | Roll back |
+| `GET` | `/onboarding/{record_id}/history` | `sources:read` | History |
 | `POST` | `/hooks/{key}` | none | For products that can only call an address. The key of an HTTP source is a part of it, so treat the whole address as a secret. The source can also ask for a signature. |
 | `GET` | `/hooks/{key}` | none | Some products check an address before they use it. |
 
@@ -528,6 +574,22 @@ with room for short bursts (`frontend/limits.conf`).
 | `PUT` | `/notebooks/{notebook_id}` | `logs:read` | Update notebook |
 | `POST` | `/notebooks/{notebook_id}/cells/{index}/run` | `logs:read` | Run cell |
 | `GET` | `/notebooks/{notebook_id}/history` | `logs:read` | Notebook history |
+| `GET` | `/console-boards` | `dashboards:read` | The boards that this person may open, the one to begin with, and boards to copy. |
+| `POST` | `/console-boards` | `views:write` | Create |
+| `POST` | `/console-boards/data` | `dashboards:read` | The answer for one widget, with the rights of the person who looks at it. |
+| `POST` | `/console-boards/import` | `views:write` | Take in |
+| `PUT` | `/console-boards/personal` | `dashboards:read` | Favorites and the board that the console begins with. |
+| `GET` | `/console-boards/drafts/{board}` | `views:write` | Draft |
+| `PUT` | `/console-boards/drafts/{board}` | `views:write` | What somebody is working on. Nobody else sees it, and it changes nothing. |
+| `DELETE` | `/console-boards/drafts/{board}` | `views:write` | Drop draft |
+| `GET` | `/console-boards/{record_id}` | `dashboards:read` | Board |
+| `PUT` | `/console-boards/{record_id}` | `views:write` | Update |
+| `DELETE` | `/console-boards/{record_id}` | `views:write` | Delete |
+| `GET` | `/console-boards/{record_id}/history` | `dashboards:read` | History |
+| `POST` | `/console-boards/{record_id}/restore/{version}` | `views:write` | Restore |
+| `PUT` | `/console-boards/{record_id}/sharing` | `views:write` | Share |
+| `POST` | `/console-boards/{record_id}/approve` | `boards:publish` | Approve |
+| `GET` | `/console-boards/{record_id}/export` | `views:write` | Export |
 
 ### Sharing of indicators
 
@@ -625,33 +687,10 @@ with room for short bursts (`frontend/limits.conf`).
 | `PUT` | `/tenants/{slug}` | `tenants:manage` | Update tenant |
 | `GET` | `/audit` | `audit:read` | Audit log |
 
-### Event analytics
+### Compliance and audits
 
 | | Path | Permission | |
 |---|---|---|---|
-| `GET` | `/meta` | `dashboards:read` | Metrics, dimensions and current filter values, for building menus. |
-| `GET` | `/dashboard/overview` | `dashboards:read` | Overview |
-| `GET` | `/dashboard/timeseries` | `dashboards:read` | Timeseries |
-| `GET` | `/dashboard/breakdown` | `dashboards:read` | Breakdown |
-| `GET` | `/views` | `dashboards:read` | List views |
-| `POST` | `/views` | `views:write` | Create view |
-| `PUT` | `/views/{view_id}` | `views:write` | Update view |
-| `DELETE` | `/views/{view_id}` | `views:write` | Delete view |
-| `POST` | `/events/search` | `events:read` | POST, because filters can hold user ids that should not end up in URLs and logs. |
-| `POST` | `/events/export` | `exports:read` | Export |
-| `GET` | `/events/{event_id}` | `events:read` | Get event |
-| `POST` | `/ingest/events` | `ingest:write` | Send events as JSON. Repeat a request with the same Idempotency-Key to retry safely. |
-| `POST` | `/ingest/files` | `ingest:write` | Import a .json, .ndjson, .jsonl or .csv file. The same file is only imported once. |
-| `GET` | `/ingest/batches` | `ingest:write` | List batches |
-| `GET` | `/ingest/batches/{batch_id}` | `ingest:write` | Get batch |
-| `GET` | `/ingest/batches/{batch_id}/rejects.csv` | `ingest:write` | Rejected records |
-| `GET` | `/schemas` | `schemas:read` | List schemas |
-| `POST` | `/schemas` | `schemas:write` | Create schema |
-| `PUT` | `/schemas/{event_name}` | `schemas:write` | New events use the change at once. Stored events keep their retention period unless apply_retention_to_existing is true. Shortening it deletes the events that are too old. |
-| `GET` | `/datasets` | `schemas:read` | List datasets |
-| `POST` | `/datasets/{name}/load` | `schemas:write` | Load dataset |
-| `GET` | `/source-problems` | `sources:read` | Log sources that are silent or send something other than before. Open ones come first. |
-| `GET` | `/platform-check` | `sources:read` | The test events that go through the whole way of a real one. |
 | `GET` | `/compliance/profile` | `compliance:read` | Read profile |
 | `PUT` | `/compliance/profile` | `compliance:write` | Save profile |
 | `GET` | `/compliance/instruments` | `compliance:read` | Every law, guideline and standard of the packs, and what was decided about it. They are proposals. |
@@ -724,60 +763,20 @@ with room for short bursts (`frontend/limits.conf`).
 | `POST` | `/audit-log/verify` | `audit:read` | Counts every sum again. scripts/verify_audit_log.py does the same on another computer. |
 | `PUT` | `/audit-log/receiver` | `users:manage` | Save receiver |
 | `GET` | `/audit-log/export` | `audit:evidence` | Whole checkpoints with their records, for the check on another computer. |
-| `GET` | `/reporting/catalog` | `reports:read` | Every named report with the rights that its data need, and the own ones. |
-| `GET` | `/reporting/catalog/{name}` | `reports:read` | Template |
-| `GET` | `/reporting/datasets` | `reports:read` | Datasets |
-| `GET` | `/reporting/datasets/{name}` | `reports:read` | One table, with the rights and the view of the person who asks. |
-| `GET` | `/reporting/metrics` | `reports:read` | The dictionary: what each figure means, how it is counted and what stays out. |
-| `GET` | `/reporting/metrics/{name}` | `reports:read` | Metric |
-| `GET` | `/reporting/designs` | `reports:read` | Designs |
-| `POST` | `/reporting/designs` | `reports:author` | Create design |
-| `PUT` | `/reporting/designs/{record_id}` | `reports:author` | Update design |
-| `GET` | `/reporting/designs/{record_id}/history` | `reports:read` | Design history |
-| `POST` | `/reporting/designs/{record_id}/restore/{version}` | `reports:author` | Restore design |
-| `DELETE` | `/reporting/designs/{record_id}` | `reports:author` | Delete design |
-| `POST` | `/reporting/preview` | `reports:read` | The first rows of each part. Nothing is kept, and the rights are those of the reader. |
-| `GET` | `/reporting/calendar` | `reports:read` | Calendar |
-| `PUT` | `/reporting/calendar` | `reports:write` | Save calendar |
-| `GET` | `/reporting/policy` | `reports:read` | Policy |
-| `PUT` | `/reporting/policy` | `users:manage` | Save policy |
-| `GET` | `/reporting/runs` | `reports:read` | Runs |
-| `POST` | `/reporting/runs` | `exports:read` | Begins a report. It is made in the background, and a fast one is ready in the answer. |
-| `GET` | `/reporting/runs/{run_id}` | `reports:read` | Run |
-| `GET` | `/reporting/runs/{run_id}/content` | `reports:read` | The snapshot, and whether it still fits its sum. |
-| `GET` | `/reporting/runs/{run_id}/file.{form}` | `exports:read` | Download |
-| `POST` | `/reporting/runs/{run_id}/cancel` | `exports:read` | Cancel |
-| `PUT` | `/reporting/runs/{run_id}/narrative` | `reports:author` | Narrative |
-| `POST` | `/reporting/runs/{run_id}/review` | `reports:approve` | Review |
-| `POST` | `/reporting/runs/{run_id}/approve` | `reports:approve` | Approve |
-| `POST` | `/reporting/runs/{run_id}/correct` | `exports:read` | Correct |
-| `DELETE` | `/reporting/runs/{run_id}` | `reports:write` | Delete |
-| `GET` | `/reporting/runs/{run_id}/access` | `reports:write` | Who read it, who got a link and who was refused. |
-| `GET` | `/reporting/runs/{run_id}/links` | `reports:share` | Links |
-| `POST` | `/reporting/runs/{run_id}/links` | `reports:share` | Share |
-| `DELETE` | `/reporting/links/{link_id}` | `reports:share` | Revoke |
-| `GET` | `/reporting/mine` | `reports:read` | Reports that somebody sent to me and that I can still open. |
-| `GET` | `/reporting/links/{link_id}` | `reports:read` | Open link |
-| `GET` | `/reporting/schedules` | `reports:read` | Schedules |
-| `POST` | `/reporting/schedules` | `reports:write` | Create schedule |
-| `PUT` | `/reporting/schedules/{record_id}` | `reports:write` | Update schedule |
-| `DELETE` | `/reporting/schedules/{record_id}` | `reports:write` | Delete schedule |
-| `GET` | `/console-boards` | `dashboards:read` | The boards that this person may open, the one to begin with, and boards to copy. |
-| `POST` | `/console-boards` | `views:write` | Create |
-| `POST` | `/console-boards/data` | `dashboards:read` | The answer for one widget, with the rights of the person who looks at it. |
-| `POST` | `/console-boards/import` | `views:write` | Take in |
-| `PUT` | `/console-boards/personal` | `dashboards:read` | Favorites and the board that the console begins with. |
-| `GET` | `/console-boards/drafts/{board}` | `views:write` | Draft |
-| `PUT` | `/console-boards/drafts/{board}` | `views:write` | What somebody is working on. Nobody else sees it, and it changes nothing. |
-| `DELETE` | `/console-boards/drafts/{board}` | `views:write` | Drop draft |
-| `GET` | `/console-boards/{record_id}` | `dashboards:read` | Board |
-| `PUT` | `/console-boards/{record_id}` | `views:write` | Update |
-| `DELETE` | `/console-boards/{record_id}` | `views:write` | Delete |
-| `GET` | `/console-boards/{record_id}/history` | `dashboards:read` | History |
-| `POST` | `/console-boards/{record_id}/restore/{version}` | `views:write` | Restore |
-| `PUT` | `/console-boards/{record_id}/sharing` | `views:write` | Share |
-| `POST` | `/console-boards/{record_id}/approve` | `boards:publish` | Approve |
-| `GET` | `/console-boards/{record_id}/export` | `views:write` | Export |
+
+### Jobs
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/jobs` | `logs:read` | Jobs |
+| `POST` | `/jobs` | `logs:read` | Begins a long search. With the same key, the first one is given back. |
+| `GET` | `/jobs/{job_id}` | `logs:read` | Job |
+| `POST` | `/jobs/{job_id}/cancel` | `logs:read` | Cancel job |
+
+### MCP
+
+| | Path | Permission | |
+|---|---|---|---|
 | `POST` | `/mcp` | `mcp:use` | The server itself. Each question stands alone: there is no session that somebody could take over. |
 | `GET` | `/mcp/status` | `intel:read` | Status |
 | `PUT` | `/mcp/settings` | `users:manage` | Save settings |
@@ -787,15 +786,31 @@ with room for short bursts (`frontend/limits.conf`).
 | `POST` | `/mcp/servers/{record_id}/approve` | `users:manage` | Approve server |
 | `POST` | `/mcp/servers/{record_id}/revoke` | `users:manage` | Revoke server |
 | `DELETE` | `/mcp/servers/{record_id}` | `users:manage` | Delete server |
-| `GET` | `/onboarding` | `sources:read` | Sources on their way |
-| `POST` | `/onboarding/check` | `sources:read` | Looks at samples. Nothing of them is kept, and nothing reaches the logs or the rules. |
-| `POST` | `/onboarding` | `sources:write` | Begin |
-| `POST` | `/onboarding/{record_id}/check` | `sources:write` | Keep check |
-| `POST` | `/onboarding/{record_id}/promote` | `sources:write` | The key of an HTTP source is in this answer only. |
-| `GET` | `/onboarding/{record_id}` | `sources:read` | Watch |
-| `POST` | `/onboarding/{record_id}/roll-back` | `sources:write` | Roll back |
-| `GET` | `/onboarding/{record_id}/history` | `sources:read` | History |
-| `GET` | `/jobs` | `logs:read` | Jobs |
-| `POST` | `/jobs` | `logs:read` | Begins a long search. With the same key, the first one is given back. |
-| `GET` | `/jobs/{job_id}` | `logs:read` | Job |
-| `POST` | `/jobs/{job_id}/cancel` | `logs:read` | Cancel job |
+
+### Event analytics
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/meta` | `dashboards:read` | Metrics, dimensions and current filter values, for building menus. |
+| `GET` | `/dashboard/overview` | `dashboards:read` | Overview |
+| `GET` | `/dashboard/timeseries` | `dashboards:read` | Timeseries |
+| `GET` | `/dashboard/breakdown` | `dashboards:read` | Breakdown |
+| `GET` | `/views` | `dashboards:read` | List views |
+| `POST` | `/views` | `views:write` | Create view |
+| `PUT` | `/views/{view_id}` | `views:write` | Update view |
+| `DELETE` | `/views/{view_id}` | `views:write` | Delete view |
+| `POST` | `/events/search` | `events:read` | POST, because filters can hold user ids that should not end up in URLs and logs. |
+| `POST` | `/events/export` | `exports:read` | Export |
+| `GET` | `/events/{event_id}` | `events:read` | Get event |
+| `POST` | `/ingest/events` | `ingest:write` | Send events as JSON. Repeat a request with the same Idempotency-Key to retry safely. |
+| `POST` | `/ingest/files` | `ingest:write` | Import a .json, .ndjson, .jsonl or .csv file. The same file is only imported once. |
+| `GET` | `/ingest/batches` | `ingest:write` | List batches |
+| `GET` | `/ingest/batches/{batch_id}` | `ingest:write` | Get batch |
+| `GET` | `/ingest/batches/{batch_id}/rejects.csv` | `ingest:write` | Rejected records |
+| `GET` | `/schemas` | `schemas:read` | List schemas |
+| `POST` | `/schemas` | `schemas:write` | Create schema |
+| `PUT` | `/schemas/{event_name}` | `schemas:write` | New events use the change at once. Stored events keep their retention period unless apply_retention_to_existing is true. Shortening it deletes the events that are too old. |
+| `GET` | `/datasets` | `schemas:read` | List datasets |
+| `POST` | `/datasets/{name}/load` | `schemas:write` | Load dataset |
+| `GET` | `/source-problems` | `sources:read` | Log sources that are silent or send something other than before. Open ones come first. |
+| `GET` | `/platform-check` | `sources:read` | The test events that go through the whole way of a real one. |

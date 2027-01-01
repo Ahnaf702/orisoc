@@ -22,8 +22,9 @@ from app.compliance.audits import choose
 from app.compliance.checks import CHECKS, Scope
 from app.compliance.measure import score
 from app.compliance.packs import controls
+from app.compliance.populations import POPULATIONS, read
 from app.core.config import REPO_ROOT
-from app.core.errors import QueryFailedError
+from app.core.errors import ForbiddenError, QueryFailedError
 from app.services.credentials import CredentialInput
 from app.siem.sources import SourceInput
 from tests.integration.conftest import PASSWORD, _headers
@@ -828,3 +829,19 @@ def test_the_independent_receiver(
         assert '"silence"' in (receiver.folder / "alerts.ndjson").read_text()
     finally:
         server.shutdown()
+
+
+def test_every_population_of_an_audit_can_be_read(services: Services) -> None:
+    now = datetime.now(UTC)
+    wanted = {s.population for p in packs.programs().values() for s in p.steps if s.population}
+    assert wanted <= set(POPULATIONS)
+    for name, source in POPULATIONS.items():
+        found = read(services.pg, services.db, name, now - timedelta(days=30), now, restricted=True)
+        assert len({i["id"] for i in found}) == len(found), name
+        for item in found[:20]:
+            assert item["id"], name
+            assert isinstance(item["risk"], int), name
+            assert item["text"] is not None, name
+        if source.restricted:
+            with pytest.raises(ForbiddenError):
+                read(services.pg, services.db, name, now - timedelta(days=30), now)
