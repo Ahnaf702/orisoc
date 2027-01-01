@@ -1,0 +1,173 @@
+# API: 0.6.0 and 0.7.0
+
+Made by `python -m tools.openapi_contract` from the routes of both versions. CI fails when it is not up to date.
+
+Version 0.7.0 has 559 operations on 459 paths. 155 operations are new. 0 changes could break a program.
+
+## What could break a program
+
+Nothing.
+
+## New operations
+
+- `GET /api/v1/audit-log/checkpoints`
+- `GET /api/v1/audit-log/export`
+- `PUT /api/v1/audit-log/receiver`
+- `POST /api/v1/audit-log/verify`
+- `GET /api/v1/audits`
+- `POST /api/v1/audits`
+- `PUT /api/v1/audits/papers/{paper_id}`
+- `GET /api/v1/audits/papers/{paper_id}/history`
+- `POST /api/v1/audits/papers/{paper_id}/review`
+- `PUT /api/v1/audits/plan`
+- `GET /api/v1/audits/plan/{year}`
+- `POST /api/v1/audits/plan/{year}/approval`
+- `GET /api/v1/audits/populations`
+- `GET /api/v1/audits/programs`
+- `GET /api/v1/audits/requests`
+- `POST /api/v1/audits/requests/{request_id}/answer`
+- `POST /api/v1/audits/requests/{request_id}/decision`
+- `GET /api/v1/audits/samples/{sample_id}`
+- `GET /api/v1/audits/samples/{sample_id}/repeat`
+- `POST /api/v1/audits/samples/{sample_id}/replacement`
+- `POST /api/v1/audits/samples/{sample_id}/results`
+- `POST /api/v1/audits/samples/{sample_id}/review`
+- `GET /api/v1/audits/{audit_id}`
+- `PUT /api/v1/audits/{audit_id}`
+- `POST /api/v1/audits/{audit_id}/begin`
+- `POST /api/v1/audits/{audit_id}/close`
+- `POST /api/v1/audits/{audit_id}/conclusion`
+- `POST /api/v1/audits/{audit_id}/declaration`
+- `POST /api/v1/audits/{audit_id}/findings`
+- `POST /api/v1/audits/{audit_id}/papers`
+- `GET /api/v1/audits/{audit_id}/populations/{name}`
+- `POST /api/v1/audits/{audit_id}/requests`
+- `POST /api/v1/audits/{audit_id}/samples`
+- `POST /api/v1/cases/{case_id}/duties`
+- `GET /api/v1/compliance/assessment`
+- `GET /api/v1/compliance/controls`
+- `POST /api/v1/compliance/controls/{control_id}/exceptions`
+- `POST /api/v1/compliance/controls/{control_id}/measure`
+- `GET /api/v1/compliance/controls/{control_id}/results`
+- `POST /api/v1/compliance/controls/{control_id}/results`
+- `PUT /api/v1/compliance/controls/{control_id}/setting`
+- `POST /api/v1/compliance/controls/{control_id}/setting/decision`
+- `GET /api/v1/compliance/exceptions`
+- `POST /api/v1/compliance/exceptions/{exception_id}/decision`
+- `POST /api/v1/compliance/exceptions/{exception_id}/end`
+- `GET /api/v1/compliance/instruments`
+- `PUT /api/v1/compliance/measuring`
+- `GET /api/v1/compliance/obligations`
+- `POST /api/v1/compliance/obligations`
+- `GET /api/v1/compliance/obligations/conflicts`
+- `POST /api/v1/compliance/obligations/{record_id}/decision`
+- `GET /api/v1/compliance/obligations/{record_id}/history`
+- `GET /api/v1/compliance/profile`
+- `PUT /api/v1/compliance/profile`
+- `POST /api/v1/compliance/results/{result_id}/review`
+- `GET /api/v1/compliance/scopes`
+- `POST /api/v1/compliance/scopes`
+- `DELETE /api/v1/compliance/scopes/{record_id}`
+- `GET /api/v1/console-boards`
+- `POST /api/v1/console-boards`
+- `POST /api/v1/console-boards/data`
+- `GET /api/v1/console-boards/drafts/{board}`
+- `PUT /api/v1/console-boards/drafts/{board}`
+- `DELETE /api/v1/console-boards/drafts/{board}`
+- `POST /api/v1/console-boards/import`
+- `PUT /api/v1/console-boards/personal`
+- `GET /api/v1/console-boards/{record_id}`
+- `PUT /api/v1/console-boards/{record_id}`
+- `DELETE /api/v1/console-boards/{record_id}`
+- `POST /api/v1/console-boards/{record_id}/approve`
+- `GET /api/v1/console-boards/{record_id}/export`
+- `GET /api/v1/console-boards/{record_id}/history`
+- `POST /api/v1/console-boards/{record_id}/restore/{version}`
+- `PUT /api/v1/console-boards/{record_id}/sharing`
+- `GET /api/v1/duties`
+- `POST /api/v1/duties/{duty_id}/approval`
+- `POST /api/v1/duties/{duty_id}/assessment`
+- `PUT /api/v1/duties/{duty_id}/draft`
+- `GET /api/v1/duties/{duty_id}/history`
+- `POST /api/v1/duties/{duty_id}/receipt`
+- `GET /api/v1/findings`
+- `POST /api/v1/findings`
+- `GET /api/v1/findings/{finding_id}`
+- `PATCH /api/v1/findings/{finding_id}`
+- `POST /api/v1/findings/{finding_id}/reopen`
+- `POST /api/v1/findings/{finding_id}/retest`
+- `POST /api/v1/hooks/playbooks/{tenant}/{record_id}`
+- `POST /api/v1/intel/describe`
+- `GET /api/v1/jobs`
+- `POST /api/v1/jobs`
+- `GET /api/v1/jobs/{job_id}`
+- `POST /api/v1/jobs/{job_id}/cancel`
+- `POST /api/v1/mcp`
+- `POST /api/v1/mcp/servers`
+- `PUT /api/v1/mcp/servers/{record_id}`
+- `DELETE /api/v1/mcp/servers/{record_id}`
+- `POST /api/v1/mcp/servers/{record_id}/approve`
+- `POST /api/v1/mcp/servers/{record_id}/inspect`
+- `POST /api/v1/mcp/servers/{record_id}/revoke`
+- `PUT /api/v1/mcp/settings`
+- `GET /api/v1/mcp/status`
+- `GET /api/v1/onboarding`
+- `POST /api/v1/onboarding`
+- `POST /api/v1/onboarding/check`
+- `GET /api/v1/onboarding/{record_id}`
+- `POST /api/v1/onboarding/{record_id}/check`
+- `GET /api/v1/onboarding/{record_id}/history`
+- `POST /api/v1/onboarding/{record_id}/promote`
+- `POST /api/v1/onboarding/{record_id}/roll-back`
+- `POST /api/v1/playbooks/dry-run`
+- `GET /api/v1/playbooks/library`
+- `POST /api/v1/playbooks/library/{name}`
+- `GET /api/v1/playbooks/{record_id}/webhook`
+- `GET /api/v1/referrals`
+- `POST /api/v1/referrals`
+- `POST /api/v1/referrals/{referral_id}/decision`
+- `GET /api/v1/reporting/calendar`
+- `PUT /api/v1/reporting/calendar`
+- `GET /api/v1/reporting/catalog`
+- `GET /api/v1/reporting/catalog/{name}`
+- `GET /api/v1/reporting/datasets`
+- `GET /api/v1/reporting/datasets/{name}`
+- `GET /api/v1/reporting/designs`
+- `POST /api/v1/reporting/designs`
+- `PUT /api/v1/reporting/designs/{record_id}`
+- `DELETE /api/v1/reporting/designs/{record_id}`
+- `GET /api/v1/reporting/designs/{record_id}/history`
+- `POST /api/v1/reporting/designs/{record_id}/restore/{version}`
+- `GET /api/v1/reporting/links/{link_id}`
+- `DELETE /api/v1/reporting/links/{link_id}`
+- `GET /api/v1/reporting/metrics`
+- `GET /api/v1/reporting/metrics/{name}`
+- `GET /api/v1/reporting/mine`
+- `GET /api/v1/reporting/policy`
+- `PUT /api/v1/reporting/policy`
+- `POST /api/v1/reporting/preview`
+- `GET /api/v1/reporting/runs`
+- `POST /api/v1/reporting/runs`
+- `GET /api/v1/reporting/runs/{run_id}`
+- `DELETE /api/v1/reporting/runs/{run_id}`
+- `GET /api/v1/reporting/runs/{run_id}/access`
+- `POST /api/v1/reporting/runs/{run_id}/approve`
+- `POST /api/v1/reporting/runs/{run_id}/cancel`
+- `GET /api/v1/reporting/runs/{run_id}/content`
+- `POST /api/v1/reporting/runs/{run_id}/correct`
+- `GET /api/v1/reporting/runs/{run_id}/file.{form}`
+- `GET /api/v1/reporting/runs/{run_id}/links`
+- `POST /api/v1/reporting/runs/{run_id}/links`
+- `PUT /api/v1/reporting/runs/{run_id}/narrative`
+- `POST /api/v1/reporting/runs/{run_id}/review`
+- `GET /api/v1/reporting/schedules`
+- `POST /api/v1/reporting/schedules`
+- `PUT /api/v1/reporting/schedules/{record_id}`
+- `DELETE /api/v1/reporting/schedules/{record_id}`
+- `GET /api/v1/roles/templates`
+
+## New fields
+
+- POST /api/v1/playbooks/runs/{run_id}/answer: .parent_id in the answer
+- POST /api/v1/playbooks/runs/{run_id}/stop: .parent_id in the answer
+- POST /api/v1/playbooks/{record_id}/start: .parent_id in the answer
