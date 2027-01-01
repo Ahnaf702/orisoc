@@ -1,0 +1,1054 @@
+{
+  "about": "Every picture was taken by scripts/screenshots.py from the running web app. All data on them are invented. A picture shows a page, and no connection to a real product.",
+  "images": [
+    {
+      "image": "docs/images/access.png",
+      "route": "/access",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:45+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Requests for rights for a time, and who decided",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/ai-policy.png",
+      "route": "/ai-settings",
+      "steps": [
+        "tab=Policy"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x950",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:57:00+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "What may leave for a language model, for each purpose",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/alerts.png",
+      "route": "/alerts",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:03+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "List of alerts with severity, risk, status and the person who works on each",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/assistant.png",
+      "route": "/assistant",
+      "steps": [
+        "type=Question:What happened on dc01 in the last 24 hours?",
+        "key=Enter",
+        "wait=6000"
+      ],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:20+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The assistant answers a question and names the events behind each sentence",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/assurance.png",
+      "route": "/assurance",
+      "steps": [
+        "button=CC6.1"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x800",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:35+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A control of the SOC 2 preparation, and what is missing for it",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/audit-log.png",
+      "route": "/admin",
+      "steps": [
+        "tab=Audit log"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:47+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The audit log of OriSOC",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/audit-seal.png",
+      "route": "/audits",
+      "steps": [
+        "tab=Seal of the audit log",
+        "button=Check the last year",
+        "wait=1500"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:06+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Checkpoints of the audit log, and the result of the check",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/audits.png",
+      "route": "/audits",
+      "steps": [
+        "link=Accounts and rights"
+      ],
+      "role": "auditor.lead",
+      "theme": "sky blue",
+      "viewport": "1360x1050",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:02+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "An audit with its people, obligations, papers and samples",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/behavior.png",
+      "route": "/behavior",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:00+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Accounts and computers with unusual behavior, with the reason for each score",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/board-analyst.png",
+      "route": "/boards",
+      "steps": [
+        "link=Analyst"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1020",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:46+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Board of an analyst with urgent alerts, open cases, sources, the queue and events over time",
+      "barriers": [
+        "scrollable-region-focusable: section[aria-label=\"Alerts per rule\"] > .widget-body"
+      ]
+    },
+    {
+      "image": "docs/images/board-banking.png",
+      "route": "/boards",
+      "steps": [
+        "link=Banking"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1020",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:12+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Board for a bank with payments and conflicts of roles",
+      "barriers": [
+        "scrollable-region-focusable: section[aria-label=\"Payments by hour and day\"] > .widget-body > .table-wrap"
+      ]
+    },
+    {
+      "image": "docs/images/board-compliance.png",
+      "route": "/boards",
+      "steps": [
+        "link=Compliance"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1020",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:05+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Board for compliance with failed controls, duties and exceptions",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/board-customers.png",
+      "route": "/boards",
+      "steps": [
+        "link=Customers"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:15+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Board of a provider with its customers",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/board-edit.png",
+      "route": "/boards",
+      "steps": [
+        "link=Analyst",
+        "button=Change"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1100",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:49+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The same board while it is changed: each widget has a handle, settings and a corner for its size",
+      "barriers": [
+        "scrollable-region-focusable: section[aria-label=\"Alerts per rule\"] > .widget-body"
+      ]
+    },
+    {
+      "image": "docs/images/board-executive.png",
+      "route": "/boards",
+      "steps": [
+        "link=Executive"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1020",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:02+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Board for the management with incidents, risks and controls",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/board-manager.png",
+      "route": "/boards",
+      "steps": [
+        "link=SOC manager"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1020",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:59+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Board of the SOC manager with times, service levels and work per shift",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/board-platform.png",
+      "route": "/boards",
+      "steps": [
+        "link=Platform health"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1020",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:08+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Board for the platform with sources, delay and storage",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/board-settings.png",
+      "route": "/boards",
+      "steps": [
+        "link=Analyst",
+        "button=Change",
+        "button=Settings of Alert queue"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:54+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Settings of one widget",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/board-wall.png",
+      "route": "/boards",
+      "steps": [
+        "link=Analyst",
+        "button=Wall view",
+        "wait=1500"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1920x1080",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:18+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The board on a large screen, without the menu and with larger figures",
+      "barriers": [
+        "scrollable-region-focusable: section[aria-label=\"Alerts per rule\"] > .widget-body"
+      ]
+    },
+    {
+      "image": "docs/images/boards.png",
+      "route": "/boards",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:44+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "List of boards with their owner, who may see them and the favorites",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/case.png",
+      "route": "/cases",
+      "steps": [
+        "link=Break-in"
+      ],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x1100",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:16+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A case with its analysis, timeline, evidence and tasks",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/catalog.png",
+      "route": "/integrations",
+      "steps": [
+        "tab=Catalog",
+        "wait=1200"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x950",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:50+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Catalog of products that says for each one how far it was tested",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/chain.png",
+      "route": "/chains",
+      "steps": [
+        "link="
+      ],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:06+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "An attack chain that joins several alerts across ATT&CK tactics",
+      "skipped": "Locator.click: Timeout 9000ms exceeded."
+    },
+    {
+      "image": "docs/images/clusters.png",
+      "route": "/hunting",
+      "steps": [
+        "tab=Similar events",
+        "wait=2500"
+      ],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:53+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Groups of similar events, from rare to common",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/compliance.png",
+      "route": "/compliance",
+      "steps": [
+        "wait=800"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:42+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "How far each approved obligation is met, and numbers that contradict each other",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/controls.png",
+      "route": "/compliance",
+      "steps": [
+        "tab=Controls"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:49+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Controls with their state, what was found and how long it counts",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/coverage.png",
+      "route": "/detections",
+      "steps": [
+        "tab=Coverage",
+        "wait=1500"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:14+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "ATT&CK coverage: which techniques have rules that work with the logs of now",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/detections.png",
+      "route": "/detections",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:06+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The library of 337 detection rules with their state",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/draft.png",
+      "route": "/alerts",
+      "steps": [
+        "link=Successful logon",
+        "button=Draft",
+        "wait=3000"
+      ],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:32+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A draft of the assistant with facts, possible explanations and evidence",
+      "skipped": "Locator.click: Timeout 9000ms exceeded."
+    },
+    {
+      "image": "docs/images/drafts.png",
+      "route": "/drafts",
+      "steps": [
+        "button=Alert triage"
+      ],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:44+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A triage draft with facts, possible explanations, missing data and evidence",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/duties.png",
+      "route": "/compliance",
+      "steps": [
+        "tab=Duties to authorities",
+        "button=Case"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x950",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:56+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A duty to tell an authority, with its time and history. Nothing is sent by OriSOC",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/findings.png",
+      "route": "/compliance",
+      "steps": [
+        "tab=Findings"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x950",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:53+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Findings with severity, state, owner and date",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/holds.png",
+      "route": "/evidence",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x800",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:39+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Holds that keep events although their days are over",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/hunting.png",
+      "route": "/hunting",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:50+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Hunting workspace with views, templates and searches over a long time",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/integrations.png",
+      "route": "/integrations",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:29+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "State of each connection with its last message",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/intelligence.png",
+      "route": "/intel",
+      "steps": [
+        "type=Address, domain, URL or sum of a file:203.0.113.45",
+        "button=Look",
+        "wait=2500"
+      ],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x900",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:22+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "What is known about an address, with the state of each source",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/live.png",
+      "route": "/live",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:00+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Live events as they arrive, with severity, message and source",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/logs.png",
+      "route": "/logs",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:53:47+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Log search with a histogram and a table of events",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/mcp.png",
+      "route": "/connect",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:42+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "OriSOC as an MCP server with five tools that only read, and the servers that it asks",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/network.png",
+      "route": "/network",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:02+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Connections between addresses inside and outside",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/obligations.png",
+      "route": "/compliance",
+      "steps": [
+        "tab=Obligations"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x950",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:46+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Laws, guidelines and standards with the state of their text and the decision",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/onboarding-sample.png",
+      "route": "/onboarding",
+      "steps": [
+        "button=Branch firewall"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:39+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The sample of a firewall: the user is unknown in each record, so the source is not ready",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/onboarding.png",
+      "route": "/onboarding",
+      "steps": [
+        "button=Gate VPN"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:36+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A new source: what came out of its sample, and the button that takes it back",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/overview-dark.png",
+      "route": "/security",
+      "steps": [],
+      "role": "admin",
+      "theme": "dark",
+      "viewport": "1360x1250",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:52:55+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The same overview in the dark theme, which stays selectable",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/overview.png",
+      "route": "/security",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1250",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:52:51+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Security overview with the posture score, open alerts by severity, events over time and what waits",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/payments.png",
+      "route": "/payments",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x800",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:40+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Payments of a day: a number is missing in the logs",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/phone-alerts.png",
+      "route": "/alerts",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "390x844",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:57:08+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Alerts on a phone",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/phone-assistant.png",
+      "route": "/assistant",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "390x844",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:57:18+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The assistant on a phone",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/phone-board.png",
+      "route": "/boards",
+      "steps": [
+        "link=Analyst"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "390x844",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:57:11+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A board on a phone: the widgets stand below each other",
+      "barriers": [
+        "scrollable-region-focusable: section[aria-label=\"Alerts per rule\"] > .widget-body"
+      ]
+    },
+    {
+      "image": "docs/images/phone-compliance.png",
+      "route": "/compliance",
+      "steps": [
+        "tab=Controls"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "390x844",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:57:14+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Controls on a phone",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/phone-overview.png",
+      "route": "/security",
+      "steps": [],
+      "role": "analyst",
+      "theme": "sky blue",
+      "viewport": "390x844",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:57:05+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The overview on a phone",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/playbook-dry-run.png",
+      "route": "/playbooks",
+      "steps": [
+        "button=Stolen session",
+        "button=Try it",
+        "wait=1500"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:31+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A dry run of a ready playbook with invented answers",
+      "barriers": [
+        "aria-prohibited-attr: .flow-done:nth-child(26)",
+        "aria-prohibited-attr: g[aria-label=\"Write it down, Write a note\"]",
+        "aria-prohibited-attr: g:nth-child(28)",
+        "aria-prohibited-attr: g:nth-child(29)",
+        "aria-prohibited-attr: g:nth-child(30)",
+        "aria-prohibited-attr: g:nth-child(31)",
+        "aria-prohibited-attr: g:nth-child(32)",
+        "aria-prohibited-attr: g[aria-label=\"Lock by hand, Write a note\"]",
+        "aria-prohibited-attr: g:nth-child(34)",
+        "aria-prohibited-attr: g:nth-child(35)",
+        "aria-prohibited-attr: g:nth-child(36)",
+        "aria-prohibited-attr: g:nth-child(37)",
+        "aria-prohibited-attr: g[aria-label=\"Wait a while, Wait\"]"
+      ]
+    },
+    {
+      "image": "docs/images/playbook.png",
+      "route": "/playbooks",
+      "steps": [
+        "button=False positive and closure"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x950",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:27+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A playbook as a picture, with the fields of the chosen step beside it",
+      "barriers": [
+        "aria-prohibited-attr: g[aria-label=\"What was it, Ask a person\"]",
+        "aria-prohibited-attr: g:nth-child(16)",
+        "aria-prohibited-attr: g:nth-child(17)",
+        "aria-prohibited-attr: g:nth-child(18)",
+        "aria-prohibited-attr: g[aria-label=\"Do not close it, Write a note\"]",
+        "aria-prohibited-attr: g:nth-child(20)",
+        "aria-prohibited-attr: g:nth-child(21)",
+        "aria-prohibited-attr: g:nth-child(22)",
+        "aria-prohibited-attr: g:nth-child(23)"
+      ]
+    },
+    {
+      "image": "docs/images/playbooks.png",
+      "route": "/playbooks",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:25+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Playbooks in use, the library and the last runs",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/report-bengali.png",
+      "route": "/reporting",
+      "steps": [
+        "tab=Made reports",
+        "link=SOC manager, weekly"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1100",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:24+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The same kind of report in Bengali",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/report-designer.png",
+      "route": "/reporting",
+      "steps": [
+        "tab=Own designs",
+        "button=New design"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1000",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:28+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Designer for own reports with parts, lists and headings in two languages",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/report.png",
+      "route": "/reporting",
+      "steps": [
+        "tab=Made reports",
+        "link=SOC manager, daily"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x1100",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:19+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A report with its state, sum, sentences and figures",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/reporting.png",
+      "route": "/reporting",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x950",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:12+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Catalog of reports with their Bengali names",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/response.png",
+      "route": "/response",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:55:37+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Response actions with their approval, mode and result",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/roles.png",
+      "route": "/admin",
+      "steps": [
+        "tab=Roles",
+        "button=New role"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x950",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:41+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "A new role from one of 17 templates, with its rights",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/schedules.png",
+      "route": "/reporting",
+      "steps": [
+        "tab=Schedules"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:32+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Schedules of reports with their recipients",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/service-levels.png",
+      "route": "/report",
+      "steps": [
+        "tab=Service levels"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:56:56+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Times of the steps of cases against their targets",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/sign-in.png",
+      "route": "/",
+      "steps": [],
+      "role": "nobody",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:52:48+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "The sign-in page on deep blue, with fields for email and password",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/sources.png",
+      "route": "/sources",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x850",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:54:33+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Log sources with the time of their last event",
+      "barriers": []
+    },
+    {
+      "image": "docs/images/system-health.png",
+      "route": "/usage",
+      "steps": [],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x900",
+      "build": "",
+      "commit": "e7220acb4c32c6a02699e7a44938c80e2e17b25d",
+      "taken_at": "2027-01-01T15:57:03+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Use of each day, storage and its forecast",
+      "barriers": []
+    }
+  ]
+}

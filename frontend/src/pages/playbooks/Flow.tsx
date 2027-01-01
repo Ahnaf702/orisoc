@@ -32,11 +32,11 @@ export function Flow({ playbook, chosen = "", done = [], onChoose }: { playbook:
         }))}
         {places.map((p) => (
           <g key={p.name} className={`flow-step${p.name === chosen ? " flow-chosen" : ""}${done.includes(p.name) ? " flow-done" : ""}${p.isLost ? " flow-lost" : ""}`}
-            {...(onChoose && { role: "button", tabIndex: 0, "aria-pressed": p.name === chosen, onClick: () => onChoose(p.name), onKeyDown: (e: KeyboardEvent) => {
+            {...(onChoose ? { role: "button", tabIndex: 0, "aria-pressed": p.name === chosen, onClick: () => onChoose(p.name), onKeyDown: (e: KeyboardEvent) => {
               if (e.key !== "Enter" && e.key !== " ") return;
               e.preventDefault();
               onChoose(p.name);
-            } })} aria-label={`${p.step.title}, ${TYPES[p.step.type] ?? p.step.type}${p.isLost ? ", nothing leads to it" : ""}`}>
+            } } : { role: "img" })} aria-label={`${p.step.title}, ${TYPES[p.step.type] ?? p.step.type}${p.isLost ? ", nothing leads to it" : ""}`}>
             <rect x={x(p)} y={y(p)} width={W} height={H} rx={p.step.type === "question" || p.step.type === "branch" ? 20 : 5} />
             <text x={x(p) + W / 2} y={y(p) + 23} textAnchor="middle" className="flow-title" aria-hidden="true">{p.step.title.length > 27 ? `${p.step.title.slice(0, 26)}…` : p.step.title}</text>
             <text x={x(p) + W / 2} y={y(p) + 41} textAnchor="middle" className="flow-type" aria-hidden="true">{p.isLost ? "nothing leads here" : TYPES[p.step.type] ?? p.step.type}</text>

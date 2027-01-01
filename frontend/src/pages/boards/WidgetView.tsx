@@ -22,7 +22,7 @@ function Heat({ data }: { data: WidgetData }) {
   const grid = data.grid ?? [], columns = data.columns ?? [];
   const largest = Math.max(1, ...grid.flat());
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="Events by hour and day">
       <table className="heat">
         <thead><tr><th>Day (UTC)</th>{columns.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
         <tbody>{grid.map((line, i) => (
@@ -92,7 +92,7 @@ export function WidgetView({ widget, data, onRange }: { widget: Widget; data: Wi
     body = data.rows?.length ? <><BarList heading={data.columns[0] ?? ""} valueHeading={data.columns[at] ?? ""} unit="count" rows={data.rows.map((r) => ({ name: String(r[0]), value: r[at] as number | null }))} />{data.note && <p className="hint">{data.note}</p>}</> : <NoData status="nothing" note={data.note} />;
   } else body = <DatasetTable table={{ ...data, id: data.dataset }} />;
   return (
-    <div className="widget-body">
+    <div className="widget-body" tabIndex={0} role="group" aria-label={`Content of ${widget.title}`}>
       {data.warn && <p><Status kind="warn">Worth a look</Status></p>}
       {body}
       {open && <p className="widget-foot">{open}</p>}
