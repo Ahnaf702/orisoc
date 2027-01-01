@@ -1,63 +1,75 @@
 # Test report
 
-What was run for version 0.5.0, against what, and with which result. 31 December 2026, on one virtual machine with
+What was run for version 0.6.0, against what, and with which result. 1 January 2027, on one virtual machine with
 2 CPU cores and 8 GB of memory. **Conclusion: release candidate with pending validation.** Everything below ran in the project's own
 environment. What needs yours is under [what was not tested](#what-was-not-tested).
 
 - [Results](#results)
-- [Scenarios](#scenarios)
+- [The seven acceptance scenarios](#the-seven-acceptance-scenarios)
+- [Skipped tests](#skipped-tests)
 - [What was tested against what](#what-was-tested-against-what)
 - [What was found and corrected](#what-was-found-and-corrected)
 - [What was not tested](#what-was-not-tested)
-- [Results of version 0.4.0 that were not repeated](#results-of-version-040-that-were-not-repeated)
+- [Results of earlier versions that were not repeated](#results-of-earlier-versions-that-were-not-repeated)
 - [Run it yourself](#run-it-yourself)
 
 ## Results
 
-| Check | Result |
-|---|---|
-| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 1,942 passed, 9 skipped (queues and other databases, see below) |
-| The same tests of version 0.4.0 before the work began | 1,761 passed, 9 skipped |
-| Frontend: tests, types, lint, build | 60 passed, no findings |
-| Detection rules | 315 rules, all 671 cases as expected, in Python and as queries |
-| Normalizers | 20 parsers and 103 profiles, all sample lines as expected |
-| Types and lint of the backend, `ansible-lint` in the profile for production | No findings |
-| Clean copy of the repository, both images built, started with Docker Compose | All services healthy, `scripts/verify.sh` and 59 checks of `scripts/smoke_test.py` pass |
-| Demonstration of one incident in 14 steps | Passed |
-| Every new page in a browser, wide and as on a phone | No errors. Three faults of layout were found and corrected. |
-| Upgrade of a populated 0.4.0 with Compose | 26,312 events with the same checksum, 30 alerts, 1 case, 19 assets, all there. All checks pass. |
-| The migration a second time | Nothing applied |
-| Back to 0.4.0, and forward again | The same data each time, all checks pass |
-| Upgrade with Ansible on Ubuntu 24.04 | 0.4.0 with a case and its events, `upgrade.yml`, again, `rollback.yml`, and forward: all data there, all checks pass. In a system container. |
-| [Databases on two servers](HIGH_AVAILABILITY.md#what-was-measured) | Servers killed while writing: no event lost, none twice |
-| Settings of Alertmanager with mail, webhook, heartbeat, and none | Accepted by `amtool` |
-| Rules of Prometheus | Accepted by `promtool`, with tests |
-| Secrets in the repository | None in the files and in 82 commits, with gitleaks |
-| Known vulnerabilities in both images, high and critical, with a fix | None |
-| First run of the pipeline on GitHub for this version | See the pull request |
-
-## Scenarios
-
-The acceptance scenarios of the request, and what stood at the other end.
-
-| Scenario | Result | At the other end |
+| Check | 0.5.0 | 0.6.0 |
 |---|---|---|
-| Sign in through a provider, with a role from a group, and without a second account for the same person | Passed | A provider written for the tests, with real signatures |
-| Provider down: only the emergency account gets in, and that is recorded | Passed | The same |
-| Second factor: a code twice, a wrong clock, recovery codes, a lost phone | Passed | Codes compared with the examples of the standard |
-| A hosted model gets no name, no secret and no free text, also as the fallback after a local one | Passed | A server that records what it was sent |
-| A person who lost a right no longer sees the answer that used it | Passed | Real databases |
-| Mail: accepted, refused, unclear, later, and not twice | Passed | A mail server written for the tests, with STARTTLS |
-| The test event stops, and somebody hears of it although the messages are broken | Passed | Rules of Prometheus with invented figures. Alertmanager was not run to a real mailbox. |
-| A source loses a field, and the rule that needs it is named | Passed | Real databases |
-| An urgent rule finds an event within seconds, and once | Passed | Real databases |
-| A rule change is compared, tried, approved by a second person, and taken back | Passed | Real databases |
-| Sigma: what is not supported stays a candidate with the reason | Passed | Rules written for the tests. **No public collection was imported.** |
-| Traps with SNMP version 3: wrong key, repeated packet, unknown user | Passed | `snmptrap` of net-snmp, and pysnmp |
-| A service that asks for a client certificate, and a certificate that has ended | Passed | A TLS server of the tests |
-| A public list of vulnerabilities: new, changed, withdrawn, without the internet | Passed | Records in the published format. **The services were not asked.** |
-| Evidence package: complete, with checksums, and without names | Passed | `sha256sum -c` |
-| One database server fails while events arrive | Passed | Two real ClickHouse and PostgreSQL servers in containers on one computer |
+| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 1,942 passed, 9 skipped | 2,162 passed, 9 skipped |
+| Coverage of the backend | 91 % | 91 % |
+| Frontend: tests | 60 passed | 73 passed |
+| Types, lint and build of both | No findings | No findings |
+| Detection rules, in Python and as queries | 315 rules, 671 cases | 337 rules, 725 cases |
+| Normalizers | 20 parsers, 103 profiles | 23 parsers, 103 profiles |
+| Register of capabilities | | 253 entries, no problem found |
+| Started with Docker Compose | All healthy | All healthy, `scripts/smoke_test.py` passes |
+| `scripts/demo_incident.py`, 14 steps | Passed | Passed on 0.5.0 before the upgrade |
+| `scripts/bank_example.py`, 8 parts | | Passed |
+| Every new page in a browser, wide and as on a phone | | No errors, nothing wider than the screen |
+| Secrets in the files and in the history, with gitleaks | None | None |
+| `ansible-lint` | No findings | No findings |
+
+**Upgrade with Compose.** A populated 0.5.0 with 26,488 events, a case, 18 assets and a hosted model:
+
+| Step | Result |
+|---|---|
+| To 0.6.0 | The same number of events with the same checksum, and the same cases, notes, assets and actions. The hosted model waits for an approval. |
+| The migration a second time | Nothing applied |
+| `prepare_rollback`, back to 0.5.0 | The same data. All checks of 0.5.0 pass, no error in its logs. The case in a compartment is not visible, and new cases get free numbers. |
+| Forward again | The same data. All 337 rules are back, and the hold is intact. |
+| Backup, events deleted from the log, restore | The hold kept its events, and both are there after the restore |
+
+**Upgrade with Ansible**, on a new Ubuntu 24.04 system container with 505 events:
+
+| Step | Result |
+|---|---|
+| Install 0.5.0, then `upgrade.yml` | Passed, the same events with the same checksum. `acceptance.yml` passes with a new alert and a new case. |
+| `rollback.yml` | 0.5.0 runs with the same data, and its checks pass |
+| `upgrade.yml` with a check that was made to fail | 0.5.0 runs again by itself, with the same data, and its checks pass |
+
+**Cluster on one computer**, with [the test](HIGH_AVAILABILITY.md#what-was-measured) that kills one server after the other: 29,500 events
+accepted, and each ClickHouse server has all of them once. After PostgreSQL was killed, cases were stored again 2.8 seconds after
+the decision of a person. **One of 387 accepted cases was lost**, the last before the crash, because the copy follows without
+delaying the first server.
+
+## The seven acceptance scenarios
+
+| Scenario | Result | How |
+|---|---|---|
+| 1. A change of rights before an unusual approval. An approved exception and the same numbers in a second tenant change nothing. | Passed | Two real tenants. The evidence of the alert names who entered and who approved. |
+| 2. A hosted model gets stand-ins only. A hidden instruction and an invented reference do nothing. Access that is taken back counts at once. | Passed | A program that records what it was sent |
+| 3. Rate limit, invalid answer, timeout, expired key, no budget | Passed | The same. In each case a rule raised its alert, a draft was written by the fixed rules, and a case was opened. |
+| 4. A mandatory field is lost while the volume stays | Passed | The owner gets one message with the rules that need it, and one when it is back |
+| 5. The same batch and the same callback twice | Passed | No event, alert, ticket or action twice. Two payments of the same amount stay two. |
+| 6. A hold, the normal retention, a restore, a signed package, an auditor | Passed | The events were deleted by hand instead of waiting 90 days. A changed file fails the check. |
+| 7. A collector, a database node and a site fail | **Partly** | A collector keeps its events on disk and cleans them first. Of 29,500 events, none was lost or came twice. Of 387 cases, one was lost when PostgreSQL was killed. A site was not tested: there is no second one. |
+
+## Skipped tests
+
+Nine. Seven need servers that were not started: Kafka, NATS, FTP, MariaDB, CockroachDB, Firebird and VMware's simulator. They run on GitHub
+for each pull request. Two need SQL Server and Oracle, and never ran.
 
 ## What was tested against what
 
@@ -69,7 +81,11 @@ The acceptance scenarios of the request, and what stood at the other end.
 | Databases | ClickHouse 26.8, PostgreSQL 18, SQLite. In 0.4.0 also MariaDB, CockroachDB and Firebird. | Dialects of SQL Server and Oracle |
 | Queues, FTP, VMware | In 0.4.0: Kafka 4.1, NATS 2, an FTP server | VMware's simulator |
 | Web APIs, 39 presets, TAXII, lists, CMDB, Elasticsearch | | Local servers that answer like the documentation |
-| Single sign-on, mail | | Servers written for the tests |
+| Single sign-on with OpenID Connect and SAML, passkeys, mail | | Programs written for the tests, with real signatures |
+| Directory | OpenLDAP | Active Directory |
+| Object storage with a lock | SeaweedFS | Cloud storage |
+| HDFS, Jira, ServiceNow, Fleet | | Servers that answer like the documentation |
+| Payment systems | | Invented records in our format, card messages and ISO 20022 |
 | Language models | In 0.4.0: llama.cpp with Qwen2.5 3B | OpenAI and Anthropic, with their errors, limits and timeouts |
 | Threat intelligence | | OpenCTI with its published schema, VirusTotal, lists of vulnerabilities |
 
@@ -78,29 +94,33 @@ them. It says nothing about a large language model, because none was available.
 
 ## What was found and corrected
 
-- A rule with alternatives in brackets would be read by version 0.4 in a wrong way. `prepare_rollback` turns such rules off first.
-- In a cluster, a backup was saved under the name of a database server, so it would never have been cleaned up.
-- In a cluster, ClickHouse stopped when it started before the keepers. It waits for them now.
-- With Ansible, the new port for traps was open to every network, and an upgrade did not renew the firewall. Both are
-  corrected, and an upgrade limits new ports before the start.
-- The release that Ansible packs did not hold the files of the cluster.
-- Lists of vulnerabilities with an unsure match raised the risk of an asset. They need at least 50% now.
-- On a phone, the page Reports was wider than the screen. Long names of browsers pushed a button out of the page Account.
+- **Version 0.5.0 could not start its detection or its assistant after a way back**, because of new columns and rules that it did not understand. The columns moved to a table of
+  their own, and `prepare_rollback` covers every kind of rule.
+- Rules of the library did not return after the next upgrade. They do now.
+- Records of one batch counted as out of order, because they all arrived in the same moment.
+- Changing a control in the console would have deleted its goal and risk.
+- Saving the sign-in policy in the console would have turned the directory and SAML off.
+- Payment records that waited on the disk of a collector were not cleaned yet. They are cleaned before they wait.
+- **Ansible started the earlier version after a failed upgrade without preparing the data**, so rules of 0.6 would have stopped the
+  detection of 0.5. `upgrade.yml` and `rollback.yml` prepare it now.
+- A test failed from 1 January on, because dates of the last year are written with the year.
+- Somebody who needs a second person for an export had no way to see whether it was approved.
 
 ## What was not tested
 
-- **Real identity providers and mail servers.**
-- **Commercial products and clouds.** No account, license or device was available. That concerns most entries of the
+- **Any system of a bank**: core banking, switch, ATM, card processing, security module.
+- **Commercial products, clouds and identity providers**, Active Directory, and real mail servers. No account, license or device was available. That concerns most entries of the
   [vendor catalog](VENDOR_CATALOG.md), and each one says so.
-- **Hosted language models**, and the quality of the answers of large models.
-- **Windows, SQL Server, Oracle, MySQL, real network devices, NFS, data diodes.** Kerberos, ETW and HDFS are not built.
-- **A cluster on several computers**, a network that breaks in the middle, and a computer that loses power.
-- **Load.** The benchmark of 0.4.0 was not repeated, and no test ran for days or with hundreds of gigabytes.
-- **The appliance** was not built again. The OVA that exists holds version 0.4.0.
-- Physical and virtual machines, arm64, certificates from a public CA.
-- **A penetration test by somebody else.**
+- **Jira, ServiceNow, Fleet, HDFS**: only programs that answer like their documentation.
+- **Large language models**, hosted or local. See the [evaluation report](AI_EVALUATION_REPORT.md).
+- **Windows, SQL Server, Oracle, MySQL, real network devices, NFS, data diodes.** Kerberos and ETW are not built.
+- **A cluster on several computers**, a network that breaks in the middle, a second site.
+- **Load.** No test ran for days, and none at double the planned rate.
+- **The appliance and the PDF guide** were not built again. They describe version 0.4.0.
+- Physical machines, arm64, certificates from a public CA.
+- **A penetration test by somebody else**, and an audit by an examiner.
 
-## Results of version 0.4.0 that were not repeated
+## Results of earlier versions that were not repeated
 
 Kafka, NATS, FTP, VMware's simulator and the extra databases (their tests need more memory than was free), restore of a backup of
 0.3, Ansible on Ubuntu 22.04, the script for Windows with PowerShell on Linux, the [benchmark](BENCHMARK.md), and the
@@ -111,6 +131,6 @@ Kafka, NATS, FTP, VMware's simulator and the extra databases (their tests need m
 [CONTRIBUTING.md](../CONTRIBUTING.md) has the commands. With everything:
 
 ```sh
-docker compose -f docker-compose.test.yml --profile inputs --profile databases up -d --wait
+docker compose -f docker-compose.test.yml --profile inputs --profile databases --profile outside up -d --wait
 cd backend && TEST_INPUT_SERVERS=1 TEST_DATABASES=1 pytest --cov=app
 ```

@@ -3,22 +3,25 @@ import { useState, type FormEvent } from "react";
 
 import { api } from "../api";
 import { ConfirmButton, Pager, Rows } from "../components/soc";
+import { FormDialog, StepButton } from "../components/forms";
 import { Dialog, ErrorNote, Field, Loading, Panel, Status, Tabs } from "../components/ui";
 import { formatDateTime, formatMoment, formatNumber } from "../format";
 import type { AiLogEntry, Credential, Policy, Provider } from "../ops";
 import { useCan } from "../session";
 
 type View = "providers" | "policy" | "log";
-type Draft = Omit<Provider, "id" | "last_error" | "paused_until">;
+type Draft = Omit<Provider, "id" | "last_error" | "paused_until" | "data_class" | "purposes" | "approved_by" | "approved_until" | "cost_month">;
 const NEW: Draft = {
   name: "", kind: "openai_compatible", base_url: "", model: "", credential: "", is_local: false, priority: 10,
   max_tokens: 2000, temperature: null, timeout_seconds: 60, retries: 1, json_mode: true, is_enabled: true,
+  revision: "", region: "", context_tokens: 0, concurrency: 4, requests_per_minute: 0, price_in: 0, price_out: 0, budget_month: 0,
 };
 const KIND = { openai_compatible: "OpenAI-compatible API", anthropic: "Anthropic API" } as const;
 
 function draftOf(p: Provider): Draft {
-  const { name, kind, base_url, model, credential, is_local, priority, max_tokens, temperature, timeout_seconds, retries, json_mode, is_enabled } = p;
-  return { name, kind, base_url, model, credential, is_local, priority, max_tokens, temperature, timeout_seconds, retries, json_mode, is_enabled };
+  const draft = { ...NEW };
+  for (const key of Object.keys(NEW) as (keyof Draft)[]) if (p[key] !== undefined) Object.assign(draft, { [key]: p[key] });
+  return draft;
 }
 
 function ProviderDialog({ provider, onClose }: { provider: Provider | null; onClose: () => void }) {
@@ -75,6 +78,15 @@ function ProviderDialog({ provider, onClose }: { provider: Provider | null; onCl
           {number("timeout_seconds", "Wait at most, seconds", 1, 600)}
           {number("retries", "Tries again", 0, 5, "When it is busy or cannot be reached")}
         </div>
+        <details className="sql"><summary>Version, limits and prices</summary><div className="help">
+          <div className="form-row">
+            <Field label="Exact version" hint="An answer of another version is not used. Empty: any">{(id) => <input id={id} value={draft.revision} onChange={(e) => set({ revision: e.target.value })} />}</Field>
+            <Field label="Region" hint="Where the provider works with the data">{(id) => <input id={id} value={draft.region} onChange={(e) => set({ region: e.target.value })} />}</Field>
+          </div>
+          <div className="form-row">{([["context_tokens", "Most tokens at once"], ["concurrency", "Requests at the same time"], ["requests_per_minute", "Requests in a minute"]] as const).map(([key, label]) => <Field key={key} label={label} hint={key === "concurrency" ? undefined : "0: not known or no limit"}>{(id) => <input id={id} type="number" min={key === "concurrency" ? 1 : 0} value={draft[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} />}</Field>)}</div>
+          <div className="form-row">{([["price_in", "Price, a million tokens sent"], ["price_out", "Price, a million tokens received"], ["budget_month", "Budget for a month"]] as const).map(([key, label]) => <Field key={key} label={label} hint={key === "budget_month" ? "0: no limit" : undefined}>{(id) => <input id={id} type="number" min={0} step="any" value={draft[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} />}</Field>)}</div>
+        </div></details>
+        {!draft.is_local && provider && <p className="hint">A change of the address, the model, its version or the region ends the approval.</p>}
         <label className="check"><input type="checkbox" checked={draft.json_mode} onChange={(e) => set({ json_mode: e.target.checked })} />The server knows the JSON format option</label>
         <label className="check"><input type="checkbox" checked={draft.is_enabled} onChange={(e) => set({ is_enabled: e.target.checked })} />Use this provider</label>
         <ErrorNote error={save.error ?? remove.error} />
@@ -87,7 +99,33 @@ function ProviderDialog({ provider, onClose }: { provider: Provider | null; onCl
   );
 }
 
+const PURPOSES = ["search", "summary", "investigation", "assistant", "workflow"];
+const SEES = [{ value: "question", label: "Only questions" }, { value: "aggregates", label: "Questions and small totals" }, { value: "alerts", label: "Also summaries of alerts and cases" }, { value: "events", label: "Also fields of single events" }];
+
+function Approval({ provider, onClose }: { provider: Provider; onClose: () => void }) {
+  return (
+    <FormDialog title={`Approve ${provider.name}`} onClose={onClose} submit="Approve" keys={["ai", "assistant-info"]} initial={{ purposes: provider.purposes?.length ? provider.purposes : PURPOSES, data_class: provider.data_class || "question", training: "unknown" }}
+      fields={[{ name: "data_class", label: "What it may see", kind: "select", options: SEES, hint: "The policy can allow less, never more." }, { name: "purposes", label: "For", kind: "lines", required: true, hint: PURPOSES.join(", ") }, { name: "until", label: "Until (UTC)", kind: "time", required: true, hint: "At most a year" },
+        { name: "training", label: "Does the provider train with your data?", kind: "select", options: [{ value: "no", label: "No, the contract says so" }, { value: "yes", label: "Yes" }, { value: "unknown", label: "Not known" }] }, { name: "retention_days", label: "The provider keeps the data for days", kind: "number", min: 0 }, { name: "region", label: "Region in the contract" }, { name: "reference", label: "Contract or assessment" }]}
+      save={({ data_class, purposes, until, ...terms }) => api.post(`/ai/providers/${provider.id ?? ""}/approve`, { data_class, purposes, until, terms })}>
+      <p>{provider.model} at {provider.base_url || KIND[provider.kind]} gets data of this tenant. OriSOC cannot check the contract: read it, then approve.</p>
+    </FormDialog>
+  );
+}
+
+function ApprovalState({ provider: p, onApprove }: { provider: Provider; onApprove: () => void }) {
+  const [now] = useState(() => Date.now());
+  if (p.is_local || !p.id) return <span className="sub">{p.is_local ? "Needs no approval" : "Approved by the settings of the server"}</span>;
+  const isOpen = p.approved_by && p.approved_until && Date.parse(p.approved_until) > now;
+  return (
+    <div className="actions">
+      {isOpen ? <><span className="sub">Approved by {p.approved_by} until {formatDateTime(p.approved_until ?? "")}</span><StepButton label="Take back" keys={["ai"]} work={() => api.post(`/ai/providers/${p.id ?? ""}/revoke`)} /></> : <><Status kind="warn">{p.approved_by ? "Approval is over" : "Not approved"}</Status><button type="button" onClick={onApprove}>Approve</button></>}
+    </div>
+  );
+}
+
 function Providers() {
+  const [approve, setApprove] = useState<Provider | null>(null);
   const canEdit = useCan("tenants:manage");
   const client = useQueryClient();
   const [open, setOpen] = useState<Provider | "new" | null>(null);
@@ -104,13 +142,14 @@ function Providers() {
         <p className="hint inset">Asked in this order. When one fails, the next one is asked, and when none answers, fixed rules write the answer.</p>
         <ErrorNote error={list.error ?? test.error} />
         {list.isPending && <Loading />}
-        {list.data && <Rows head={["Order", "Name", "Model", "Runs", "State", ""]} numeric={[0]} empty="No provider yet. Fixed rules do all the work."
+        {list.data && <Rows head={["Order", "Name", "Model", "Runs", "State", "Approval", ""]} numeric={[0]} empty="No provider yet. Fixed rules do all the work."
           rows={list.data.map((p) => ({ key: p.name, cells: [
             p.priority,
             canEdit && p.id ? <button key="n" type="button" className="link" onClick={() => setOpen(p)}>{p.name}</button> : <>{p.name}{!p.id && <span className="sub">From the settings of the server</span>}</>,
             <>{p.model}<span className="sub">{p.base_url || KIND[p.kind]}</span></>,
             p.is_local ? "Inside the organization" : "Hosted",
             <>{!p.is_enabled ? <Status kind="idle">Off</Status> : p.last_error ? <Status kind="bad">Failed</Status> : <Status kind="good">On</Status>}{p.last_error && <span className="sub wrap-text">{p.last_error}</span>}</>,
+            <ApprovalState key="a" provider={p} onApprove={() => setApprove(p)} />,
             canEdit && <button key="t" type="button" className="link" disabled={test.isPending} onClick={() => test.mutate(p)}>{test.isPending && tested === p.name ? "Testing" : "Test"}</button>,
           ] }))} />}
         {test.data && <p className="inset inset-bottom" role="status"><Status kind={test.data.ok ? "good" : "bad"}>{tested}: {test.data.message}</Status></p>}
@@ -120,6 +159,7 @@ function Providers() {
         {usage.data && <Rows head={["Provider", "Model", "Requests", "Failed", "Tokens sent", "Tokens received", "Average time"]} numeric={[2, 3, 4, 5, 6]} empty="No requests yet."
           rows={usage.data.providers.map((u) => ({ key: u.provider + u.model, cells: [u.provider, u.model, u.requests, u.failed, u.tokens_in, u.tokens_out, `${formatNumber(u.average_ms / 1000)} s`] }))} />}
       </Panel>
+      {approve && <Approval provider={approve} onClose={() => setApprove(null)} />}
       {open && <ProviderDialog provider={open === "new" ? null : open} onClose={() => setOpen(null)} />}
     </>
   );
@@ -134,9 +174,9 @@ function PolicyForm({ policy }: { policy: Policy }) {
   const set = (change: Partial<Policy>) => setDraft({ ...draft, ...change });
   const save = useMutation({
     mutationFn: () => {
-      const { use_models, allow_external, share_aggregates, share_alerts, share_events, share_free_text, hide_names, max_requests_per_hour, max_tokens_per_day, keep_log_days, keep_conversations_days } = draft;
+      const { use_models, allow_external, share_aggregates, share_alerts, share_events, share_free_text, hide_names, max_requests_per_hour, max_tokens_per_day, keep_log_days, keep_conversations_days, max_cost_per_month, keep_texts } = draft;
       return api.put<Policy>("/ai/policy", {
-        use_models, allow_external, share_aggregates, share_alerts, share_events, share_free_text, hide_names, max_requests_per_hour, max_tokens_per_day, keep_log_days, keep_conversations_days,
+        use_models, allow_external, share_aggregates, share_alerts, share_events, share_free_text, hide_names, max_requests_per_hour, max_tokens_per_day, keep_log_days, keep_conversations_days, max_cost_per_month, keep_texts,
         protected_words: words.split("\n").map((w) => w.trim()).filter(Boolean),
         hidden_fields: fields.split(/[\s,]+/).filter(Boolean), patterns: patterns.split("\n").map((p) => p.trim()).filter(Boolean),
       });
@@ -176,6 +216,8 @@ function PolicyForm({ policy }: { policy: Policy }) {
         <div className="form-row">
           {number("max_requests_per_hour", "Requests in an hour", 0, 100000, "0 is no limit")}
           {number("max_tokens_per_day", "Tokens in a day", 0, 1000000000, "0 is no limit")}
+          <Field label="Cost in a month" hint="0 is no limit">{(id) => <input id={id} type="number" min={0} step="any" value={draft.max_cost_per_month ?? 0} onChange={(e) => set({ max_cost_per_month: Number(e.target.value) })} />}</Field>
+          <Field label="Keep the texts of requests">{(id) => <select id={id} value={draft.keep_texts ?? "hosted"} onChange={(e) => set({ keep_texts: e.target.value as Policy["keep_texts"] })}><option value="hosted">Of hosted models</option><option value="always">Of all models</option><option value="never">Never</option></select>}</Field>
           {number("keep_log_days", "Keep the log, days", 1, 3650)}
           {number("keep_conversations_days", "Keep conversations, days", 1, 3650)}
         </div>
@@ -216,6 +258,7 @@ function Log() {
       {list.data && <Pager total={list.data.total} page={page} size={50} noun="request" onPage={setPage} />}
       {open !== null && entry.data && (
         <Dialog side title={`${entry.data.purpose}, ${formatMoment(entry.data.ts)}`} onClose={() => setOpen(null)}>
+          <p className="hint">{[entry.data.decision, entry.data.revision && `version ${entry.data.revision}`, entry.data.failure && `failure: ${entry.data.failure}`, entry.data.cost && Number(entry.data.cost) > 0 && `cost ${Number(entry.data.cost).toFixed(4)}`, entry.data.evidence?.length && `evidence ${entry.data.evidence.join(", ")}`].filter(Boolean).join(". ")}</p>
           <h3>Sent</h3>
           <pre className="wrap">{readable(entry.data.request)}</pre>
           <h3>Received</h3>

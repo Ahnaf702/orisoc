@@ -11,6 +11,7 @@ before the connection broke is not stored twice.
 import asyncio
 import contextlib
 import gzip
+import ipaddress
 import json
 import logging
 import re
@@ -21,6 +22,7 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -133,6 +135,11 @@ class Collector:
         self.flows = FlowDecoder()
         self.spool = Spool(settings.spool_dir, settings.spool_max_bytes)
         self.buffer: list[Incoming] = []
+        self.first: list[Incoming] = []  # events that go before the others
+        self.priority = [ipaddress.ip_network(n.strip(), strict=False)
+                         for n in settings.collector_priority_senders.split(",") if n.strip()]  # fmt: skip
+        self._is_first: dict[str, bool] = {}
+        self.left_out: Counter[str] = Counter()  # events by sender that there was no room for
         self.stats: Counter[str] = Counter()
         self.database_ok = False
         self._ready = asyncio.Event()  # a full batch is waiting
@@ -145,6 +152,29 @@ class Collector:
 
     # --- receiving ---
 
+    def goes_first(self, sender: str) -> bool:
+        if not self.priority:
+            return False
+        known = self._is_first.get(sender)
+        if known is None:
+            try:
+                address = ipaddress.ip_address(sender)
+                known = any(address.version == n.version and address in n for n in self.priority)
+            except ValueError:
+                known = False
+            if len(self._is_first) > 50_000:
+                self._is_first.clear()
+            self._is_first[sender] = known
+        return known
+
+    def _leave_out(self, sender: str, count: int = 1) -> None:
+        """Every event that is lost is counted, with who sent it."""
+        self.stats["dropped"] += count
+        if sender in self.left_out or len(self.left_out) < 1000:
+            self.left_out[sender] += count
+        else:
+            self.left_out["others"] += count
+
     def receive(self, message: str | dict[str, Any], sender: str) -> None:
         self.stats["received"] += 1
         if (not self.settings.collector_accept_unknown and not self.tenants.is_known(sender)
@@ -155,13 +185,18 @@ class Collector:
         if limit and not limit.allow():
             self.stats["over_limit"] += 1
             return
-        if len(self.buffer) >= self.settings.collector_max_buffer:
-            self.stats["dropped"] += 1
+        waiting, most = len(self.buffer) + len(self.first), self.settings.collector_max_buffer
+        is_first = self.goes_first(sender)
+        # With senders that go first, the last tenth of the room is for them.
+        if waiting >= (most if is_first or not self.priority else most * 0.9):
+            self._leave_out(sender)
             return
-        self.buffer.append(Incoming(message, datetime.now(UTC), sender))
-        if len(self.buffer) >= self.settings.collector_batch_rows:
+        (self.first if is_first else self.buffer).append(
+            Incoming(message, datetime.now(UTC), sender)
+        )
+        if waiting + 1 >= self.settings.collector_batch_rows:
             self._ready.set()
-        if len(self.buffer) >= self.settings.collector_max_buffer * 0.8:
+        if waiting + 1 >= most * 0.8:
             self._room.clear()  # TCP senders wait; UDP has no way to be told
 
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -174,7 +209,8 @@ class Collector:
         framer = Framer()
         try:
             while not self._stop.is_set():
-                await self._room.wait()
+                if not self.goes_first(sender):
+                    await self._room.wait()
                 chunk = await asyncio.wait_for(reader.read(65_536), IDLE_SECONDS)
                 if not chunk:
                     break
@@ -213,9 +249,15 @@ class Collector:
             except AppError as exc:
                 self.database_ok = False
                 logger.warning("batch_spooled", extra={"events": len(items), "reason": exc.code})
-        if not self.spool.write(batch_id, items):
-            self.stats["dropped"] += len(items)
+        if not self.spool.write(batch_id, [self._cleaned(i) for i in items]):
+            for sender, count in Counter(i.sender for i in items).items():
+                self._leave_out(sender, count)
             logger.error("spool_full", extra={"events": len(items)})
+
+    def _cleaned(self, item: Incoming) -> Incoming:
+        """What must not be stored must not wait on the disk either."""
+        runtime = self.tenants.runtimes.get(self.tenants.tenant_of(item.sender), self.runtime)
+        return replace(item, payload=runtime.pipeline.protector.clean(item.payload))
 
     def _drain(self) -> None:
         for path in self.spool.files():
@@ -235,17 +277,20 @@ class Collector:
             logger.info("spool_sent", extra={"events": len(items)})
 
     async def _flush_loop(self) -> None:
-        while not (self._stop.is_set() and not self.buffer):
+        while not (self._stop.is_set() and not self.buffer and not self.first):
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._ready.wait(), self.settings.collector_flush_seconds)
             self._ready.clear()
-            while self.buffer:
+            while self.buffer or self.first:
                 rows = self.settings.collector_batch_rows
-                items, self.buffer = self.buffer[:rows], self.buffer[rows:]
-                if len(self.buffer) < self.settings.collector_max_buffer * 0.5:
+                items, self.first = self.first[:rows], self.first[rows:]
+                if len(items) < rows:
+                    more = rows - len(items)
+                    items, self.buffer = items + self.buffer[:more], self.buffer[more:]
+                if len(self.buffer) + len(self.first) < self.settings.collector_max_buffer * 0.5:
                     self._room.set()
                 await asyncio.to_thread(self._store_or_spool, items)
-                if len(self.buffer) < rows and not self._stop.is_set():
+                if len(self.buffer) + len(self.first) < rows and not self._stop.is_set():
                     break
 
     async def _drain_loop(self) -> None:
@@ -269,7 +314,8 @@ class Collector:
 
     def _heartbeat(self, rate: float) -> None:
         stats: dict[str, Any] = {
-            **self.stats, "events_per_second": round(rate, 1), "buffered": len(self.buffer),
+            **self.stats, "events_per_second": round(rate, 1), "buffered": len(self.buffer) + len(self.first),
+            "left_out": dict(self.left_out.most_common(20)),
             "spooled_batches": len(self.spool.files()), "connections": self._connections,
             "sources": sum(r.pipeline.source_count for r in self.tenants.runtimes.values()),
             "indicators": len(self.runtime.pipeline.indicators),

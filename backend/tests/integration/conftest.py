@@ -82,6 +82,7 @@ def settings(admin: Client) -> Settings:
         app_env="test", jwt_secret="integration-test-secret-integration", seed_demo_users=True,
         demo_password=PASSWORD, login_max_failures=3, ai_requests_per_minute=1000, max_json_events=100,
         credentials_key="integration-key-integration-key-1234",
+        data_token_key="integration-token-key-integration-1234",
         max_upload_bytes=1024 * 1024, ingest_chunk_rows=1000, log_level="WARNING",
         max_log_body_bytes=200_000, intel_internal_domains="corp.example", **ACCOUNTS,
     )  # fmt: skip

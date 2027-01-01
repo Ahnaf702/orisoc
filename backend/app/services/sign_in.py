@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
+from cryptography.x509 import load_pem_x509_certificate
 from psycopg.types.json import Json
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -24,6 +25,7 @@ from app.core.errors import (
     NotFoundError,
 )
 from app.core.postgres import Pool, Postgres
+from app.services.access import AccessService, engagement_end
 from app.services.users import PERMISSIONS, Email, Permission, Role, StoredUser, User, UserService
 
 # Whoever has one of these can change what others see, or what OriSOC does.
@@ -73,6 +75,65 @@ class SsoSettings(BaseModel):
         return value
 
 
+class DirectorySettings(BaseModel):
+    """A directory that is asked over LDAP."""
+
+    model_config = ConfigDict(extra="forbid")
+    is_enabled: bool = False
+    name: str = Field(default="Company directory", min_length=1, max_length=60)
+    address: str = Field(
+        default="", max_length=300, pattern=r"^(ldaps?://[A-Za-z0-9.-]+(:\d{1,5})?)?$"
+    )
+    start_tls: bool = False  # for ldap://
+    ca_file: str = Field(
+        default="", max_length=100, pattern=r"^([A-Za-z0-9][A-Za-z0-9_.-]*)?$"
+    )  # in certs/
+    bind_dn: str = Field(default="", max_length=500)  # an account that may only read
+    credential: str = Field(default="", max_length=100)
+    base_dn: str = Field(default="", max_length=500)
+    user_filter: str = Field(default="(&(objectClass=person)(mail={login}))", max_length=500)
+    subject_attribute: str = Field(default="entryUUID", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,60}$")
+    email_attribute: str = Field(default="mail", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,60}$")
+    name_attribute: str = Field(default="cn", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,60}$")
+    group_attribute: str = Field(default="memberOf", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,60}$")
+    roles: list[GroupRole] = Field(default_factory=list, max_length=100)
+    create_users: bool = False
+
+    @field_validator("user_filter")
+    @classmethod
+    def _filter(cls, value: str) -> str:
+        if value.count("{login}") < 1 or value.count("(") != value.count(")"):
+            raise ValueError("needs {login}, and a closing bracket for each one that opens")
+        return value
+
+
+class SamlSettings(BaseModel):
+    """An identity provider that speaks SAML 2.0."""
+
+    model_config = ConfigDict(extra="forbid")
+    is_enabled: bool = False
+    name: str = Field(default="Company sign-in", min_length=1, max_length=60)
+    entity_id: str = Field(default="", max_length=500)  # as the provider names itself
+    sign_in_url: str = Field(default="", max_length=1000, pattern=r"^(https://[^\s\"<>]+)?$")
+    certificate: str = Field(default="", max_length=20_000)  # PEM. Public, and the anchor of trust
+    email_attribute: str = Field(default="email", max_length=300)
+    name_attribute: str = Field(default="displayName", max_length=300)
+    groups_attribute: str = Field(default="groups", max_length=300)
+    second_factor_contexts: list[str] = Field(default_factory=list, max_length=20)
+    roles: list[GroupRole] = Field(default_factory=list, max_length=100)
+    create_users: bool = False
+
+    @field_validator("certificate")
+    @classmethod
+    def _certificate(cls, value: str) -> str:
+        if value.strip():
+            try:
+                load_pem_x509_certificate(value.strip().encode())
+            except ValueError as exc:
+                raise ValueError("is not a certificate in PEM format") from exc
+        return value
+
+
 class AuthPolicyInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     second_factor: Literal["optional", "privileged", "everyone"] = "optional"
@@ -82,6 +143,8 @@ class AuthPolicyInput(BaseModel):
     # Changes of accounts, policies and approvals need a proof of identity that is this fresh.
     proof_minutes: int = Field(default=0, ge=0, le=480)
     sso: SsoSettings = Field(default_factory=SsoSettings)
+    directory: DirectorySettings = Field(default_factory=DirectorySettings)
+    saml: SamlSettings = Field(default_factory=SamlSettings)
 
 
 class AuthPolicy(AuthPolicyInput):
@@ -104,6 +167,8 @@ class SessionInfo(BaseModel):
 
 class TokenInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    owner: str = Field(default="", max_length=254)  # who answers for it. Empty: who makes it
+    purpose: str = Field(default="", max_length=300)
     name: Annotated[
         str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9][\w .-]{1,59}$")
     ]
@@ -120,6 +185,9 @@ class ApiToken(BaseModel):
     expires_at: datetime
     last_used: datetime | None
     revoked_at: datetime | None
+    owner: str = ""
+    purpose: str = ""
+    reviewed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +202,7 @@ class SignedIn:
     proven_at: datetime | None = None
     must_enroll: bool = False  # nothing else is allowed before a second factor is set up
     proof_minutes: int = 0
+    elevated_until: datetime | None = None  # until when some of the rights count
 
     def needs_proof(self) -> bool:
         if not self.proof_minutes or self.method == "token":
@@ -147,6 +216,9 @@ class _Cache:
     policies: dict[str, tuple[float, AuthPolicy]] = field(default_factory=dict)
     sessions: dict[str, tuple[float, dict[str, Any]]] = field(default_factory=dict)
     tokens: dict[str, tuple[float, SignedIn]] = field(default_factory=dict)
+    rights: dict[UUID, tuple[float, frozenset[Permission], datetime | None]] = field(
+        default_factory=dict
+    )
 
 
 def _digest(value: str) -> str:
@@ -195,10 +267,20 @@ class SignInService:
         sso = data.sso
         if sso.is_enabled and not (sso.issuer and sso.client_id and sso.roles):
             raise BadRequestError("Single sign-on needs an issuer, a client id and a role.")
-        for item in sso.roles:
+        ldap, saml = data.directory, data.saml
+        if ldap.is_enabled and not (ldap.address and ldap.bind_dn and ldap.credential and ldap.base_dn
+                                    and ldap.roles):  # fmt: skip
+            raise BadRequestError("The directory needs an address, an account, a base and a role.")
+        if saml.is_enabled and not (
+            saml.entity_id and saml.sign_in_url and saml.certificate and saml.roles
+        ):
+            raise BadRequestError(
+                "SAML needs the id, the address and the certificate of the provider, and a role."
+            )
+        for item in [*sso.roles, *ldap.roles, *saml.roles]:
             self.users.check_role(item.role, tenant)
         if data.passwords == "emergency":
-            if not sso.is_enabled:
+            if not (sso.is_enabled or saml.is_enabled or ldap.is_enabled):
                 raise BadRequestError("Turn on single sign-on before you limit passwords.")
             admins = {u.email for u in self.users.all(tenant) if u.role == "admin" and u.is_active}
             if not admins & set(data.emergency_accounts):
@@ -258,12 +340,27 @@ class SignInService:
         self._cache.sessions[session] = (time.monotonic(), found)
         return found
 
+    def _rights(self, user: User) -> tuple[frozenset[Permission], datetime | None]:
+        """Those of the role, and more for a time when somebody approved it. An auditor has the
+        rights of the role only while an engagement runs."""
+        cached = self._cache.rights.get(user.id)
+        if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
+            return cached[1], cached[2]
+        pg = self._pg(user.tenant)
+        more, until = AccessService(pg).active(user.id)
+        permissions = self.users.permissions(user) | more
+        if user.role == "auditor":
+            until = engagement_end(pg, user.email)
+            permissions = permissions if until else frozenset()
+        self._cache.rights[user.id] = (time.monotonic(), permissions, until)
+        return permissions, until
+
     def check(self, token: str) -> SignedIn:
         if token.startswith(TOKEN_PREFIX):
             return self._check_token(token)
         user, session = self.users.authenticate_session(token)
         policy = self.policy(user.tenant)
-        permissions = self.users.permissions(user)
+        permissions, elevated_until = self._rights(user)
         state: dict[str, Any] = {"method": "password", "factors": [], "proven_at": None}
         if session:  # a token of version 0.4 has none, and ends within a day
             state = self._session(session, user.tenant, policy.idle_minutes)
@@ -272,6 +369,7 @@ class SignInService:
             user=user, permissions=permissions, session=session, method=state["method"],
             factors=factors, proven_at=state["proven_at"], proof_minutes=policy.proof_minutes,
             must_enroll="second" not in factors and self.needs_factor(user, permissions),
+            elevated_until=elevated_until,
         )  # fmt: skip
 
     def proven(self, who: SignedIn, *, second: bool = False) -> None:
@@ -300,6 +398,18 @@ class SignInService:
         self._cache.sessions.clear()
         return count
 
+    def last_sign_ins(self, tenant: str) -> dict[UUID, datetime]:
+        rows = self._pg(tenant).all(
+            "SELECT user_id, max(last_seen) AS at FROM sessions GROUP BY user_id"
+        )
+        return {r["user_id"]: r["at"] for r in rows}
+
+    def with_factor(self, tenant: str) -> set[UUID]:
+        rows = self._pg(tenant).all(
+            "SELECT user_id FROM user_factors WHERE confirmed_at IS NOT NULL"
+        )
+        return {r["user_id"] for r in rows}
+
     def clean_up(self, tenant: str) -> None:
         pg = self._pg(tenant)
         pg.run("DELETE FROM sessions WHERE expires_at < now() - interval '30 days'")
@@ -318,10 +428,19 @@ class SignInService:
             raise BadRequestError(f"{human[0]} is a decision for people, so no token can have it.")
         value = f"{TOKEN_PREFIX}{tenant}.{secrets.token_urlsafe(32)}"
         row = self._pg(tenant).one(
-            "INSERT INTO api_tokens (name, hash, permissions, created_by, expires_at) "
-            "VALUES (%s, %s, %s, %s, now() + make_interval(days => %s)) RETURNING id, name, "
-            "permissions, created_by, created_at, expires_at, last_used, revoked_at",
-            [data.name, _digest(value), sorted(wanted), actor.email, data.days],
+            "INSERT INTO api_tokens (name, hash, permissions, created_by, expires_at, owner, purpose) "
+            "VALUES (%s, %s, %s, %s, now() + make_interval(days => %s), %s, %s) RETURNING id, name, "
+            "permissions, created_by, created_at, expires_at, last_used, revoked_at, owner, purpose, "
+            "reviewed_at",
+            [
+                data.name,
+                _digest(value),
+                sorted(wanted),
+                actor.email,
+                data.days,
+                data.owner or actor.email,
+                data.purpose,
+            ],
         )
         if row is None:
             raise ConflictError("The token could not be stored.")
@@ -330,7 +449,7 @@ class SignInService:
     def tokens(self, tenant: str) -> list[ApiToken]:
         rows = self._pg(tenant).all(
             "SELECT id, name, permissions, created_by, created_at, expires_at, last_used, "
-            "revoked_at FROM api_tokens ORDER BY revoked_at IS NOT NULL, lower(name)"
+            "revoked_at, owner, purpose, reviewed_at FROM api_tokens ORDER BY revoked_at IS NOT NULL, lower(name)"
         )
         return [ApiToken(**r) for r in rows]
 

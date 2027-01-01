@@ -481,6 +481,14 @@ def test_rules_in_clickhouse(services: Services, rule: LibraryRule) -> None:
             name = f"rule-test-{uuid4()}"
             rows = []
             for event in events:
+                for listed in event.get("_lists", []):
+                    services.db.insert(
+                        f"{services.db.app}.list_entries",
+                        [[listed, event["user"].lower(), now - timedelta(days=200), now + timedelta(days=1), "test",
+                          "", False, 1]],
+                        ["list", "value", "added_at", "expires_at", "origin", "note", "is_deleted", "version"],
+                    )  # fmt: skip
+                event = {k: v for k, v in event.items() if k != "_lists"}
                 row = {**{c: _BLANK[c] for c in COLUMNS}, **event, "event_id": uuid4(), "received_at": now,
                        "source_name": name, "retention_days": 90}  # fmt: skip
                 rows.append(as_list(row))
@@ -984,7 +992,7 @@ def test_a_repeated_round_stores_nothing_twice(
 def test_input_api(client: TestClient, as_admin: Headers, as_analyst: Headers) -> None:
     kinds = {k["kind"] for k in client.get(f"{API}/inputs/catalog", headers=as_analyst).json()}
     assert kinds == set(INPUTS)
-    assert len(kinds) == 13
+    assert len(kinds) == 14
     body = {
         "name": "Queue",
         "kind": "kafka",

@@ -10,8 +10,9 @@ from app.ai.assistant import AskRequest, AskResponse
 from app.ai.soc.model import Answer, Subject
 from app.ai.soc.router import EXAMPLES
 from app.ai.soc.service import Asker, Conversation, Message
+from app.ai.soc.workflows import Decision, Name, Request, StoredDraft
 from app.api.deps import Context, require
-from app.core.errors import AppError, RateLimitedError
+from app.core.errors import AppError, ForbiddenError, RateLimitedError
 from app.services.audit import Outcome
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
@@ -155,3 +156,47 @@ def _ask(context: Context, conversation_id: UUID, question: str, wait: float) ->
         )  # fmt: skip
 
     return context.services.soc_assistant.ask(conversation_id, asker, question, done, wait)
+
+
+# --- workflows -----------------------------------------------------------------------------------
+
+
+@router.get("/workflows")
+def workflows(context: User) -> list[dict[str, Any]]:
+    return context.services.workflows.offered(frozenset(context.permissions))
+
+
+@router.post("/workflows/{name}", status_code=201)
+def start_workflow(context: User, name: Name, data: Request) -> StoredDraft:
+    """Collects the evidence and writes a draft. Nothing else changes."""
+    _limit(context)
+    asker = Asker(context.user.email, frozenset(context.permissions))
+    offered = {w["name"]: w["allowed"] for w in workflows(context)}
+    if not offered[name]:
+        raise ForbiddenError("Your role does not allow everything that this workflow reads.")
+    draft = context.services.workflows.start(name, data, asker)
+    context.audit("assistant.workflow", resource=name, draft=str(draft.id),
+                  written_by=draft.content.written_by, abstained=draft.content.abstained)  # fmt: skip
+    return draft
+
+
+@router.get("/drafts")
+def drafts(context: User) -> list[StoredDraft]:
+    return context.services.workflows.recent(context.user.email)
+
+
+@router.post("/drafts/{draft_id}/decision")
+def decide_draft(context: User, draft_id: UUID, data: Decision) -> StoredDraft:
+    found = context.services.workflows.decide(draft_id, data, context.user.email)
+    context.audit(
+        "assistant.draft", resource=str(draft_id), workflow=found.workflow, status=data.status
+    )
+    return found
+
+
+@router.get("/drafts/quality")
+def draft_quality(
+    context: Annotated[Context, Depends(require("ai:manage"))],
+) -> list[dict[str, Any]]:
+    """What people did with the drafts. This is the measure for a change of the model."""
+    return context.services.workflows.quality()

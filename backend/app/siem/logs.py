@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from app.core.clickhouse import Database
 from app.core.errors import BadRequestError, NotFoundError
 from app.services.semantic import TimeRange, buckets, choose_interval
-from app.siem.query import QueryError, SqlBuilder, parse_query
+from app.siem.query import QueryError, SqlBuilder, column, is_source_field, parse_query
 from app.siem.schema import COLUMNS, FIELDS
 
 LIST_COLUMNS = ["event_id", "timestamp", "source_type", "source_name", "category", "action",
@@ -61,7 +61,7 @@ class LogSearchService:
 
     @staticmethod
     def where(query: str, time_range: TimeRange) -> tuple[str, dict[str, Any]]:
-        sql = SqlBuilder()
+        sql = SqlBuilder(period=(time_range.start, time_range.end))
         kind = "DateTime64(3, 'UTC')"
         try:
             terms = sql.where(parse_query(query))
@@ -109,11 +109,11 @@ class LogSearchService:
     def top_values(
         self, query: str, time_range: TimeRange, field: str, limit: int = 10
     ) -> FieldValues:
-        if field not in FIELDS or not FIELDS[field].groupable:
+        if not (field in FIELDS and FIELDS[field].groupable) and not is_source_field(field):
             raise BadRequestError(f"{field} is not a field that can be counted.")
         where, params = self.where(query, time_range)
         rows = self.db.query(
-            f"SELECT toString(e.{field}) AS v, count() AS n FROM {self.table} WHERE {where} "
+            f"SELECT toString({column(field)}) AS v, count() AS n FROM {self.table} WHERE {where} "
             "AND v NOT IN ('', '0') GROUP BY v ORDER BY n DESC, v LIMIT {limit:UInt32}",
             {**params, "limit": limit},
         ).rows
@@ -135,6 +135,15 @@ class LogSearchService:
         if not rows:
             raise NotFoundError("This event does not exist, or its retention period has passed.")
         return rows[0]
+
+    def extent(self, q: LogQuery) -> tuple[int, set[str]]:
+        """How many events an export has, and from which sources."""
+        where, params = self.where(q.query, q.range)
+        count, sources = self.db.query(
+            f"SELECT count(), groupUniqArray(1000)(e.source_name) FROM {self.table} WHERE {where}",
+            params,
+        ).rows[0]
+        return int(count), set(sources)
 
     def export(self, q: LogQuery, max_rows: int) -> tuple[list[str], Iterator[list[Any]]]:
         where, params = self.where(q.query, q.range)

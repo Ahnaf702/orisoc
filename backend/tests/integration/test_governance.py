@@ -182,7 +182,7 @@ def test_a_package_can_be_checked_and_redacted(
     for line in files["SHA256SUMS"].decode().splitlines():
         digest, name = line.split("  ")
         assert hashlib.sha256(files[name]).hexdigest() == digest
-    assert len(files["SHA256SUMS"].decode().splitlines()) == len(files) - 1
+    assert len(files["SHA256SUMS"].decode().splitlines()) == len(files) - 3
     events = [json.loads(x) for x in files["events.jsonl"].decode().splitlines()]
     assert len(events) == 2
     assert {e["user"] for e in events} == {"olivia.haque"}

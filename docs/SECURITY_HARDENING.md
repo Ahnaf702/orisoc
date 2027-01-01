@@ -173,9 +173,10 @@ instead, and the action still succeeds. The database administrator can alter the
 
 - Everything runs on one server. Whoever has root there can change or delete the logs. If you need logs
   that nobody can change, send a copy to a second system.
-- The second factor is a code from an app. Somebody who copies the web page can still ask for it. Passkeys, which stop
-  that, are not built. Use single sign-on with a provider that has them.
-- Single sign-on was tested with a provider written for the tests, not with a product.
+- A code from an app does not stop somebody who copies the web page and asks for it. [Passkeys](ADMIN_GUIDE.md#passkeys) do. OriSOC
+  cannot require them yet: a password still works for accounts that have both.
+- Single sign-on was tested with providers written for the tests, and the directory with OpenLDAP. No commercial product was connected.
+- Keys are in `.env`. There is no connection to a key service or security module. Encrypt the disk.
 - In a [cluster](HIGH_AVAILABILITY.md), the databases send their copies without encryption. Use an encrypted network.
 - Plugins in `plugins/` run with the rights of the services. Only root of the server can put files there. Read them first.
 - Replaced names and removed secrets are the known names of the tenant, and patterns. A name can still be missed. Free

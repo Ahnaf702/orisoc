@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { api, onProofNeeded } from "../api";
 import { ConfirmButton, Rows } from "../components/soc";
 import { Dialog, ErrorNote, Field, Loading, Panel, Status } from "../components/ui";
+import { FormDialog, StepButton } from "../components/forms";
 import { formatDateTime } from "../format";
+import type { Elevation } from "../governance";
+import { addPasskey, askPasskey, hasPasskeys } from "../passkeys";
 import { useSession } from "../session";
+import { ELEVATION, RIGHTS } from "./governance/shared";
 
 interface AccountData {
   second_factor: { is_on: boolean; recovery_left: number };
@@ -15,6 +19,8 @@ interface AccountData {
   sso: string;
   method: string;
 }
+
+const METHODS: Record<string, string> = { sso: "single sign-on", saml: "single sign-on (SAML)", directory: "the company directory", passkey: "a passkey", password: "password" };
 
 /** Set up a second factor: scan, type a code, keep the recovery codes. */
 export function Enroll({ onDone }: { onDone: () => void }) {
@@ -80,6 +86,7 @@ export function MustEnroll({ onSignOut }: { onSignOut: () => void }) {
 
 /** Asks for the password once more when the server wants a fresh proof. */
 export function ProofDialog() {
+  const { tenant } = useSession();
   const [answer, setAnswer] = useState<((ok: boolean) => void) | null>(null);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -95,14 +102,21 @@ export function ProofDialog() {
     setCode("");
   };
   const prove = useMutation({ mutationFn: () => api.post("/auth/prove", { password, code }), onSuccess: () => finish(true) });
+  const byPasskey = useMutation({ mutationFn: async () => api.post("/auth/prove/passkey", await askPasskey(tenant?.slug ?? "default")), onSuccess: () => finish(true) });
   if (!answer) return null;
-  const isSso = account.data?.method === "sso";
+  const method = account.data?.method;
   return (
     <Dialog title="Is it you?" onClose={() => finish(false)}>
-      {isSso ? (
+      {method === "passkey" ? (
+        <>
+          <p>This change has wide effects, so confirm it with your passkey.</p>
+          <ErrorNote error={byPasskey.error} />
+          <button type="button" className="primary" disabled={byPasskey.isPending} onClick={() => byPasskey.mutate()}>Use the passkey</button>
+        </>
+      ) : method === "sso" || method === "saml" ? (
         <>
           <p>This change needs a fresh sign-in at your identity provider. Your input on this page is lost.</p>
-          <a className="button primary" href="/api/v1/auth/sso/start?again=true">Sign in again</a>
+          <a className="button primary" href={`/api/v1/auth/${method}/start?again=true&tenant=${encodeURIComponent(tenant?.slug ?? "default")}`}>Sign in again</a>
         </>
       ) : (
         <form onSubmit={(e) => {
@@ -134,6 +148,35 @@ function RemoveFactor({ onDone }: { onDone: () => void }) {
       <ErrorNote error={remove.error} />
       <button type="submit" className="danger" disabled={remove.isPending}>Turn off</button>
     </form>
+  );
+}
+
+interface Key { id: string; name: string; created_at: string; last_used: string | null }
+
+function Passkeys({ hasFactor }: { hasFactor: boolean }) {
+  const [add, setAdd] = useState(false);
+  const keys = useQuery({ queryKey: ["passkeys"], queryFn: () => api.get<Key[]>("/auth/passkeys") });
+  return (
+    <Panel title="Passkeys" className="flush" actions={hasPasskeys() && <button type="button" onClick={() => setAdd(true)}>Add a passkey</button>}>
+      <p className="hint inset">A passkey replaces the password and the code. It works only at the address of this OriSOC.</p>
+      <ErrorNote error={keys.error} />
+      {keys.data && <Rows head={["Name", "Added (UTC)", "Last used (UTC)", ""]} empty={hasPasskeys() ? "No passkey yet." : "This browser cannot use passkeys here. They need https."} rows={keys.data.map((k) => ({ key: k.id, cells: [k.name, formatDateTime(k.created_at), k.last_used ? formatDateTime(k.last_used) : "never", <StepButton key="d" label="Remove" keys={["passkeys"]} work={() => api.delete(`/auth/passkeys/${k.id}`)} />] }))} />}
+      {add && <FormDialog title="New passkey" onClose={() => setAdd(false)} submit="Add it" keys={["passkeys"]} fields={[{ name: "name", label: "Name", required: true, hint: "Such as the computer that keeps it" }, { name: "password", label: "Your password", kind: "password", required: true }, ...(hasFactor ? [{ name: "code", label: "Code", required: true }] : [])]} save={(v) => addPasskey(String(v.name), { password: String(v.password), code: String(v.code ?? "") })} />}
+    </Panel>
+  );
+}
+
+function OwnRights() {
+  const [ask, setAsk] = useState(false);
+  const { permissions } = useSession();
+  const mine = useQuery({ queryKey: ["elevations", "mine"], queryFn: () => api.get<Elevation[]>("/access/elevations/mine"), retry: false });
+  if (mine.isError) return null; // a role without an own workplace
+  return (
+    <Panel title="More rights for a time" className="flush" actions={<button type="button" onClick={() => setAsk(true)}>Ask for rights</button>}>
+      <p className="hint inset">Another person decides. The rights end by themselves, and somebody looks at what was done with them.</p>
+      {mine.data && <Rows head={["Rights", "Why", "State", ""]} empty="You have not asked yet." rows={mine.data.map((e) => ({ key: e.id, cells: [e.permissions.join(", "), <>{e.reason}<span className="sub">{e.ticket}</span></>, <><Status kind={ELEVATION[e.status].kind}>{ELEVATION[e.status].label}</Status>{e.status === "active" && e.ends_at && <span className="sub">until {formatDateTime(e.ends_at)} UTC</span>}</>, e.status === "active" && <StepButton key="g" label="Give back" keys={["elevations", "session"]} work={() => api.post(`/access/elevations/${e.id}/give-back`)} />] }))} />}
+      {ask && <FormDialog title="Ask for rights" onClose={() => setAsk(false)} submit="Ask" keys={["elevations"]} initial={{ minutes: 60, permissions: [] }} fields={[{ name: "permissions", label: "Rights", kind: "lines", required: true, hint: `One on each line: ${RIGHTS.filter((r) => !permissions.includes(r)).join(", ") || "you have all of them"}` }, { name: "reason", label: "What you need them for", kind: "area", required: true }, { name: "ticket", label: "Ticket", required: true }, { name: "minutes", label: "For minutes", kind: "number", min: 5, max: 480 }]} save={(v) => api.post("/access/elevations", v)} />}
+    </Panel>
   );
 }
 
@@ -169,12 +212,14 @@ export default function Account() {
               {data.identities.length === 0 ? <p>This account is not connected.</p> : data.identities.map((i) => <p key={i.issuer}><Status kind="good">Connected</Status> {i.email} at {i.issuer}</p>)}
             </Panel>
           )}
+          <Passkeys hasFactor={data.second_factor.is_on} />
+          <OwnRights />
           <Panel title="Where you are signed in" className="flush">
             <ErrorNote error={end.error} />
             <Rows head={["Last seen (UTC)", "Address", "Browser", "Signed in with", ""]} empty="No sessions"
               rows={data.sessions.map((s) => ({ key: s.id, cells: [
                 formatDateTime(s.last_seen), s.ip, <span key="a" className="browser" title={s.agent}>{s.agent}</span>,
-                `${s.method === "sso" ? "single sign-on" : "password"}${s.factors.includes("second") ? ", second factor" : ""}`,
+                `${METHODS[s.method] ?? s.method}${s.factors.includes("second") ? ", second factor" : ""}`,
                 s.is_current ? "This one" : <ConfirmButton key="e" label="End" confirm="End this session" busy={end.isPending} onConfirm={() => end.mutate(s.id)} />,
               ] }))} />
           </Panel>

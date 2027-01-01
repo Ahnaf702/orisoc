@@ -81,6 +81,10 @@ class ServiceSettings(ClickHouseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     instance_name: str = Field(default="", max_length=60)  # when several run
     siem_retention_days: int = Field(default=90, ge=1, le=3650)
+    # Turns references of payments, accounts and customers into tokens before they are stored.
+    data_token_key: SecretStr = SecretStr("")
+    # Also look for card numbers in the lines of every other source.
+    mask_card_numbers: bool = False
 
 
 class CollectorSettings(ServiceSettings):
@@ -102,6 +106,9 @@ class CollectorSettings(ServiceSettings):
     collector_batch_rows: int = Field(default=5000, ge=1, le=50_000)
     collector_flush_seconds: float = Field(default=1.0, gt=0, le=60)
     collector_max_buffer: int = Field(default=100_000, ge=1000)
+    # Addresses and networks whose events go first when more arrives than can be stored, such as
+    # payment systems and domain controllers. Events of the others are left out before theirs.
+    collector_priority_senders: str = Field(default="", max_length=10_000)
     collector_max_connections: int = Field(default=1000, ge=1)
     spool_dir: Path = Path("/var/lib/orisoc/spool")
     spool_max_bytes: int = Field(default=1_000_000_000, ge=0)

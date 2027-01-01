@@ -3,6 +3,7 @@ databases. The models are HTTP servers that this test plays."""
 
 import json
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -68,13 +69,27 @@ def demo(client: TestClient, as_admin: Headers, services: Services) -> list[Any]
     return Worker(services.settings, services.db, services.pg).tick()
 
 
-def add(client: TestClient, headers: Headers, name: str, **values: Any) -> dict[str, Any]:
-    body = {"name": name, "kind": "openai_compatible", "base_url": f"http://{name}.test/v1",
+def add(
+    client: TestClient, headers: Headers, name: str, *, approve: bool = True, **values: Any
+) -> dict[str, Any]:  # fmt: skip
+    scheme = "http" if values.get("is_local") else "https"
+    body = {"name": name, "kind": "openai_compatible", "base_url": f"{scheme}://{name}.test/v1",
             "model": "m1", "retries": 0, **values}  # fmt: skip
     created = client.post(f"{API}/ai/providers", headers=headers, json=body)
     assert created.status_code == 201, created.text
     found: dict[str, Any] = created.json()
+    if approve and not values.get("is_local"):
+        allowed = client.post(
+            f"{API}/ai/providers/{found['id']}/approve", headers=headers, json=approval()
+        )
+        assert allowed.status_code == 200, allowed.text
     return found
+
+
+def approval(**values: Any) -> dict[str, Any]:
+    until = (datetime.now(UTC) + timedelta(days=30)).isoformat()
+    return {"data_class": "events", "until": until, "terms": {"training": "no", "reference": "C-1"},
+            "purposes": ["search", "summary", "investigation", "assistant", "workflow"], **values}  # fmt: skip
 
 
 def policy(client: TestClient, headers: Headers, **values: Any) -> None:

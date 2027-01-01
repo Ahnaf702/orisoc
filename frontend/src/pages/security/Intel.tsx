@@ -13,6 +13,7 @@ interface ImportResult {
   added: number;
   rejected: string[];
 }
+import { Sharing } from "../governance/Sharing";
 
 function Lookup() {
   const [value, setValue] = useState("");
@@ -205,6 +206,7 @@ export default function Intel() {
       <header className="page-head"><h1>Threat intelligence</h1></header>
       <div className="columns"><Lookup /><Services /></div>
       <Indicators />
+      <Sharing />
     </>
   );
 }

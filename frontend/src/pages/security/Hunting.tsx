@@ -12,15 +12,16 @@ import { counted, formatMoment, formatNumber, presetRange } from "../../format";
 import { fieldQuery, logLink, quote, type LogField, type LogPage, type Severity } from "../../security";
 import type { Cluster } from "../../ops";
 import { useCan } from "../../session";
+import { Join } from "../governance/Notebooks";
 import { buildQuery, type Analysis, type SavedSearch, type Template, type Term } from "../../soc";
 import type { Preset, TimeRange } from "../../types";
 
-type View = "events" | "timeline" | "connections" | "windows" | "statistics" | "clusters" | "subject" | "report";
+type View = "events" | "timeline" | "connections" | "windows" | "statistics" | "clusters" | "subject" | "report" | "join";
 const VIEWS: { value: View; label: string }[] = [
   { value: "events", label: "Events" }, { value: "timeline", label: "Timeline" },
   { value: "connections", label: "Connections" }, { value: "windows", label: "Busiest periods" },
   { value: "statistics", label: "Rare and common" }, { value: "clusters", label: "Similar events" },
-  { value: "subject", label: "One subject" }, { value: "report", label: "Text of a report" },
+  { value: "subject", label: "One subject" }, { value: "report", label: "Text of a report" }, { value: "join", label: "Two searches" },
 ];
 interface Hunt {
   query: string;
@@ -456,6 +457,7 @@ export default function Hunting() {
           {view === "clusters" && <Clusters hunt={hunt} />}
           {view === "subject" && <Subject />}
           {view === "report" && <FromReport />}
+          {view === "join" && <Join range={hunt.range} />}
         </div>
         <Library hunt={hunt} onUse={(query) => (query.includes("...") ? setDraft(query) : run(query))} />
       </div>

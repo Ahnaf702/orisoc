@@ -67,6 +67,9 @@ See the [deployment guide](DEPLOYMENT_GUIDE.md#cold-storage).
 | `INPUT_SECRETS_DIR` | ./secrets | A folder per tenant, with a file for each password that an [input](CONNECTOR_CATALOG.md#inputs) uses |
 | `IMPORT_DIR` | ./import | A folder per tenant, with files that the input "Files in a folder" reads |
 | `CREDENTIALS_KEY` | made by init-env.sh | Encrypts passwords and tokens that were typed in the console, for inputs, webhooks and AI providers. Keep a copy outside the server: with another key, they have to be typed again. It is not in the database, and not in a backup unless `orisoc_backup_settings` is on. |
+| `DATA_TOKEN_KEY` | made by init-env.sh | Turns references of payments, accounts, cards and customers into tokens before they are stored, see [BANKING_GUIDE.md](BANKING_GUIDE.md). All servers need the same key. With another key, new tokens do not match old ones. Without one, the references are removed. |
+| `MASK_CARD_NUMBERS` | false | true looks for card numbers in every log source and stores a token with the last four digits. Payment sources are always cleaned. |
+| `COLLECTOR_PRIORITY_SENDERS` | empty | Addresses and networks, separated by commas, whose events go first when more arrives than can be stored |
 | `PLUGINS_DIR` | ./plugins | Python files with [connectors or formats of your own](NORMALIZER_GUIDE.md#plugins). Only the administrator of the server can put files there. |
 | `CERTS_DIR` | ./certs | Folder that the containers see as `/certs` |
 | `SYSLOG_TLS_CERT`, `SYSLOG_TLS_KEY` | empty | TLS starts when both are set |

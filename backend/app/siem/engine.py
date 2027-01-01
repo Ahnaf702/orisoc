@@ -23,8 +23,9 @@ from app.siem.alerts import ENTITY_FIELDS, OPEN, Alert, AlertService, Evidence
 from app.siem.detections import Absence, FirstSeen, Rule, RuleService, Threshold
 from app.siem.detections import Sequence as SequenceLogic
 from app.siem.matcher import compile_terms
-from app.siem.query import SqlBuilder, field_query, parse_query
+from app.siem.query import SqlBuilder, column, field_query, parse_query
 from app.siem.risk import alert_risk
+from app.siem.schema import FIELDS
 
 if TYPE_CHECKING:
     from app.siem.assets import AssetService
@@ -179,6 +180,13 @@ def merge_episodes(episodes: Iterable[Episode], gap: timedelta) -> list[Episode]
     return [e for group in merged.values() for e in group]
 
 
+def _total(name: str) -> str:
+    """The sum of a field. What is no number counts as nothing."""
+    if name in FIELDS:
+        return f"sum(e.{name})"
+    return f"toUInt64(sum(greatest(toFloat64OrZero({column(name)}), 0)))"
+
+
 # --- queries ---------------------------------------------------------------------------------
 
 
@@ -206,17 +214,19 @@ class Evaluator:
         return f"e.timestamp >= {sql.bind(start, kind)} AND e.timestamp <= {sql.bind(end, kind)}"
 
     def _threshold(self, t: Threshold, start: datetime, end: datetime) -> list[Episode]:
-        sql = SqlBuilder()
+        sql = SqlBuilder(period=(start, end))
         window = timedelta(minutes=t.window_minutes)
         where = [self._range(sql, start, end), sql.where(parse_query(t.query))]
-        where += [f"toString(e.{g}) NOT IN ('', '0')" for g in t.group_by]
+        where += [f"toString({column(g)}) NOT IN ('', '0')" for g in t.group_by]
         clause = " AND ".join(where)
-        keys = ", ".join(f"toString(e.{g})" for g in t.group_by) or "''"
-        filled = f"toString(e.{t.field}), toString(e.{t.field}) NOT IN ('', '0')"
-        total = {
-            "count": "count()", "sum": f"sum(e.{t.field})", "distinct": f"uniqExactIf({filled})",
-        }[t.metric]  # fmt: skip
-        amount = f"sum(e.{t.field})" if t.metric == "sum" else "0"
+        keys = ", ".join(f"toString({column(g)})" for g in t.group_by) or "''"
+        filled, total = "", "count()"
+        if t.metric == "sum":
+            total = _total(t.field)
+        elif t.metric == "distinct":
+            filled = f"toString({column(t.field)}), toString({column(t.field)}) NOT IN ('', '0')"
+            total = f"uniqExactIf({filled})"
+        amount = total if t.metric == "sum" else "0"
         values = (
             f"groupUniqArrayIf({MAX_DISTINCT})({filled})"
             if t.metric == "distinct"
@@ -250,22 +260,22 @@ class Evaluator:
         return episodes
 
     def _sequence(self, s: SequenceLogic, start: datetime, end: datetime) -> list[Episode]:
-        sql = SqlBuilder()
+        sql = SqlBuilder(period=(start, end))
         period = self._range(sql, start, end)
         conditions = [
             f"{period} AND {sql.where(parse_query(step.query))} "
-            f"AND toString(e.{step.by}) NOT IN ('', '0')"
+            f"AND toString({column(step.by)}) NOT IN ('', '0')"
             for step in s.steps
         ]
         # Only values that reach every step are worth fetching.
         candidates = " INTERSECT ".join(
-            f"SELECT toString(e.{step.by}) FROM {self.table} WHERE {condition} "
-            f"GROUP BY toString(e.{step.by}) HAVING count() >= {step.count}"
+            f"SELECT toString({column(step.by)}) FROM {self.table} WHERE {condition} "
+            f"GROUP BY toString({column(step.by)}) HAVING count() >= {step.count}"
             for step, condition in zip(s.steps, conditions, strict=True)
         )
         rows = self.db.query(
             " UNION ALL ".join(
-                f"SELECT toString(e.{step.by}) AS k, {index} AS step, min(e.timestamp) AS a, "
+                f"SELECT toString({column(step.by)}) AS k, {index} AS step, min(e.timestamp) AS a, "
                 f"max(e.timestamp) AS b, count() AS n FROM {self.table} WHERE {condition} "
                 f"AND k IN ({candidates}) "
                 "GROUP BY k, toStartOfInterval(e.timestamp, INTERVAL 1 SECOND)"
@@ -299,19 +309,19 @@ class Evaluator:
         other = a.expected_by or a.by
         earliest = start - window if a.direction == "before" else start
         groups: dict[str, tuple[list[Bucket], list[Bucket]]] = defaultdict(lambda: ([], []))
-        sql = SqlBuilder()
+        sql = SqlBuilder(period=(start, end))
         trigger = (
             f"{self._range(sql, start, end)} AND {sql.where(parse_query(a.query))} "
-            f"AND toString(e.{a.by}) NOT IN ('', '0')"
+            f"AND toString({column(a.by)}) NOT IN ('', '0')"
         )
         expected = (
             f"{self._range(sql, earliest, end)} AND {sql.where(parse_query(a.expected))} "
-            f"AND toString(e.{other}) IN (SELECT toString(e.{a.by}) FROM {self.table} "
+            f"AND toString({column(other)}) IN (SELECT toString({column(a.by)}) FROM {self.table} "
             f"WHERE {trigger})"
         )
         rows = self.db.query(
             " UNION ALL ".join(
-                f"SELECT toString(e.{by}) AS k, {part} AS part, min(e.timestamp) AS first, "
+                f"SELECT toString({column(by)}) AS k, {part} AS part, min(e.timestamp) AS first, "
                 f"max(e.timestamp) AS last, count() AS n FROM {self.table} WHERE {condition} "
                 "GROUP BY k, toStartOfInterval(e.timestamp, INTERVAL 1 SECOND)"
                 for part, (by, condition) in enumerate(((a.by, trigger), (other, expected)))
@@ -335,14 +345,14 @@ class Evaluator:
         return episodes
 
     def _first_seen(self, f: FirstSeen, start: datetime, end: datetime) -> list[Episode]:
-        sql = SqlBuilder()
-        condition = f"{sql.where(parse_query(f.query))} AND toString(e.{f.field}) != ''"
-        group = f"toString(e.{f.group_by})" if f.group_by else "''"
+        sql = SqlBuilder(period=(start, end))
+        condition = f"{sql.where(parse_query(f.query))} AND toString({column(f.field)}) != ''"
+        group = f"toString({column(f.group_by)})" if f.group_by else "''"
         if f.group_by:
             condition += f" AND {group} != ''"
         now = self._range(sql, start, end)
         history = self._range(sql, start - timedelta(days=f.history_days), start)
-        value = f"toString(e.{f.field})"
+        value = f"toString({column(f.field)})"
         past = f"FROM {self.table} WHERE {history} AND {condition}"
         rows = self.db.query(
             f"SELECT {group} AS g, {value} AS v, min(e.timestamp), max(e.timestamp) "
@@ -368,7 +378,7 @@ class Evaluator:
         return " ".join(parts)
 
     def count(self, query: str, start: datetime, end: datetime) -> int:
-        sql = SqlBuilder()
+        sql = SqlBuilder(period=(start, end))
         where = f"{self._range(sql, start, end)} AND {sql.where(parse_query(query))}"
         result = self.db.query(f"SELECT count() FROM {self.table} WHERE {where}", sql.params)
         return int(result.rows[0][0])
@@ -377,7 +387,7 @@ class Evaluator:
         self, queries: Sequence[str], start: datetime, end: datetime
     ) -> tuple[dict[str, list[str]], int]:
         """Everything that the events behind an alert have in common with other events."""
-        sql = SqlBuilder()
+        sql = SqlBuilder(period=(start, end))
         period = self._range(sql, start, end)
         any_step = " OR ".join(f"({sql.where(parse_query(q))})" for q in queries)
         fields = ", ".join(

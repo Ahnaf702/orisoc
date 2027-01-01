@@ -37,7 +37,7 @@ VOLUME_PER_HOUR = 50
 class Problem(BaseModel):
     source_name: str
     source_type: str
-    kind: Literal["field", "unparsed", "volume", "silent"]
+    kind: Literal["field", "unparsed", "volume", "silent", "mandatory"]
     subject: str = ""
     details: dict[str, Any] = {}
     since: datetime | None = None
@@ -50,6 +50,8 @@ class Problem(BaseModel):
     @property
     def text(self) -> str:
         d = self.details
+        if self.kind == "mandatory":
+            return f"{self.subject} is filled in {d['now']:.0%} of the payments of an hour."
         if self.kind == "field":
             return (f"{self.subject} is filled in {d['now']:.0%} of the events of "
                     f"{self.source_type}, before in {d['usual']:.0%}.")  # fmt: skip
@@ -250,7 +252,8 @@ class QualityService:
 
     def _tell(self, problem: Problem, *, over: bool) -> None:
         titles = {"field": f"lost the field {problem.subject}", "unparsed": "is not understood",
-                  "volume": "sends an unusual number of events", "silent": "is silent"}  # fmt: skip
+                  "volume": "sends an unusual number of events", "silent": "is silent",
+                  "mandatory": f"lost the mandatory field {problem.subject}"}  # fmt: skip
         what = f"Log source {problem.source_name} {titles[problem.kind]}"
         rules = problem.details.get("rules", [])
         text = "It is as before again." if over else problem.text

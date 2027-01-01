@@ -1,0 +1,2548 @@
+# The one record of what OriSOC can do. docs/CAPABILITY_MATRIX.md is written from it:
+#
+#   cd backend && python -m tools.generate_docs
+#
+# An entry is one behavior, and its number never changes or moves to another behavior. 01.01 to 22.10 are
+# the numbers of the checklist of version 0.5.0. What an entry does not say itself comes from its area.
+#
+# implementation  implemented | partial | not_built | not_applicable
+# verification    live: with a real product or site, named under "live"
+#                 real_software: with the real program in a container
+#                 tests: our tests, with real ClickHouse and PostgreSQL
+#                 simulator: documented or made-up records, or a service that we wrote
+#                 none
+# activation      active | needs_setup: does nothing before you give it something | off_by_default: has a switch, which is off | none
+#
+# backend/tools/capabilities.py checks it, also in the pipeline: paths, tests, rights and settings have to
+# exist, and nothing may be called implemented without a test.
+version: 0.6.0
+evidence:
+  date: 2027-01-01
+  environment: One virtual machine with 8 processors, ClickHouse 26.8, PostgreSQL 18, Docker. No product of another company, no bank, no second computer.
+  report: docs/TEST_REPORT.md
+owners: Roles, until an organization names people
+
+areas:
+  "01":
+    name: Telemetry sources and coverage
+    owner: Collection
+    sources: [backend/app/siem/parsers]
+    tests: [backend/tests/unit/test_siem_parsers.py, backend/tests/unit/test_profiles.py]
+    permissions: ["logs:read", "sources:write"]
+    settings: []
+    migrations: [clickhouse/migrations/0006_security_events.sql]
+    rollback: "Remove the log source. Stored events stay."
+  "02":
+    name: Collection methods and connectors
+    owner: Collection
+    sources: [backend/app/siem/inputs]
+    tests: [backend/tests/integration/test_connectors.py, backend/tests/integration/test_operations.py]
+    permissions: ["sources:write"]
+    settings: []
+    migrations: [postgres/migrations/0002_integrations_and_assistant.sql]
+    rollback: "Turn the input off. Its place is kept."
+  "03":
+    name: Reliable delivery and routing
+    owner: Collection
+    sources: [backend/app/siem/collector.py, backend/app/siem/routing.py]
+    tests: [backend/tests/integration/test_siem.py, backend/tests/unit/test_flows_and_routing.py]
+    permissions: ["sources:write"]
+    settings: [SPOOL_MAX_BYTES]
+    migrations: [clickhouse/migrations/0006_security_events.sql]
+    rollback: "Turn the rule or setting off and restart the collector."
+  "04":
+    name: Parsing, normalization and data quality
+    owner: Collection
+    sources: [backend/app/siem/parsers, backend/app/siem/schema.py]
+    tests: [backend/tests/unit/test_siem_parsers.py, backend/tests/unit/test_parsing.py]
+    permissions: ["sources:write"]
+    settings: []
+    migrations: [clickhouse/migrations/0006_security_events.sql]
+    rollback: "Set the parser of the source back. The original records stay."
+  "05":
+    name: Storage, retention and evidence
+    owner: Platform
+    sources: [clickhouse/migrations, scripts/backup.sh]
+    tests: [backend/tests/integration/test_operations.py]
+    permissions: ["sources:write"]
+    settings: [SIEM_RETENTION_DAYS]
+    migrations: [clickhouse/migrations/0006_security_events.sql]
+    rollback: "Set the retention back. What expired is only in backups."
+  "06":
+    name: Asset, identity and exposure context
+    owner: Security operations
+    sources: [backend/app/siem/assets.py]
+    tests: [backend/tests/integration/test_operations.py]
+    permissions: ["assets:read", "assets:write"]
+    settings: []
+    migrations: [postgres/migrations/0001_operations.sql]
+    rollback: "Delete the record. Events are not changed."
+  "07":
+    name: Threat intelligence and enrichment
+    owner: Security operations
+    sources: [backend/app/siem/intel.py]
+    tests: [backend/tests/integration/test_operations.py, backend/tests/unit/test_ioc.py]
+    permissions: ["intel:read", "intel:write"]
+    settings: [INTEL_INTERNAL_DOMAINS]
+    migrations: [clickhouse/migrations/0006_security_events.sql]
+    rollback: "Turn the feed or connection off."
+  "08":
+    name: Detection rules and correlation
+    owner: Detection engineering
+    sources: [backend/app/siem/detections.py, backend/app/siem/engine.py, rules]
+    tests: [backend/tests/integration/test_correlation.py, backend/tests/unit/test_rules.py]
+    permissions: ["detections:read", "detections:write"]
+    settings: [DETECTION_INTERVAL_SECONDS]
+    migrations: [clickhouse/migrations/0007_soc_metadata.sql]
+    rollback: "Turn the rule off, or restore an earlier revision."
+  "09":
+    name: Behavior analytics and risk scoring
+    owner: Detection engineering
+    sources: [backend/app/siem/behavior.py, backend/app/siem/risk.py]
+    tests: [backend/tests/integration/test_operations.py]
+    permissions: ["behavior:read"]
+    settings: []
+    migrations: [clickhouse/migrations/0008_tenants_and_behavior.sql]
+    rollback: "Turn the analysis off. Scores are calculated again from events."
+  "10":
+    name: Detection engineering and coverage
+    owner: Detection engineering
+    sources: [backend/app/siem/rulebook.py, rules]
+    tests: [backend/tests/unit/test_rules.py, backend/tests/integration/test_proposals.py]
+    permissions: ["detections:write"]
+    settings: []
+    migrations: [postgres/migrations/0003_version_0_5.sql]
+    rollback: "Restore an earlier revision of the rule."
+  "11":
+    name: Search and threat hunting
+    owner: Security operations
+    sources: [backend/app/siem/query.py, backend/app/siem/logs.py]
+    tests: [backend/tests/integration/test_siem.py, backend/tests/unit/test_siem_logic.py]
+    permissions: ["logs:read"]
+    settings: []
+    migrations: [clickhouse/migrations/0006_security_events.sql]
+    rollback: "Nothing is changed by a search."
+  "12":
+    name: Investigation and forensic evidence
+    owner: Security operations
+    sources: [backend/app/siem/investigation.py, backend/app/siem/evidence.py]
+    tests: [backend/tests/integration/test_operations.py, backend/tests/integration/test_governance.py]
+    permissions: ["cases:read", "cases:write"]
+    settings: []
+    migrations: [postgres/migrations/0001_operations.sql]
+    rollback: "Nothing to undo: these parts read."
+  "13":
+    name: Alert triage and case management
+    owner: Security operations
+    sources: [backend/app/siem/alerts.py, backend/app/siem/cases.py]
+    tests: [backend/tests/integration/test_operations.py]
+    permissions: ["alerts:write", "cases:write"]
+    settings: []
+    migrations: [postgres/migrations/0001_operations.sql]
+    rollback: "Each change of a case is in its history and can be set back by hand."
+  "14":
+    name: Automation and response
+    owner: Security operations
+    sources: [backend/app/siem/response.py, backend/app/siem/delivery.py]
+    tests: [backend/tests/integration/test_operations.py, backend/tests/integration/test_delivery.py]
+    permissions: ["response:request", "response:approve"]
+    settings: [RESPONSE_MODE]
+    migrations: [postgres/migrations/0001_operations.sql]
+    rollback: "RESPONSE_MODE=simulation stops every real action."
+  "15":
+    name: Dashboards, reporting and audit evidence
+    owner: Governance
+    sources: [backend/app/siem/reports.py, backend/app/siem/soc.py]
+    tests: [backend/tests/integration/test_operations.py, backend/tests/integration/test_governance.py]
+    permissions: ["reports:read", "reports:write"]
+    settings: []
+    migrations: [postgres/migrations/0003_version_0_5.sql]
+    rollback: "Delete the report, schedule or control."
+  "16":
+    name: Platform security and data privacy
+    owner: Platform
+    sources: [backend/app/services/sign_in.py]
+    tests: [backend/tests/integration/test_sign_in.py, backend/tests/integration/test_tenants.py]
+    permissions: ["users:manage"]
+    settings: [JWT_SECRET, CREDENTIALS_KEY]
+    migrations: [postgres/migrations/0003_version_0_5.sql]
+    rollback: "Set the policy back under Admin, Sign-in. Emergency accounts keep working."
+  "17":
+    name: Multi-tenancy and managed security services
+    owner: Platform
+    sources: [backend/app/cli/tenants.py]
+    tests: [backend/tests/integration/test_tenants.py]
+    permissions: ["tenants:manage"]
+    settings: []
+    migrations: [clickhouse/migrations/0008_tenants_and_behavior.sql, postgres/migrations/0001_operations.sql]
+    rollback: "Suspend the tenant. Its data stays."
+  "18":
+    name: Deployment, scaling and recovery
+    owner: Platform
+    sources: [ansible, docker-compose.yml]
+    tests: [backend/tests/unit/test_release.py, backend/tests/unit/test_cluster.py]
+    permissions: []
+    settings: []
+    migrations: []
+    rollback: "ansible/playbooks/rollback.yml, see docs/UPGRADING.md"
+  "19":
+    name: Platform health, capacity and cost
+    owner: Platform
+    sources: [backend/app/siem/health.py, monitoring]
+    tests: [backend/tests/integration/test_delivery.py, backend/tests/integration/test_live_coverage.py]
+    permissions: ["sources:read"]
+    settings: [COMPOSE_PROFILES]
+    migrations: [postgres/migrations/0003_version_0_5.sql]
+    rollback: "Stop the profile monitoring."
+  "20":
+    name: AI assistance and supervised automation
+    owner: Security operations
+    sources: [backend/app/ai/soc]
+    tests: [backend/tests/integration/test_assistant.py, backend/tests/unit/test_soc_assistant.py, backend/tests/unit/test_ai_boundary.py]
+    permissions: ["assistant:use"]
+    settings: []
+    migrations: [postgres/migrations/0002_integrations_and_assistant.sql]
+    rollback: "AI settings, Policy: turn language models off. Fixed rules answer."
+  "21":
+    name: Specialized sensors and connected controls
+    owner: Collection
+    sources: [normalizers]
+    tests: [backend/tests/unit/test_profiles.py]
+    permissions: ["sources:write"]
+    settings: []
+    migrations: [clickhouse/migrations/0006_security_events.sql]
+    rollback: "Remove the log source. Stored events stay."
+  "22":
+    name: APIs, integration and portability
+    owner: Platform
+    sources: [backend/app/api]
+    tests: [backend/tests/integration/test_api.py, backend/tests/integration/test_sign_in.py]
+    permissions: []
+    settings: []
+    migrations: []
+    rollback: "Revoke the token."
+  "23":
+    name: Payments and banking
+    owner: Payment security
+    sources: [backend/app/siem/parsers/banking.py]
+    tests: [backend/tests/unit/test_banking.py, backend/tests/integration/test_banking.py]
+    permissions: ["sources:write"]
+    settings: [DATA_TOKEN_KEY]
+    migrations: [postgres/migrations/0004_version_0_6.sql, clickhouse/migrations/0010_version_0_6.sql]
+    rollback: "Remove the source or the plan. Stored events stay."
+  "24":
+    name: Governance of access
+    owner: Governance
+    sources: [backend/app/services/access.py]
+    tests: [backend/tests/integration/test_access.py]
+    permissions: ["users:manage"]
+    settings: []
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+    rollback: "End the grant, or delete the scope or compartment."
+  "25":
+    name: Readiness for audits
+    owner: Governance
+    sources: [backend/app/siem/assurance.py]
+    tests: [backend/tests/integration/test_assurance.py]
+    permissions: ["audit:evidence", "reports:write"]
+    settings: []
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+    rollback: "End the engagement of the auditor. Test records are kept."
+  "26":
+    name: Governance of language models
+    owner: Governance
+    sources: [backend/app/ai/gateway.py, backend/app/ai/controls.py]
+    tests: [backend/tests/integration/test_ai_governance.py]
+    permissions: ["ai:manage"]
+    settings: []
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+    rollback: "AI settings: take the approval back, or turn hosted models off."
+  "27":
+    name: Delivery of releases
+    owner: Platform
+    sources: [scripts/release_package.py]
+    tests: [backend/tests/integration/test_drift_and_live.py]
+    permissions: []
+    settings: []
+    migrations: []
+    rollback: "Install the earlier package: docs/UPGRADING.md"
+
+# What the order for version 0.6.0 asked for, and where it is.
+requirements:
+  - {id: "1.1", text: "Reconcile the baseline and the 220 entries", capabilities: ["27.05"]}
+  - {id: "1.2", text: "One register with a generated view and a check in the pipeline", capabilities: ["27.05"]}
+  - {id: "2A.1", text: "Register, approve and limit an endpoint for models", capabilities: ["26.01", "26.02", "16.04"]}
+  - {id: "2A.2", text: "API formats, checks of answers, streaming, embeddings", capabilities: ["26.04", "26.08", "20.09"]}
+  - {id: "2A.3", text: "Approved destinations only", capabilities: ["26.03"]}
+  - {id: "2A.4", text: "Routing by purpose, retries and fallback", capabilities: ["26.01", "26.04"]}
+  - {id: "2A.5", text: "Record of each call", capabilities: ["26.05"]}
+  - {id: "2B.1", text: "Approval by tenant, use, destination and kind of data", capabilities: ["26.01"]}
+  - {id: "2B.2", text: "A minimal package with stand-ins for names", capabilities: ["16.07", "20.09"]}
+  - {id: "2B.3", text: "Telemetry and answers are data, tools are checked", capabilities: ["20.07", "20.08"]}
+  - {id: "2C.1", text: "Alert triage", capabilities: ["26.06", "20.04"]}
+  - {id: "2C.2", text: "Investigation", capabilities: ["26.06", "12.03"]}
+  - {id: "2C.3", text: "Threat hunting", capabilities: ["26.06", "11.08"]}
+  - {id: "2C.4", text: "Detection engineering with examples", capabilities: ["26.06", "20.05", "10.09"]}
+  - {id: "2C.5", text: "Case handling", capabilities: ["26.06"]}
+  - {id: "2C.6", text: "Response guidance", capabilities: ["26.06"]}
+  - {id: "2C.7", text: "Intelligence and exposure", capabilities: ["26.06"]}
+  - {id: "2C.8", text: "Management reporting", capabilities: ["26.06"]}
+  - {id: "2C.9", text: "Checked structure, citations and abstention", capabilities: ["26.06"]}
+  - {id: "2C.10", text: "Library with expiry and revocation", capabilities: ["20.06"]}
+  - {id: "2C.11", text: "Corrections, and grading before a new model is used", capabilities: ["26.07", "20.10"]}
+  - {id: "3.1", text: "SAML, LDAP and passkeys", capabilities: ["16.01"]}
+  - {id: "3.2", text: "Rights for sources and fields everywhere", capabilities: ["16.03"]}
+  - {id: "3.3", text: "Automatic failover with fencing", capabilities: ["18.06"]}
+  - {id: "3.4", text: "Several collectors and console nodes", capabilities: ["18.05", "18.06"]}
+  - {id: "3.5", text: "Recovery at a second site", capabilities: ["18.07"]}
+  - {id: "3.6", text: "Shards", capabilities: ["18.05"]}
+  - {id: "3.7", text: "One scheduler for each job", capabilities: ["18.11"]}
+  - {id: "3.8", text: "Playbooks", capabilities: ["14.03", "14.06"]}
+  - {id: "3.9", text: "Questions to endpoints", capabilities: ["12.08"]}
+  - {id: "3.10", text: "Service desks", capabilities: ["13.09"]}
+  - {id: "3.11", text: "Duty, tasks and handovers", capabilities: ["13.04", "13.06"]}
+  - {id: "3.12", text: "Changes of many alerts", capabilities: ["13.01"]}
+  - {id: "3.13", text: "Kerberos", capabilities: ["02.06"]}
+  - {id: "3.14", text: "Windows ETW", capabilities: ["02.03"]}
+  - {id: "3.15", text: "Object storage as a source", capabilities: ["02.09"]}
+  - {id: "3.16", text: "Filtering at the edge", capabilities: ["03.07", "03.05"]}
+  - {id: "3.17", text: "Holds, archives and HDFS", capabilities: ["05.08", "05.09"]}
+  - {id: "3.18", text: "Signed manifests and an independent check", capabilities: ["25.05"]}
+  - {id: "3.19", text: "Lists that rules write", capabilities: ["08.07"]}
+  - {id: "3.20", text: "Impossible travel", capabilities: ["09.06"]}
+  - {id: "3.21", text: "Notebooks, joins and expressions", capabilities: ["11.09", "11.05", "11.01"]}
+  - {id: "3.22", text: "Sharing of indicators", capabilities: ["07.10"]}
+  - {id: "3.23", text: "Boards for security data", capabilities: ["15.02"]}
+  - {id: "3.24", text: "Portal, delegation, usage and oversight", capabilities: ["17.04", "17.05", "17.08", "17.09"]}
+  - {id: "3.25", text: "Forecasts", capabilities: ["05.03", "19.10"]}
+  - {id: "3.26", text: "Targets for content", capabilities: ["10.11"]}
+  - {id: "4.1", text: "Payment events and protected references", capabilities: ["23.01", "23.02"]}
+  - {id: "4.2", text: "Detections for payments", capabilities: ["23.03"]}
+  - {id: "4.3", text: "Completeness", capabilities: ["23.04", "23.05"]}
+  - {id: "4.4", text: "Governance of privileged access", capabilities: ["24.01", "24.02", "24.03", "22.04", "16.09"]}
+  - {id: "4.5", text: "Keys of the bank, regions, compartments, exports", capabilities: ["24.06", "26.01", "24.05", "24.04"]}
+  - {id: "4.6", text: "Secure delivery and drift", capabilities: ["27.01", "27.02", "27.04"]}
+  - {id: "4.7", text: "Overload, and exercises for losses", capabilities: ["03.08", "18.04", "18.07"]}
+  - {id: "5.1", text: "Controls with owner, population, sample and result", capabilities: ["15.06", "25.01"]}
+  - {id: "5.2", text: "Evidence of changes", capabilities: ["25.06"]}
+  - {id: "5.3", text: "Evidence of monitoring, availability and privacy", capabilities: ["25.01", "15.05", "18.04"]}
+  - {id: "5.4", text: "Third parties", capabilities: ["25.04"]}
+  - {id: "5.5", text: "Auditor and signed bundle", capabilities: ["25.02", "25.03"]}
+  - {id: "6.1", text: "Real clients, contract tests and a live check", capabilities: ["27.03", "13.09", "12.08", "05.08"]}
+  - {id: "7.1", text: "Scenario 1: change of rights before an approval", capabilities: ["23.03", "17.01"], tests: ["backend/tests/integration/test_acceptance.py::test_1_the_case_names_the_right_people_and_no_other_tenant"]}
+  - {id: "7.2", text: "Scenario 2: nothing leaks to a model", capabilities: ["16.07", "20.08", "26.01"], tests: ["backend/tests/unit/test_privacy.py", "backend/tests/integration/test_ai_governance.py::test_a_revoked_approval_stops_the_second_attempt", "backend/tests/integration/test_workflows.py::test_a_model_writes_and_the_server_checks"]}
+  - {id: "7.3", text: "Scenario 3: a model fails", capabilities: ["26.04"], tests: ["backend/tests/integration/test_acceptance.py::test_3_everything_else_goes_on_when_the_model_fails"]}
+  - {id: "7.4", text: "Scenario 4: a lost field", capabilities: ["23.05"], tests: ["backend/tests/integration/test_banking.py::test_a_lost_mandatory_field_is_told_once_with_the_rules_that_need_it"]}
+  - {id: "7.5", text: "Scenario 5: the same thing twice", capabilities: ["03.09", "14.03", "13.09"], tests: ["backend/tests/integration/test_acceptance.py::test_5_the_same_batch_twice", "backend/tests/integration/test_work.py::test_a_run_from_start_to_end", "backend/tests/integration/test_work.py::test_a_ticket_in_doubt_is_not_made_twice"]}
+  - {id: "7.6", text: "Scenario 6: a hold, a restore and a check", capabilities: ["05.09", "25.05", "18.03"], tests: ["backend/tests/integration/test_holds.py::test_a_hold_outlives_the_events", "backend/tests/integration/test_holds.py::test_a_package_can_be_checked_without_orisoc", "backend/tests/integration/test_access.py::test_an_auditor_needs_an_engagement"]}
+  - {id: "7.7", text: "Scenario 7: a collector, a node and a site fail", capabilities: ["18.06", "18.07"], tests: ["high-availability/test.py"]}
+  - {id: "7.8", text: "Performance over days", capabilities: ["19.07"]}
+  - {id: "7.9", text: "Pilot and assessment", capabilities: ["27.06"]}
+  - {id: "7.10", text: "Guides, examples and reports", capabilities: ["27.05"]}
+
+capabilities:
+  - id: "01.01"
+    name: "Windows activity"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "parsers/windows.py, test_siem_parsers"
+    risk: "Never run on a Windows computer. PowerShell script blocks are kept, not analyzed."
+    sources: [backend/app/siem/parsers/windows.py]
+    tests: [backend/tests/unit/test_siem_parsers.py]
+  - id: "01.02"
+    name: "Linux and Unix"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.4.0"
+    what: "parsers/linux.py, rules for sudo, sshd and auditd"
+    risk: "Records of a real Ubuntu, not of every distribution"
+    sources: [backend/app/siem/parsers/linux.py]
+  - id: "01.03"
+    name: "Identity services"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "Okta, Entra ID, Duo and others in parsers/cloud.py and normalizers"
+    risk: "No account of a provider was available"
+    sources: [backend/app/siem/parsers/cloud.py]
+  - id: "01.04"
+    name: "Network controls"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "normalizers/firewalls.yml, parsers/network.py"
+    risk: "Lines from documentation, no device"
+    sources: [normalizers/firewalls.yml, backend/app/siem/parsers/network.py]
+  - id: "01.05"
+    name: "Network services"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "DNS and DHCP lines are read"
+    missing: "No table of address leases over time"
+  - id: "01.06"
+    name: "Applications"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "parsers/applications.py, normalizers/databases.yml"
+    risk: "Request ids are kept in fields, and not joined"
+    sources: [backend/app/siem/parsers/applications.py, normalizers/databases.yml]
+  - id: "01.07"
+    name: "Cloud services"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "CloudTrail, Google Cloud, Microsoft cloud"
+    risk: "Documented records, no cloud account"
+  - id: "01.08"
+    name: "Workloads"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "Kubernetes audit, VMware simulator, container rules"
+    risk: "Serverless only through cloud logs"
+  - id: "01.09"
+    name: "Security tools"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "normalizers/endpoint_and_threats.yml"
+    risk: "No product was connected"
+    sources: [normalizers/endpoint_and_threats.yml]
+  - id: "01.10"
+    name: "Specialized data"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "rules/industrial.yml, door systems as an example plugin"
+    risk: "Synthetic records only"
+    sources: [rules/industrial.yml]
+  - id: "02.01"
+    name: "Syslog delivery"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "collector.py, test_siem"
+    risk: "UDP, TCP and TLS, a long message is cut at 64 kB"
+    sources: [backend/app/siem/collector.py]
+    tests: [backend/tests/integration/test_siem.py]
+  - id: "02.02"
+    name: "Event formats"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "parsers/generic.py, custom.py, xml_records.py"
+    sources: [backend/app/siem/parsers/generic.py, backend/app/siem/custom.py, backend/app/siem/xml_records.py]
+  - id: "02.03"
+    name: "Windows delivery"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "scripts for Windows, Fluent Bit, NXLog and Winlogbeat formats"
+    missing: "Not run on Windows. ETW is not built: it needs a Windows computer to build and test."
+  - id: "02.04"
+    name: "File collection"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "inputs/files.py"
+    risk: "Joined lines only where the format names a start"
+    sources: [backend/app/siem/inputs/files.py]
+  - id: "02.05"
+    name: "Remote polling"
+    implementation: implemented
+    verification: real_software
+    activation: needs_setup
+    since: "0.4.0"
+    what: "inputs/databases.py, SNMP polling with net-snmp"
+    risk: "MySQL, SQL Server and Oracle never answered"
+    sources: [backend/app/siem/inputs/databases.py]
+  - id: "02.06"
+    name: "APIs and hooks"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Client certificates: inputs/web.py, test_client_certificates against a TLS server that asks for one"
+    missing: "Kerberos is not built. It needs a system library and a key distribution center to test."
+    sources: [backend/app/siem/inputs/web.py]
+    tests: [backend/tests/unit/test_client_certificates.py]
+  - id: "02.07"
+    name: "Event brokers"
+    implementation: implemented
+    verification: real_software
+    activation: needs_setup
+    since: "0.4.0"
+    what: "Kafka and NATS with real servers"
+    risk: "No cloud event hub"
+  - id: "02.08"
+    name: "Flows and traps"
+    implementation: implemented
+    verification: real_software
+    activation: needs_setup
+    since: "0.5.0"
+    what: "SNMP version 3 traps: snmp_v3.py, test_snmp_v3 with packets of pysnmp"
+    risk: "No real router or switch"
+    sources: [backend/app/siem/snmp_v3.py]
+    tests: [backend/tests/unit/test_snmp_v3.py]
+  - id: "02.09"
+    name: "Object and batch"
+    implementation: implemented
+    verification: real_software
+    activation: needs_setup
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Folder and FTP inputs, and object storage over the S3 protocol with a remembered place, gzip and no gaps when files arrive late"
+    risk: "Tested with SeaweedFS, not with a cloud account. No manifests."
+    sources: [backend/app/siem/inputs/storage.py, backend/app/siem/object_storage.py]
+    tests: ["backend/tests/integration/test_holds.py::test_logs_in_object_storage"]
+  - id: "02.10"
+    name: "Connector kit"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.4.0"
+    what: "plugins.py, HTTP input, own parsers"
+    sources: [backend/app/siem/plugins.py]
+  - id: "03.01"
+    name: "Collector fleet"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Remote collectors with heartbeats and versions"
+    missing: "No central rollout of settings"
+  - id: "03.02"
+    name: "Local buffering"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.4.0"
+    what: "Disk spool with a limit, metrics"
+  - id: "03.03"
+    name: "Recovery"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Batch numbers, test_no_events_are_lost"
+  - id: "03.04"
+    name: "Protected links"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "TLS with client certificates for syslog"
+  - id: "03.05"
+    name: "Filtering"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "routing.py"
+    sources: [backend/app/siem/routing.py]
+  - id: "03.06"
+    name: "Route and copy"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "routing.py, tenants by sender and key"
+    sources: [backend/app/siem/routing.py]
+  - id: "03.07"
+    name: "Edge processing"
+    implementation: partial
+    verification: none
+    activation: none
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "A remote collector parses, protects payment data and applies the routing rules before anything leaves the branch"
+    missing: "One set of rules for all collectors, no count of filtered records for each one"
+    sources: [backend/app/siem/collector.py, backend/app/siem/protect.py]
+    tests: ["backend/tests/unit/test_overload.py::test_nothing_forbidden_waits_on_the_disk"]
+    settings: [DATA_TOKEN_KEY]
+  - id: "03.08"
+    name: "Burst control"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Limits per tenant, and room for senders that matter most: others are left out first, and every one that is left out is counted"
+    risk: "Measured with a short test, not under load for days"
+    sources: [backend/app/siem/collector.py]
+    tests: ["backend/tests/unit/test_overload.py::test_important_senders_keep_their_room"]
+    settings: [COLLECTOR_PRIORITY_SENDERS]
+  - id: "03.09"
+    name: "Duplicates"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Batch tokens, clusters, suppression"
+  - id: "03.10"
+    name: "Rejected events"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Nothing is dropped: failed lines are stored with their state"
+    missing: "No reprocessing of stored lines after a parser was repaired"
+  - id: "04.01"
+    name: "Source identity"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Source, type, parser and collector with each event"
+  - id: "04.02"
+    name: "Field extraction"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "json_path.py, custom.py"
+    sources: [backend/app/siem/json_path.py, backend/app/siem/custom.py]
+  - id: "04.03"
+    name: "Common schema"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "schema.py, one search across sources"
+    sources: [backend/app/siem/schema.py]
+  - id: "04.04"
+    name: "Time handling"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Time zone per source, event and arrival time"
+  - id: "04.05"
+    name: "Types and units"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Typed columns"
+    missing: "An absent number is stored as 0"
+  - id: "04.06"
+    name: "Raw evidence"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "The original record is kept with each event"
+  - id: "04.07"
+    name: "Schema timing"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Parsing on arrival, versions of parsers"
+    missing: "Older events keep their old fields"
+  - id: "04.08"
+    name: "Interoperability"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Own schema, reads ECS and part of OCSF"
+    missing: "No export in an open schema"
+  - id: "04.09"
+    name: "Parser tests"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "One sample per parser and profile"
+    risk: "Few localized and oversized ones"
+  - id: "04.10"
+    name: "Drift monitoring"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "quality.py, test_delivery: a lost field is told once, and its return"
+    risk: "New event types are not told"
+    sources: [backend/app/siem/quality.py]
+    tests: [backend/tests/integration/test_delivery.py]
+  - id: "05.01"
+    name: "Storage engine"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "ClickHouse, partitions by week"
+  - id: "05.02"
+    name: "Retention policy"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Retention per source, by event time"
+  - id: "05.03"
+    name: "Capacity control"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Disk space, an alert, and a forecast of the storage with a range"
+    missing: "Queues, queries and use of models are shown, and not forecast"
+    needs: ["17.09"]
+    sources: [backend/app/siem/usage.py]
+    tests: ["backend/tests/integration/test_insight.py::test_a_forecast_says_when_it_does_not_know"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "05.04"
+    name: "Protection"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Encrypted backups, encrypted credentials"
+    missing: "Data at rest needs an encrypted disk"
+  - id: "05.05"
+    name: "Storage tiers"
+    implementation: partial
+    verification: real_software
+    activation: needs_setup
+    since: "0.4.0"
+    what: "Cold storage on S3 with SeaweedFS"
+    missing: "The second disk was run in no test of this release. ClickHouse has no supported HDFS disk: archives can go to HDFS, see 05.08."
+  - id: "05.06"
+    name: "Archive recovery"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Restore of a backup"
+    missing: "No restore of a time window beside the live data"
+  - id: "05.07"
+    name: "Data lake"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Search across hot and cold"
+    missing: "No open table format"
+  - id: "05.08"
+    name: "Write protection"
+    implementation: implemented
+    verification: real_software
+    activation: needs_setup
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Signed packages in object storage with a lock that the storage enforces, and to HDFS"
+    risk: "Tested with SeaweedFS and a simulator of WebHDFS. Whether a lock holds against its owner is for the storage to guarantee."
+    needs: ["25.05"]
+    sources: [backend/app/siem/holds.py, backend/app/siem/object_storage.py, backend/app/api/evidence.py]
+    tests: ["backend/tests/integration/test_holds.py::test_an_archive_that_nobody_can_change", "backend/tests/integration/test_holds.py::test_hdfs_in_two_steps"]
+    permissions: ["users:manage", "tenants:manage"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "05.09"
+    name: "Evidence hold"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Holds copy matching events, also those that arrive later, and outlive the retention. Two people release them."
+    needs: ["12.09"]
+    sources: [backend/app/siem/holds.py, backend/app/api/evidence.py]
+    tests: ["backend/tests/integration/test_holds.py::test_a_hold_outlives_the_events", "backend/tests/integration/test_holds.py::test_changes_of_held_events_show"]
+    permissions: ["users:manage", "audit:read"]
+    migrations: [postgres/migrations/0004_version_0_6.sql, clickhouse/migrations/0010_version_0_6.sql]
+  - id: "05.10"
+    name: "End of life"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Expiry by ClickHouse, removal of a tenant"
+    missing: "Backups are not cleaned of single records"
+  - id: "06.01"
+    name: "Asset inventory"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "assets.py"
+    sources: [backend/app/siem/assets.py]
+  - id: "06.02"
+    name: "Business context"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Importance, environment, groups"
+  - id: "06.03"
+    name: "Identity profiles"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Users with their domain"
+    missing: "No merge of aliases"
+  - id: "06.04"
+    name: "Network zones"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Direction from private addresses"
+    missing: "No own zones"
+  - id: "06.05"
+    name: "Discovery"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Discovery from logs, SNMP inventory"
+  - id: "06.06"
+    name: "Historical mapping"
+    implementation: not_built
+    verification: none
+    activation: none
+    since: "0.4.0"
+    what: "Address and host at the time of the event only"
+    missing: "No table of leases"
+  - id: "06.07"
+    name: "Asset database"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.4.0"
+    what: "inputs/feeds.py cmdb"
+    risk: "Simulated server"
+    sources: [backend/app/siem/inputs/feeds.py]
+  - id: "06.08"
+    name: "Exposure data"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.5.0"
+    what: "vulnerabilities.py, test_vulnerabilities: affected, fixed, unknown, withdrawn"
+    risk: "Invented records. The public list was not reachable from the test environment."
+    sources: [backend/app/siem/vulnerabilities.py]
+    tests: [backend/tests/integration/test_vulnerabilities.py]
+  - id: "06.09"
+    name: "Entity graph"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Dependencies of assets, relation graph of events"
+    missing: "No permissions"
+  - id: "06.10"
+    name: "Context quality"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Unconfirmed assets, history"
+    missing: "No merge or split"
+  - id: "07.01"
+    name: "Reference lists"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Indicator lists, and lists of any value with an end, an origin and a history"
+    sources: [backend/app/siem/lists.py]
+    tests: ["backend/tests/integration/test_banking.py::test_lists_that_rules_read_and_fill"]
+    permissions: ["detections:write"]
+    migrations: [clickhouse/migrations/0010_version_0_6.sql]
+  - id: "07.02"
+    name: "Indicator types"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "intel.py, ioc.py"
+    sources: [backend/app/siem/intel.py, backend/app/siem/ioc.py]
+  - id: "07.03"
+    name: "Provenance"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Source, score, validity"
+  - id: "07.04"
+    name: "Feed ingestion"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.4.0"
+    what: "TAXII 2.1, OpenCTI, lists"
+    risk: "Simulated servers"
+  - id: "07.05"
+    name: "Feed hygiene"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Expiry, one entry per value"
+    missing: "A stale feed is shown, and not told"
+  - id: "07.06"
+    name: "Matching stage"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "On arrival and in searches"
+  - id: "07.07"
+    name: "Historical match"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "retro.py"
+    sources: [backend/app/siem/retro.py]
+  - id: "07.08"
+    name: "External lookups"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.4.0"
+    what: "VirusTotal"
+    risk: "Simulated. No passive DNS, no WHOIS."
+  - id: "07.09"
+    name: "Threat context"
+    implementation: partial
+    verification: tests
+    activation: needs_setup
+    since: "0.4.0"
+    what: "From OpenCTI"
+    missing: "No knowledge base of its own"
+  - id: "07.10"
+    name: "Sharing"
+    implementation: implemented
+    verification: tests
+    activation: off_by_default
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Indicators for named recipients as a STIX 2.1 feed, with origin, license, TLP marking, end and recall. A second person releases each one."
+    risk: "No partner has read the feed yet. TLP is written as a statement marking."
+    needs: ["24.03"]
+    sources: [backend/app/siem/sharing.py, backend/app/api/insight.py]
+    tests: ["backend/tests/integration/test_insight.py::test_indicators_for_others", "backend/tests/integration/test_insight.py::test_a_value_cannot_leave_its_pattern"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "08.01"
+    name: "Single event"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "query.py with alternatives in brackets, matcher.py"
+    sources: [backend/app/siem/query.py, backend/app/siem/matcher.py]
+  - id: "08.02"
+    name: "Thresholds"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "sliding_threshold, tests below, at and above"
+  - id: "08.03"
+    name: "Ordered sequence"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "match_sequence"
+  - id: "08.04"
+    name: "Cross-source join"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Sequences across sources with a different field per step"
+  - id: "08.05"
+    name: "Scheduling"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "engine.run_urgent, test_live_coverage: five alerts within 10 s, none twice"
+    risk: "Not measured under a long mixed load"
+    tests: [backend/tests/integration/test_live_coverage.py]
+  - id: "08.06"
+    name: "Missing event"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Absence rules"
+  - id: "08.07"
+    name: "Stateful lists"
+    implementation: implemented
+    verification: tests
+    activation: none
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Rules ask for members of a list (user:@name) and fill lists. An entry counts from the moment it was added, so a comparison with the past gives the same result again."
+    needs: ["07.01"]
+    sources: [backend/app/siem/lists.py, backend/app/siem/query.py]
+    tests: ["backend/tests/integration/test_banking.py::test_lists_that_rules_read_and_fill"]
+    migrations: [clickhouse/migrations/0010_version_0_6.sql]
+  - id: "08.08"
+    name: "Rule chaining"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "chains.py"
+    sources: [backend/app/siem/chains.py]
+  - id: "08.09"
+    name: "Window logic"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Sliding windows, late events"
+    missing: "No session windows"
+  - id: "08.10"
+    name: "Historical runs"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "proposals.compare, trial without alerts"
+  - id: "09.01"
+    name: "Priority model"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "risk.py"
+    sources: [backend/app/siem/risk.py]
+  - id: "09.02"
+    name: "Individual baseline"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "behavior.py"
+    sources: [backend/app/siem/behavior.py]
+  - id: "09.03"
+    name: "Peer comparison"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Outliers among peers"
+    risk: "Peers come from behavior, not from a directory"
+  - id: "09.04"
+    name: "First observation"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "first_seen rules, behavior"
+  - id: "09.05"
+    name: "Time series"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Baselines by day and hour"
+    missing: "No model of seasons"
+  - id: "09.06"
+    name: "Location analysis"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Sign-ins from two places that are too far apart, with the accuracy of both places, trusted networks, VPN exits and sessions at the same time"
+    risk: "OriSOC has no table of places. Without yours nothing is detected."
+    needs: ["16.01"]
+    sources: [backend/app/siem/travel.py]
+    tests: ["backend/tests/unit/test_banking.py::test_impossible_travel", "backend/tests/integration/test_banking.py::test_impossible_travel"]
+    permissions: ["sources:write"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "09.07"
+    name: "Risk accumulation"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Scores with reasons and caps"
+    missing: "No decay by a policy"
+  - id: "09.08"
+    name: "Entity links"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Chains with reasons"
+    missing: "Only what is named here exists"
+  - id: "09.09"
+    name: "Model lifecycle"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Fixed statistics with settings"
+    missing: "Nothing is trained"
+  - id: "09.10"
+    name: "Explanations"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Usual range, value, reasons"
+  - id: "10.01"
+    name: "Content library"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "rules/, integrations/, normalizers/"
+  - id: "10.02"
+    name: "Rule authoring"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Editor with a preview"
+  - id: "10.03"
+    name: "Rule metadata"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Rule fields"
+    risk: "An owner only for exceptions"
+  - id: "10.04"
+    name: "Tuning"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Exceptions with reason, owner and end; maintenance periods"
+  - id: "10.05"
+    name: "ATT&CK mapping"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "health.py: mapped, on, fed, evaluated, tested, weak"
+    sources: [backend/app/siem/health.py]
+  - id: "10.06"
+    name: "Portable content"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "sigma.py, test_sigma, test_proposals"
+    risk: "Rules of the tests are our own. The support table is in the rule guide."
+    sources: [backend/app/siem/sigma.py]
+    tests: [backend/tests/unit/test_sigma.py, backend/tests/integration/test_proposals.py]
+  - id: "10.07"
+    name: "Detection as code"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Rules in files with tests in the pipeline; revisions and approvals in the platform"
+    missing: "No sync from a repository"
+  - id: "10.08"
+    name: "Regression tests"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "671 examples, comparison on past events"
+  - id: "10.09"
+    name: "Release process"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Proposal, trial, approval, rollback"
+    risk: "A trial is silent. No rollout to a part of the sources."
+  - id: "10.10"
+    name: "Effectiveness"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "health.py, alerts in 7 days, failures"
+    sources: [backend/app/siem/health.py]
+  - id: "10.11"
+    name: "Targets for content"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "337 rules with 725 examples, 126 normalizers"
+    missing: "The targets of the order are 800 rules, 200 normalizers and 300 integrations. Renamed copies were not counted, and none were made."
+    sources: [rules, normalizers, integrations]
+    tests: [backend/tests/unit/test_rules.py, backend/tests/unit/test_profiles.py, backend/tests/unit/test_catalog.py]
+  - id: "11.01"
+    name: "Search modes"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Text, fields, wildcards, lists, and RE2 expressions, which cannot run away"
+    sources: [backend/app/siem/query.py]
+    tests: [backend/tests/unit/test_siem_logic.py]
+  - id: "11.02"
+    name: "Query language"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Search language, counts, buckets, questions as SQL"
+    missing: "No calculations in the search language"
+  - id: "11.03"
+    name: "Drill-down"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Links keep time and filter"
+  - id: "11.04"
+    name: "Saved searches"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Saved and shared searches"
+    missing: "No schedule"
+  - id: "11.05"
+    name: "Advanced joins"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Sequences, absence, and two searches joined by a field, with a limit on each side that is named when it was reached"
+    sources: [backend/app/siem/boards.py]
+    tests: ["backend/tests/integration/test_insight.py::test_two_searches_compared"]
+  - id: "11.06"
+    name: "Search in place"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Hot and cold in one search"
+    missing: "No remote clusters"
+  - id: "11.07"
+    name: "Live analysis"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Live page"
+  - id: "11.08"
+    name: "Hunt workspace"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Hunting page, templates, and notebooks with a question, a period and a conclusion"
+    needs: ["11.09"]
+    sources: [backend/app/siem/hunts.py, backend/app/siem/boards.py]
+    tests: ["backend/tests/integration/test_insight.py::test_a_notebook_keeps_its_results"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "11.09"
+    name: "Notebooks"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Notes, searches, counts and joins in one document. Each result has its time, its person and a sum."
+    sources: [backend/app/siem/boards.py]
+    tests: ["backend/tests/integration/test_insight.py::test_a_notebook_keeps_its_results"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "11.10"
+    name: "Query controls"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Limits for time, rows and memory, quotas"
+    missing: "No button to cancel"
+  - id: "12.01"
+    name: "Alert evidence"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Alert page; packages name the revision of the rule"
+  - id: "12.02"
+    name: "Entity pivot"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "investigation.py"
+    sources: [backend/app/siem/investigation.py]
+  - id: "12.03"
+    name: "Timeline"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Case timeline"
+  - id: "12.04"
+    name: "Scope analysis"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Affected systems"
+  - id: "12.05"
+    name: "Relationship view"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Relation graph"
+  - id: "12.06"
+    name: "Endpoint detail"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Processes with parents"
+    missing: "No tree across hosts, no snapshots"
+  - id: "12.07"
+    name: "Network detail"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Flows and DNS"
+    missing: "Packets made by tests. No packet capture."
+  - id: "12.08"
+    name: "Live investigation"
+    implementation: implemented
+    verification: simulator
+    activation: off_by_default
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Nine fixed questions that read and change nothing, asked with osquery over the documented API of Fleet"
+    risk: "No Fleet server and no computer was asked"
+    needs: ["16.04"]
+    sources: [backend/app/siem/endpoints.py, backend/app/siem/outside.py]
+    tests: ["backend/tests/integration/test_work.py::test_a_question_to_a_computer", "backend/tests/integration/test_work.py::test_values_never_become_sql"]
+    permissions: ["response:request"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "12.09"
+    name: "Evidence custody"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    changed: "0.6.0"
+    what: "Hashes, and a log of custody in which each step carries the sum of the one before it"
+    sources: [backend/app/siem/evidence.py, backend/app/siem/holds.py]
+    tests: ["backend/tests/integration/test_holds.py::test_changes_of_held_events_show"]
+    migrations: [postgres/migrations/0001_operations.sql, postgres/migrations/0004_version_0_6.sql]
+  - id: "12.10"
+    name: "Investigation export"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "test_governance: the package is checked with its sums, and redacted"
+    tests: [backend/tests/integration/test_governance.py]
+  - id: "13.01"
+    name: "Analyst queue"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Filters, risk order, and one change of up to 500 alerts with a result for each"
+    sources: [backend/app/siem/alerts.py, backend/app/api/work.py]
+    tests: ["backend/tests/integration/test_work.py::test_many_alerts_at_once"]
+  - id: "13.02"
+    name: "Alert grouping"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Suppression, clusters, chains"
+  - id: "13.03"
+    name: "Case creation"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "cases.py"
+    sources: [backend/app/siem/cases.py]
+  - id: "13.04"
+    name: "Routing"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.5.0"
+    changed: "0.6.0"
+    what: "Routes by severity and owner, escalation, and rosters: a message can go to whoever is on duty"
+    needs: ["14.01"]
+    sources: [backend/app/siem/delivery.py, backend/app/siem/casework.py]
+    tests: ["backend/tests/integration/test_work.py::test_who_is_on_duty"]
+    migrations: [postgres/migrations/0003_version_0_5.sql, postgres/migrations/0004_version_0_6.sql]
+  - id: "13.05"
+    name: "Status workflow"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Steps with times"
+  - id: "13.06"
+    name: "Collaboration"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Notes, evidence, tasks with an end, and handovers that the next person accepts"
+    missing: "No files in a case"
+    sources: [backend/app/siem/casework.py]
+    tests: ["backend/tests/integration/test_work.py::test_tasks_and_a_handover"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "13.07"
+    name: "Service targets"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "service_levels.py: pause, handover, reopening, holidays, clock change"
+    sources: [backend/app/siem/service_levels.py]
+  - id: "13.08"
+    name: "Related cases"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Related cases with reasons"
+    risk: "No parent and child"
+  - id: "13.09"
+    name: "Ticket exchange"
+    implementation: implemented
+    verification: simulator
+    activation: off_by_default
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Tickets in Jira and ServiceNow: state and comments in both directions, no echo of our own changes, and a person decides in a conflict"
+    risk: "Only simulators of the documented interfaces answered"
+    needs: ["16.04"]
+    sources: [backend/app/siem/desks.py, backend/app/siem/outside.py]
+    tests: ["backend/tests/integration/test_work.py::test_a_ticket_and_its_case", "backend/tests/integration/test_work.py::test_a_ticket_in_doubt_is_not_made_twice", "backend/tests/integration/test_work.py::test_servicenow"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "13.10"
+    name: "Lessons learned"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "proposals.suggest from closed alerts"
+  - id: "14.01"
+    name: "Notifications"
+    implementation: implemented
+    verification: real_software
+    activation: needs_setup
+    since: "0.5.0"
+    what: "delivery.py with a real SMTP dialog over TLS, Alertmanager configuration checked"
+    risk: "No real mail provider or chat"
+    sources: [backend/app/siem/delivery.py]
+  - id: "14.02"
+    name: "Response guides"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Guidance in each rule, runbooks"
+  - id: "14.03"
+    name: "Workflow engine"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Playbooks with versions, branches, questions, waits, callbacks, undo and one switch that stops all. A second person puts one into use, and real actions still wait for an approval."
+    risk: "Steps can only go forward, so there are no loops"
+    needs: ["14.04", "14.05"]
+    sources: [backend/app/siem/playbooks.py, backend/app/api/work.py]
+    tests: ["backend/tests/integration/test_work.py::test_a_run_from_start_to_end", "backend/tests/integration/test_work.py::test_stop_and_undo", "backend/tests/integration/test_work.py::test_one_switch_stops_everything"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "14.04"
+    name: "Approval gates"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "response.py"
+    sources: [backend/app/siem/response.py]
+  - id: "14.05"
+    name: "Execution safety"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Protected targets, simulation is the default"
+  - id: "14.06"
+    name: "Failure handling"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Retries, results, time limits, a way for failures, and undo of what a stopped playbook did"
+    sources: [backend/app/siem/response.py, backend/app/siem/playbooks.py]
+    tests: ["backend/tests/integration/test_work.py::test_stop_and_undo"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "14.07"
+    name: "Endpoint action"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.4.0"
+    what: "Signed webhook"
+    risk: "No endpoint product"
+  - id: "14.08"
+    name: "Identity action"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.4.0"
+    what: "Signed webhook"
+    risk: "No identity service"
+  - id: "14.09"
+    name: "Network and mail"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.4.0"
+    what: "Block lists with an end"
+    risk: "No firewall read them"
+  - id: "14.10"
+    name: "Run history"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Audit chain with hashes"
+  - id: "15.01"
+    name: "Operational views"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Overview"
+  - id: "15.02"
+    name: "Interactive views"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Charts, tables, the map of techniques, and boards of your own about security events. Each person sees the figures with the own rights."
+    sources: [backend/app/siem/boards.py]
+    tests: ["backend/tests/integration/test_insight.py::test_a_dashboard_about_security"]
+    permissions: ["logs:read"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "15.03"
+    name: "Scheduled reports"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Reports tell by mail; the link asks for a sign-in"
+  - id: "15.04"
+    name: "Exports"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "CSV, PDF, JSON"
+  - id: "15.05"
+    name: "Audit trail"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Audit log"
+  - id: "15.06"
+    name: "Control mapping"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.5.0"
+    changed: "0.6.0"
+    what: "PCI DSS, ISO/IEC 27001, NIST CSF, 34 starts for SOC 2, and own ones, with risk, frequency and procedure"
+    risk: "The mapping is a start. Your control owners decide. The text of the criteria belongs to its publisher."
+    needs: ["25.01"]
+    sources: [backend/app/siem/controls.py]
+    tests: [backend/tests/integration/test_governance.py, "backend/tests/integration/test_assurance.py::test_a_test_of_a_control"]
+  - id: "15.07"
+    name: "Evidence packs"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Evidence package"
+    risk: "For cases. Reports are kept as files."
+  - id: "15.08"
+    name: "Service metrics"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Report of service levels with counts and missing times"
+  - id: "15.09"
+    name: "Detection quality"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Rule states, harmless and confirmed alerts in proposals"
+    missing: "No page with rates"
+  - id: "15.10"
+    name: "Executive trends"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Executive report"
+    missing: "No corrective actions"
+  - id: "16.01"
+    name: "Authentication"
+    implementation: implemented
+    verification: real_software
+    activation: needs_setup
+    since: "0.5.0"
+    changed: "0.6.0"
+    what: "Passwords, second factor, OpenID Connect, a directory over LDAP, SAML 2.0 and passkeys"
+    risk: "OpenLDAP answered. The SAML provider and the passkeys of the tests are programs of ours. No Active Directory, no commercial provider."
+    sources: [backend/app/services/sso.py, backend/app/services/directory.py, backend/app/services/saml.py, backend/app/services/passkeys.py]
+    tests: [backend/tests/integration/test_identity.py, backend/tests/integration/test_sign_in.py]
+  - id: "16.02"
+    name: "Role separation"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Roles, own roles"
+  - id: "16.03"
+    name: "Data scope"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Limits for log sources and fields, in searches, exports, counts, suggestions and expressions. What is made from all logs is closed for people with a limit."
+    risk: "They cannot use alerts, dashboards, reports and the assistant at all"
+    sources: [backend/app/services/access.py]
+    tests: ["backend/tests/integration/test_access.py::test_somebody_sees_only_some_sources", "backend/tests/integration/test_access.py::test_hidden_fields_cannot_be_read_or_guessed"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "16.04"
+    name: "Secret handling"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "credentials.py"
+    sources: [backend/app/services/credentials.py]
+  - id: "16.05"
+    name: "System audit"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Audit log"
+    risk: "The copy elsewhere has to be set up"
+  - id: "16.06"
+    name: "Hardening"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Hardening guide, scans in the pipeline"
+  - id: "16.07"
+    name: "Field protection"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "ai/privacy.py, test_privacy"
+    risk: "Views for people show all fields"
+    sources: [backend/app/ai/privacy.py]
+    tests: [backend/tests/unit/test_privacy.py]
+  - id: "16.08"
+    name: "Data boundaries"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    changed: "0.6.0"
+    what: "Policy for language models, approvals with a kind of data, and a log of what left"
+    missing: "No register for each kind of data"
+  - id: "16.09"
+    name: "Session controls"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Idle time, end of sessions, fresh proof for wide changes"
+    risk: "No limits by device"
+  - id: "16.10"
+    name: "Tamper alerts"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "self_watch.py"
+    sources: [backend/app/siem/self_watch.py]
+  - id: "17.01"
+    name: "Tenant boundary"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "test_tenants, row security"
+    tests: [backend/tests/integration/test_tenants.py]
+  - id: "17.02"
+    name: "Source assignment"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "By key and sender"
+    risk: "Unknown senders go to the first tenant"
+  - id: "17.03"
+    name: "Overlapping data"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Own databases per tenant"
+  - id: "17.04"
+    name: "Delegated roles"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Administrators per tenant, and grants for people of the provider"
+    risk: "No delegation of a part of a tenant"
+    sources: [backend/app/siem/usage.py]
+    tests: ["backend/tests/integration/test_tenants.py::test_the_provider_asks_before_a_visit"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "17.05"
+    name: "Provider console"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Switch of the tenant. A tenant can ask for a grant with a reason and an end before each visit."
+    missing: "No view across tenants"
+    needs: ["17.04"]
+    sources: [backend/app/siem/usage.py]
+    tests: ["backend/tests/integration/test_tenants.py::test_the_provider_asks_before_a_visit"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "17.06"
+    name: "Shared content"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "One library, own changes stay"
+    missing: "Only what is named here exists"
+  - id: "17.07"
+    name: "Service quotas"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Events per second"
+    missing: "No storage quota"
+  - id: "17.08"
+    name: "Customer portal"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "A page with figures, service and visits of the provider, for the role viewer"
+    missing: "No address and no look of its own"
+    sources: [backend/app/api/insight.py]
+    tests: ["backend/tests/integration/test_insight.py::test_usage_counts_once"]
+  - id: "17.09"
+    name: "Usage accounting"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Events, bytes, alerts, cases, searches and use of models for each day and tenant"
+    risk: "No invoices and no prices for storage"
+    sources: [backend/app/siem/usage.py]
+    tests: ["backend/tests/integration/test_insight.py::test_usage_counts_once"]
+    permissions: ["reports:read"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "17.10"
+    name: "Tenant lifecycle"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Create, suspend, delete by command"
+    missing: "No export at the end"
+  - id: "18.01"
+    name: "Deployment model"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Compose, Ansible, appliance"
+    missing: "See 18.03 and the test report for what ran on what"
+  - id: "18.02"
+    name: "Component design"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.4.0"
+    what: "Separate services"
+  - id: "18.03"
+    name: "Backups"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.4.0"
+    what: "backup.sh, restore.sh"
+    risk: "Small data only"
+    sources: [scripts/backup.sh, scripts/restore.sh]
+  - id: "18.04"
+    name: "Recovery targets"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Measured for a cluster on one computer"
+    missing: "No agreed targets"
+  - id: "18.05"
+    name: "Scale-out"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "More collectors and backends"
+    missing: "No shards"
+  - id: "18.06"
+    name: "Availability"
+    implementation: partial
+    verification: real_software
+    activation: needs_setup
+    since: "0.5.0"
+    what: "high-availability/, test.py"
+    missing: "One computer. Failover of PostgreSQL is a decision of a person, and the last change before a crash can be lost."
+    tests: [high-availability/test.py]
+  - id: "18.07"
+    name: "Site recovery"
+    implementation: not_built
+    verification: none
+    activation: none
+    since: "0.4.0"
+    missing: "No second site"
+  - id: "18.08"
+    name: "Disconnected mode"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.5.0"
+    what: "Works without the internet; lists of vulnerabilities from files"
+  - id: "18.09"
+    name: "Upgrade safety"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.5.0"
+    what: "Upgrade and rollback in the test report"
+  - id: "18.10"
+    name: "Service continuity"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Health of inputs and feeds"
+    missing: "Only what is named here exists"
+  - id: "18.11"
+    name: "One active scheduler for each job"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.6.0"
+    what: "A lock in the database decides which copy of the detector works"
+    risk: "Tested on one computer"
+    sources: [backend/app/siem/detector.py, high-availability/test.py]
+    tests: [backend/tests/unit/test_cluster.py]
+  - id: "19.01"
+    name: "Source health"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "quality.py"
+    sources: [backend/app/siem/quality.py]
+  - id: "19.02"
+    name: "Pipeline health"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Metrics of the collector"
+  - id: "19.03"
+    name: "Detection health"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Rule states, messages"
+  - id: "19.04"
+    name: "Resource use"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.5.0"
+    what: "Prometheus, Alertmanager"
+  - id: "19.05"
+    name: "End-to-end delay"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "health.latency"
+  - id: "19.06"
+    name: "Synthetic events"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "canary.py, metric and alert on its age"
+    sources: [backend/app/siem/canary.py]
+  - id: "19.07"
+    name: "Load testing"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "benchmark.py for minutes"
+    missing: "No run over days"
+  - id: "19.08"
+    name: "License meters"
+    implementation: not_applicable
+    verification: none
+    activation: none
+    since: "0.4.0"
+    risk: "There is no license to count"
+  - id: "19.09"
+    name: "Cost allocation"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Use of models with their cost, and bytes for each tenant"
+    missing: "No prices for storage and computers"
+    needs: ["17.09"]
+    sources: [backend/app/siem/usage.py]
+    tests: ["backend/tests/integration/test_insight.py::test_usage_counts_once"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "19.10"
+    name: "Forecasting"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "When the disks are full, with a fast and a slow case. Without two weeks of figures it says that it does not know."
+    missing: "Only for storage"
+    needs: ["17.09"]
+    sources: [backend/app/siem/usage.py]
+    tests: ["backend/tests/integration/test_insight.py::test_a_forecast_says_when_it_does_not_know"]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "20.01"
+    name: "Natural language"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Assistant, questions as SQL"
+    risk: "English"
+  - id: "20.02"
+    name: "Case summaries"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Summaries with references"
+  - id: "20.03"
+    name: "Alert analysis"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Groups and chains"
+  - id: "20.04"
+    name: "Guided triage"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    changed: "0.6.0"
+    what: "A draft for triage with facts, possible explanations, what is missing and next checks"
+    risk: "Written by fixed rules unless a model is approved. No large model was graded."
+    needs: ["26.06"]
+    sources: [backend/app/ai/soc/workflows.py]
+    tests: [backend/tests/integration/test_workflows.py]
+    migrations: [postgres/migrations/0004_version_0_6.sql]
+  - id: "20.05"
+    name: "Content drafting"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    changed: "0.6.0"
+    what: "Drafts of searches, hunting plans, texts for cases and ideas for rules"
+    missing: "No finished rule with examples"
+    needs: ["26.06"]
+    sources: [backend/app/ai/soc/workflows.py]
+    tests: [backend/tests/integration/test_workflows.py]
+  - id: "20.06"
+    name: "Knowledge search"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "documents.py, test_knowledge"
+    sources: [backend/app/services/documents.py]
+    tests: [backend/tests/integration/test_knowledge.py]
+  - id: "20.07"
+    name: "Agent workflows"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Only tools that read, test_ai_boundary"
+    risk: "No button to stop"
+    tests: [backend/tests/unit/test_ai_boundary.py]
+  - id: "20.08"
+    name: "Input safety"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "test_assistant: an instruction in a log"
+    tests: [backend/tests/integration/test_assistant.py]
+  - id: "20.09"
+    name: "Data governance"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "privacy.py at the one place that every request passes, also after a fallback"
+    sources: [backend/app/ai/privacy.py]
+  - id: "20.10"
+    name: "Quality review"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    changed: "0.6.0"
+    what: "24 questions with fixed answers, and a count of what people did with each draft"
+    missing: "No large model was graded. The questions test the assistant, not the eight workflows."
+    needs: ["26.07"]
+    sources: [backend/app/ai/soc/evaluation.py, backend/app/ai/soc/workflows.py]
+  - id: "21.01"
+    name: "Endpoint security"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "normalizers"
+    risk: "No product"
+  - id: "21.02"
+    name: "File integrity"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "File events of agents"
+  - id: "21.03"
+    name: "Posture checks"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Software and scanner results"
+    missing: "No results of configuration checks"
+  - id: "21.04"
+    name: "Network sensors"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "Suricata, Zeek"
+    risk: "Sample lines"
+  - id: "21.05"
+    name: "Cloud protection"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "Cloud findings"
+  - id: "21.06"
+    name: "Email and data"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "Mail rules"
+  - id: "21.07"
+    name: "Industrial sites"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "rules/industrial.yml, OT assets"
+    risk: "No site"
+    sources: [rules/industrial.yml]
+  - id: "21.08"
+    name: "Business systems"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "Database audits"
+  - id: "21.09"
+    name: "Development tools"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "GitHub audit rules"
+  - id: "21.10"
+    name: "Physical and IoT"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.4.0"
+    what: "Example of a door system"
+  - id: "22.01"
+    name: "Search interface"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "REST API with pages"
+    risk: "No jobs for long searches"
+  - id: "22.02"
+    name: "Alert interface"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "REST API"
+  - id: "22.03"
+    name: "Outbound streams"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.4.0"
+    what: "Forward by syslog and HTTPS"
+  - id: "22.04"
+    name: "Service identities"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    changed: "0.6.0"
+    what: "API tokens with rights, an end, a last use, an owner and a purpose"
+  - id: "22.05"
+    name: "Configuration API"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "REST API"
+  - id: "22.06"
+    name: "Event callbacks"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Messages with a stable id"
+    risk: "Webhooks of messages are not signed, those of responses are"
+  - id: "22.07"
+    name: "Custom extensions"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Plugins"
+  - id: "22.08"
+    name: "Content supply"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.5.0"
+    what: "Origin, license and hash of imported rules"
+    missing: "Packages of OriSOC are signed (27.01), and packages of rules are not"
+  - id: "22.09"
+    name: "Deployment code"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Backups, CSV, JSON"
+    missing: "No move of all content between servers"
+  - id: "22.10"
+    name: "Exit and migration"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.4.0"
+    what: "Versions of API and schema"
+    missing: "Only what is named here exists"
+  - id: "23.01"
+    name: "Events of payment systems"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.6.0"
+    what: "One documented format for core banking, switches, ATM, cards, treasury, messages, mobile and internet banking, privileged access, databases and security modules; card messages by data element, and ISO 20022"
+    risk: "No system of a bank was connected. Products have formats of their own, so an export has to fill ours."
+    sources: [backend/app/siem/parsers/banking.py]
+    tests: [backend/tests/unit/test_banking.py]
+  - id: "23.02"
+    name: "Protected references"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "Account, card, customer and payment numbers become tokens that still join, before anything is stored. Keys, PINs and check numbers are removed."
+    risk: "A changed DATA_TOKEN_KEY starts new tokens. Free text of other logs is only searched for card numbers, and only with MASK_CARD_NUMBERS."
+    sources: [backend/app/siem/protect.py]
+    tests: ["backend/tests/unit/test_banking.py::test_secrets_are_stored_nowhere", "backend/tests/unit/test_banking.py::test_references_become_tokens_that_still_join", "backend/tests/unit/test_overload.py::test_nothing_forbidden_waits_on_the_disk"]
+    settings: [DATA_TOKEN_KEY, MASK_CARD_NUMBERS]
+  - id: "23.03"
+    name: "Detections for payments"
+    implementation: implemented
+    verification: simulator
+    activation: active
+    since: "0.6.0"
+    what: "22 rules with examples for what is suspicious, what is allowed and what is maintenance"
+    risk: "The amounts and counts are ours. The bank has to set its own."
+    needs: ["23.01"]
+    sources: [rules/payments.yml]
+    tests: [backend/tests/unit/test_rules.py, "backend/tests/integration/test_banking.py::test_a_change_of_rights_and_an_unusual_approval_are_found", "backend/tests/integration/test_banking.py::test_one_person_for_both_steps"]
+    permissions: ["detections:write"]
+  - id: "23.04"
+    name: "Completeness of a business day"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "Numbers, totals and batches of the source against what is stored: missing, double, late, out of order, and clocks that are ahead. A difference can be explained, and stays visible."
+    risk: "It compares logs, and settles no money"
+    needs: ["23.01"]
+    sources: [backend/app/siem/completeness.py, backend/app/api/banking.py]
+    tests: ["backend/tests/integration/test_banking.py::test_completeness_of_a_day", "backend/tests/unit/test_banking.py::test_when_a_day_is_complete"]
+  - id: "23.05"
+    name: "Lost mandatory fields"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "A field that is needed and missing is told once, with the rules that need it, and its return too"
+    needs: ["23.01", "08.05"]
+    sources: [backend/app/siem/completeness.py, backend/app/siem/quality.py]
+    tests: ["backend/tests/integration/test_banking.py::test_a_lost_mandatory_field_is_told_once_with_the_rules_that_need_it"]
+  - id: "24.01"
+    name: "Rights for a time"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Asked for with a reason and a ticket, decided by another person, ended by the clock, and looked at afterwards"
+    needs: ["24.03"]
+    sources: [backend/app/services/access.py]
+    tests: ["backend/tests/integration/test_access.py::test_rights_for_a_time", "backend/tests/integration/test_access.py::test_rights_end_early_and_old_requests_count_no_more"]
+    permissions: ["users:manage", "views:write"]
+  - id: "24.02"
+    name: "Reviews of access"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "Every account and token with its facts at one moment, a decision for each, and removal that is done at once"
+    needs: ["22.04"]
+    sources: [backend/app/services/access.py]
+    tests: ["backend/tests/integration/test_access.py::test_a_review_of_access"]
+  - id: "24.03"
+    name: "Accounts of one person"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "Accounts that belong to one person count as one in every approval"
+    risk: "Somebody has to enter which accounts belong together"
+    sources: [backend/app/services/access.py]
+    tests: ["backend/tests/integration/test_access.py::test_rights_for_a_time"]
+  - id: "24.04"
+    name: "Exports with a second person"
+    implementation: implemented
+    verification: tests
+    activation: off_by_default
+    since: "0.6.0"
+    what: "From a number of events on, or for some sources. Each line of the file names who got it."
+    risk: "The mark is a column that somebody can delete"
+    needs: ["24.03"]
+    sources: [backend/app/services/access.py, backend/app/api/logs.py]
+    tests: ["backend/tests/integration/test_access.py::test_an_export_of_two_persons"]
+    permissions: ["exports:read", "users:manage"]
+  - id: "24.05"
+    name: "Compartments for cases"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "The database itself hides a case from everybody who is not a member, administrators too"
+    risk: "An administrator can make himself a member, and the audit log shows it. Version 0.5 does not know compartments."
+    needs: ["16.02"]
+    sources: [backend/app/services/access.py, postgres/migrations/0004_version_0_6.sql]
+    tests: ["backend/tests/integration/test_access.py::test_cases_in_a_compartment"]
+    permissions: ["users:manage", "cases:write"]
+  - id: "24.06"
+    name: "Keys managed by the bank"
+    implementation: not_built
+    verification: none
+    activation: none
+    since: "0.6.0"
+    missing: "Keys are in .env, encrypted backups and the database. There is no connection to a key service or security module of the bank, and no rotation of CREDENTIALS_KEY without entering the credentials again."
+  - id: "25.01"
+    name: "Tests of controls"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Every item of a period from 15 populations, a sample drawn by chance that anybody can draw again, a result for each item, and a review by another person. An empty population is never a pass."
+    risk: "Controls outside of OriSOC need evidence from elsewhere"
+    needs: ["15.06"]
+    sources: [backend/app/siem/assurance.py, backend/app/api/governance.py]
+    tests: ["backend/tests/integration/test_assurance.py::test_a_test_of_a_control", "backend/tests/integration/test_assurance.py::test_nothing_to_test_is_not_a_pass", "backend/tests/integration/test_assurance.py::test_the_same_seed_draws_the_same_sample"]
+  - id: "25.02"
+    name: "Access for an auditor"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "A role that reads the evidence of one period until a day, and nothing else"
+    needs: ["25.01"]
+    sources: [backend/app/services/access.py]
+    tests: ["backend/tests/integration/test_access.py::test_an_auditor_needs_an_engagement", "backend/tests/integration/test_assurance.py::test_an_auditor_and_the_file_of_a_period"]
+    permissions: ["audit:evidence", "users:manage"]
+  - id: "25.03"
+    name: "Evidence of a period in one signed file"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Controls, tests, whole populations, gaps and sums, with what the file does not show"
+    needs: ["25.01", "25.05"]
+    sources: [backend/app/siem/assurance.py, backend/app/services/signing.py]
+    tests: ["backend/tests/integration/test_assurance.py::test_an_auditor_and_the_file_of_a_period"]
+  - id: "25.04"
+    name: "Companies that do a part of the work"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Service, data, region, contract, last report and the next review"
+    risk: "No list of outages and no plan for an exit"
+    sources: [backend/app/siem/assurance.py]
+    tests: [backend/tests/integration/test_assurance.py]
+    permissions: ["reports:write"]
+  - id: "25.05"
+    name: "Signatures and an independent check"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Ed25519 signatures, keys that are replaced and stay valid, and a program that checks a package without OriSOC and without another library"
+    needs: ["16.04"]
+    sources: [backend/app/services/signing.py, scripts/verify_evidence.py]
+    tests: ["backend/tests/integration/test_holds.py::test_a_package_can_be_checked_without_orisoc", "backend/tests/integration/test_holds.py::test_the_verifier_agrees_with_another_library"]
+    permissions: ["users:manage", "audit:read"]
+    settings: [CREDENTIALS_KEY]
+  - id: "25.06"
+    name: "Evidence of changes to OriSOC itself"
+    implementation: partial
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "Changes of rules, settings and releases are in the audit log and in the comparison of settings"
+    missing: "Results of the pipeline and the number of a deployment are not joined with a change"
+    needs: ["27.02"]
+    sources: [backend/app/siem/drift.py, backend/app/services/audit.py]
+    tests: ["backend/tests/integration/test_drift_and_live.py::test_a_changed_setting_is_found_and_told_once"]
+  - id: "26.01"
+    name: "Approval of hosted models"
+    implementation: implemented
+    verification: tests
+    activation: off_by_default
+    since: "0.6.0"
+    what: "Nothing goes to a hosted model before somebody approved it for purposes, a kind of data and a time. A change of address, model, version or region ends the approval, and each attempt is checked again."
+    risk: "What the provider does with the data is in a contract that OriSOC cannot check. The region is recorded, and does not choose a provider."
+    needs: ["16.04", "20.09"]
+    tests: ["backend/tests/integration/test_ai_governance.py::test_a_hosted_model_waits_for_an_approval", "backend/tests/integration/test_ai_governance.py::test_a_revoked_approval_stops_the_second_attempt"]
+  - id: "26.02"
+    name: "Limits for models"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "Cost, requests, tokens, size and requests at the same time, for each provider and tenant"
+    risk: "The cost is an estimate from the prices that you enter"
+    tests: ["backend/tests/integration/test_ai_governance.py::test_limits_of_cost_rate_size_and_usage", "backend/tests/integration/test_ai_governance.py::test_requests_at_once"]
+  - id: "26.03"
+    name: "Addresses of models"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "A hosted model has a public address, a local one does not, and a redirect is refused"
+    risk: "A firewall should allow only these addresses too"
+    sources: [backend/app/ai/controls.py, backend/app/ai/providers.py]
+    tests: ["backend/tests/integration/test_ai_governance.py::test_a_local_model_has_no_public_address", "backend/tests/integration/test_ai_governance.py::test_failures_are_named"]
+  - id: "26.04"
+    name: "Failures of models"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Limited tries with a random wait, the pause that the provider asks for, the next approved model, and then fixed rules. Alerts, cases and rules never wait for a model."
+    needs: ["26.01"]
+    tests: ["backend/tests/integration/test_ai_governance.py::test_the_fallback_follows_the_same_rules", "backend/tests/integration/test_acceptance.py::test_3_everything_else_goes_on_when_the_model_fails"]
+  - id: "26.05"
+    name: "Record of each request"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Version of the model and of our instructions, decision, failure, cost and evidence. Texts are kept only as far as the policy says."
+    tests: ["backend/tests/integration/test_ai_governance.py::test_what_the_record_keeps"]
+  - id: "26.06"
+    name: "Eight workflows for analysts"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Triage, investigation, hunting plan, detection, case, response, intelligence and report. Facts without evidence are taken out, and nothing changes before a person decides."
+    risk: "Graded with a made-up model and fixed rules. The quality of a large model is not known."
+    needs: ["20.07", "26.04"]
+    sources: [backend/app/ai/soc/workflows.py, backend/app/api/assistant.py]
+    tests: ["backend/tests/integration/test_workflows.py::test_every_workflow_without_a_model", "backend/tests/integration/test_workflows.py::test_a_model_writes_and_the_server_checks", "backend/tests/integration/test_workflows.py::test_nothing_is_said_without_evidence"]
+    permissions: ["assistant:use"]
+  - id: "26.07"
+    name: "Corrections by analysts"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "Accepted, changed or rejected with a reason, counted for each model. Nothing learns from it by itself."
+    needs: ["26.06"]
+    sources: [backend/app/ai/soc/workflows.py]
+    tests: [backend/tests/integration/test_workflows.py]
+    permissions: ["assistant:use", "ai:manage"]
+  - id: "26.08"
+    name: "Streaming and vectors"
+    implementation: not_built
+    verification: none
+    activation: none
+    since: "0.6.0"
+    missing: "Answers are read whole, which the check of an answer needs anyway. No part of OriSOC makes vectors: knowledge is found with words."
+  - id: "27.01"
+    name: "Signed package for updates without the internet"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "Source, parts with their sums (CycloneDX), how it was made, and images, in one signed list"
+    risk: "Whoever builds it has to keep the key. No independent build."
+    needs: ["25.05"]
+    tests: ["backend/tests/integration/test_drift_and_live.py::test_package_for_an_update_without_internet", "backend/tests/integration/test_drift_and_live.py::test_bill_of_materials_names_what_is_installed"]
+  - id: "27.02"
+    name: "Settings that changed"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.6.0"
+    what: "Models, policies, rules, roles, routing and retention compared with a state that somebody accepted, told once"
+    needs: ["14.01"]
+    sources: [backend/app/siem/drift.py]
+    tests: ["backend/tests/integration/test_drift_and_live.py::test_a_changed_setting_is_found_and_told_once"]
+    permissions: ["audit:read", "users:manage"]
+  - id: "27.03"
+    name: "Check of real connections"
+    implementation: implemented
+    verification: simulator
+    activation: off_by_default
+    since: "0.6.0"
+    what: "One command asks every connection that is on, changes nothing and keeps the result"
+    risk: "No real product was there to ask"
+    sources: [backend/app/cli/verify_live.py]
+    tests: ["backend/tests/integration/test_drift_and_live.py::test_live_check_asks_only_what_is_on"]
+  - id: "27.04"
+    name: "Scans in the pipeline"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.6.0"
+    what: "Known weaknesses of packages and images, and secrets in files"
+    sources: [.github/workflows/ci.yml, .gitleaks.toml]
+    tests: [.github/workflows/ci.yml]
+  - id: "27.05"
+    name: "Register of capabilities"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.6.0"
+    what: "This file, its checks and its document"
+    sources: [docs/capabilities.yml, backend/tools/capabilities.py]
+    tests: [backend/tests/unit/test_capabilities.py]
+  - id: "27.06"
+    name: "Pilot and independent assessment"
+    implementation: not_built
+    verification: none
+    activation: none
+    since: "0.6.0"
+    missing: "Needs a bank, real sources and several weeks. The plan is in docs/PRODUCTION_READINESS.md."

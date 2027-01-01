@@ -19,6 +19,7 @@ from app.siem.logs import LogSearchService
 from app.siem.query import QueryError, parse_query
 from app.siem.sources import SourceService
 
+SOC2 = "SOC 2"  # the Trust Services Criteria, described in our own words
 State = Literal["out_of_scope", "mapped", "insufficient", "evidence", "reviewed"]
 
 
@@ -35,6 +36,22 @@ class Mapping(BaseModel):
     searches: list[SavedQuery] = Field(default_factory=list, max_length=20)
 
 
+class ControlDetails(BaseModel):
+    """What an auditor asks about a control."""
+
+    model_config = ConfigDict(extra="forbid")
+    objective: str = Field(default="", max_length=2000)
+    risk: str = Field(default="", max_length=2000)  # what happens without it
+    category: str = Field(default="", max_length=60)
+    nature: Literal["", "manual", "automated", "both"] = ""
+    frequency: Literal[
+        "", "continuous", "daily", "weekly", "monthly", "quarterly", "yearly", "on_event"
+    ] = ""
+    systems: list[str] = Field(default_factory=list, max_length=50)
+    population: str = Field(default="", max_length=60)  # where samples come from
+    outside: str = Field(default="", max_length=2000)  # evidence that OriSOC does not have
+
+
 class ControlInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     framework: str = Field(min_length=2, max_length=80)
@@ -46,6 +63,7 @@ class ControlInput(BaseModel):
     evidence: Mapping = Mapping()
     exceptions: str = Field(default="", max_length=4000)
     review_days: int = Field(default=90, ge=1, le=1095)
+    details: ControlDetails = ControlDetails()
 
 
 class Control(ControlInput):
@@ -86,10 +104,47 @@ TEMPLATES: list[ControlInput] = [
           ("DE.CM-09", "Computers and software are watched for harmful events"),
           ("DE.AE-02", "Harmful events are analyzed to understand them"),
           ("RS.MA-01", "The incident plan is carried out once an incident is declared")),
+    *[ControlInput(framework=SOC2, edition="2017 criteria, 2022 points of focus", control=n, title=t,
+                   details=ControlDetails(category=c)) for n, t, c in (
+        ("CC1.3", "Roles, duties and reporting lines for security are written down", "management"),
+        ("CC1.4", "People who work on security have the knowledge for it", "management"),
+        ("CC2.1", "Information that controls need is complete and right", "monitoring"),
+        ("CC2.2", "People inside know what they have to do for security, and how to report", "management"),
+        ("CC2.3", "Customers and others outside learn what concerns them", "management"),
+        ("CC3.2", "Risks for the goals are found and judged", "risk"),
+        ("CC3.3", "The possibility of fraud is part of the risk assessment", "risk"),
+        ("CC3.4", "Changes that matter for the controls are noticed", "risk"),
+        ("CC4.1", "Somebody checks regularly whether the controls work", "monitoring"),
+        ("CC4.2", "Weak points are told to those who can repair them, in time", "monitoring"),
+        ("CC5.2", "Controls over technology are chosen and built for the risks", "risk"),
+        ("CC5.3", "Policies say what is expected, and procedures put them into practice", "management"),
+        ("CC6.1", "Only known people and programs reach systems and data", "access"),
+        ("CC6.2", "Accounts are made after an approval, and removed when they are not needed", "access"),
+        ("CC6.3", "Rights follow the work of a person, with few rights and separated duties", "access"),
+        ("CC6.6", "Access from outside the network is protected", "access"),
+        ("CC6.7", "Data is protected when it is moved, and only some people may move it", "access"),
+        ("CC6.8", "Harmful software is kept out or found", "operations"),
+        ("CC7.1", "New weak points and changes of the configuration are found", "operations"),
+        ("CC7.2", "Systems are watched for signs of attacks, failures and mistakes", "operations"),
+        ("CC7.3", "Events are judged, and it is decided which are incidents", "operations"),
+        ("CC7.4", "Incidents are answered in the agreed way", "operations"),
+        ("CC7.5", "After an incident the service is restored, and the cause is treated", "operations"),
+        ("CC8.1", "Changes are asked for, tested, approved and written down", "change"),
+        ("CC9.1", "The risk of an interruption of the service is reduced", "risk"),
+        ("CC9.2", "Suppliers and partners are known, judged and watched", "risk"),
+        ("A1.1", "Capacity is watched, and there is enough of it", "availability"),
+        ("A1.2", "Backups, replacement systems and the environment fit the goals", "availability"),
+        ("A1.3", "The recovery plan is tested", "availability"),
+        ("C1.1", "Confidential information is known and protected", "confidentiality"),
+        ("C1.2", "Confidential information is destroyed when its time is over", "confidentiality"),
+        ("PI1.2", "Input is complete and right", "processing"),
+        ("PI1.3", "Processing is complete and right, and failures are found", "processing"),
+        ("PI1.5", "Stored items are kept complete and right", "processing"),
+    )],
 ]  # fmt: skip
 
 _COLUMNS = ("id, framework, edition, control, title, owner, in_scope, evidence, exceptions, "
-            "review_days, reviewed_at, reviewed_by, updated_by, updated_at")  # fmt: skip
+            "review_days, details, reviewed_at, reviewed_by, updated_by, updated_at")  # fmt: skip
 
 
 class ControlService:
@@ -116,16 +171,17 @@ class ControlService:
             except QueryError as exc:
                 raise BadRequestError(f"{search.title}: {exc}") from exc
         return {
-            **data.model_dump(exclude={"evidence"}),
+            **data.model_dump(exclude={"evidence", "details"}),
+            "details": data.details.model_dump_json(),
             "evidence": data.evidence.model_dump_json(),
         }
 
     def create(self, data: ControlInput, actor: str) -> Control:
         row = self.pg.one(
             "INSERT INTO controls (framework, edition, control, title, owner, in_scope, evidence, "
-            "exceptions, review_days, updated_by) VALUES (%(framework)s, %(edition)s, "
+            "exceptions, review_days, details, updated_by) VALUES (%(framework)s, %(edition)s, "
             "%(control)s, %(title)s, %(owner)s, %(in_scope)s, %(evidence)s, %(exceptions)s, "
-            f"%(review_days)s, %(actor)s) ON CONFLICT DO NOTHING RETURNING {_COLUMNS}",
+            f"%(review_days)s, %(details)s, %(actor)s) ON CONFLICT DO NOTHING RETURNING {_COLUMNS}",
             {**self._check(data), "actor": actor},
         )
         if row is None:
@@ -138,7 +194,7 @@ class ControlService:
             "UPDATE controls SET framework = %(framework)s, edition = %(edition)s, "
             "control = %(control)s, title = %(title)s, owner = %(owner)s, "
             "in_scope = %(in_scope)s, evidence = %(evidence)s, exceptions = %(exceptions)s, "
-            "review_days = %(review_days)s, reviewed_at = NULL, reviewed_by = '', "
+            "review_days = %(review_days)s, details = %(details)s, reviewed_at = NULL, reviewed_by = '', "
             f"updated_by = %(actor)s, updated_at = now() WHERE id = %(id)s RETURNING {_COLUMNS}",
             {**self._check(data), "actor": actor, "id": control_id},
         )

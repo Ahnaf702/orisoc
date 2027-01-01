@@ -26,7 +26,7 @@ class Field:
 SEVERITIES = ("informational", "low", "medium", "high", "critical")
 CATEGORIES = (
     "authentication", "identity", "network", "threat", "process", "file", "web", "database",
-    "cloud", "dns", "configuration", "system", "other",
+    "cloud", "dns", "configuration", "payment", "system", "other",
 )  # fmt: skip
 OUTCOMES = ("success", "failure", "unknown")
 ACTIONS = (
@@ -36,6 +36,9 @@ ACTIONS = (
     "process_start", "process_accessed", "process_injected", "image_loaded", "registry_changed",
     "service_installed", "task_created", "log_cleared", "logging_disabled",
     "file_changed", "web_request", "dns_query", "database_query", "config_changed", "api_call",
+    "payment_created", "payment_approved", "payment_released", "payment_rejected",
+    "payment_reversed", "beneficiary_changed", "limit_changed", "account_reactivated",
+    "customer_record_read", "batch_closed", "key_used", "key_changed",
     "other",
 )  # fmt: skip
 

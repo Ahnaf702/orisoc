@@ -1,11 +1,12 @@
 import logging
 import secrets
-from datetime import datetime
-from typing import Annotated, Any
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
+from uuid import UUID
 
 import segno
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Form, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
@@ -21,12 +22,14 @@ from app.core.errors import (
     AppError,
     AuthenticationError,
     BadRequestError,
+    ConflictError,
     ForbiddenError,
     RateLimitedError,
     SecondFactorError,
 )
 from app.core.tenants import DEFAULT, SLUG
 from app.services.factors import Enrollment, FactorState
+from app.services.passkeys import Passkey
 from app.services.sign_in import SessionInfo, SignedIn
 from app.services.users import Permission, StoredUser, User
 
@@ -41,6 +44,8 @@ class LoginRequest(BaseModel):
     email: Annotated[str, Field(max_length=254)]
     password: SecretStr = Field(max_length=200)
     code: str = Field(default="", max_length=40)  # of the second factor, or a recovery code
+    method: Literal["account", "directory"] = "account"  # who knows the password
+    tenant: TenantSlug = DEFAULT  # for the directory
 
 
 class TenantName(BaseModel):
@@ -103,10 +108,21 @@ def _login(data: LoginRequest, request: Request, services: Services) -> tuple[st
         logger.info("login_failed", extra={"ip": ip, "reason": reason})
         return AuthenticationError(message)
 
-    user = services.users.check_password(email, data.password.get_secret_value())
-    if user is None or not platform.sign_in.allows_password(user):
-        raise refuse("password", "The email or password is wrong.")
-    factors = ["password"]
+    user: StoredUser | None
+    if data.method == "directory":
+        platform.services(data.tenant)  # refuses tenants that are not active
+        try:
+            user = platform.directory.check(
+                data.tenant, email, data.password.get_secret_value()
+            ).user
+        except (AuthenticationError, ConflictError) as exc:
+            raise refuse("directory", exc.message) from exc
+        factors = ["directory"]
+    else:
+        user = services.users.check_password(email, data.password.get_secret_value())
+        if user is None or not platform.sign_in.allows_password(user):
+            raise refuse("password", "The email or password is wrong.")
+        factors = ["password"]
     if platform.factors.state(user.tenant, user.id).is_on:
         if not data.code.strip():
             raise SecondFactorError("Enter the code of your authenticator app.")
@@ -116,11 +132,12 @@ def _login(data: LoginRequest, request: Request, services: Services) -> tuple[st
         factors.append("second")
         if proof == "recovery":
             _record(services, user, ip, "auth.recovery_code")
-    if platform.sign_in.is_emergency(user):
+    if data.method == "account" and platform.sign_in.is_emergency(user):
         _record(services, user, ip, "auth.emergency")
         logger.warning("emergency_sign_in", extra={"user_id": str(user.id)})
-    _record(services, user, ip, factors=factors)
-    return platform.sign_in.start(user, method="password", factors=factors, ip=ip,
+    _record(services, user, ip, factors=factors, method=data.method)
+    method = "password" if data.method == "account" else "directory"
+    return platform.sign_in.start(user, method=method, factors=factors, ip=ip,
                                   agent=request.headers.get("user-agent", ""))  # fmt: skip
 
 
@@ -160,6 +177,9 @@ def me(services: ServicesDep, who: SignedInDep) -> Session:
 class SignInOptions(BaseModel):
     passwords: bool
     sso: str = ""  # the text of the button
+    directory: str = ""
+    saml: str = ""
+    passkeys: bool = True
 
 
 @router.get("/options")
@@ -169,7 +189,11 @@ def options(services: ServicesDep, tenant: TenantSlug = DEFAULT) -> SignInOption
     if known is None or known.status != "active":
         return SignInOptions(passwords=True)
     policy = services.platform.sign_in.policy(tenant)
-    return SignInOptions(passwords=True, sso=policy.sso.name if policy.sso.is_enabled else "")
+    return SignInOptions(
+        passwords=True, sso=policy.sso.name if policy.sso.is_enabled else "",
+        directory=policy.directory.name if policy.directory.is_enabled else "",
+        saml=policy.saml.name if policy.saml.is_enabled else "",
+    )  # fmt: skip
 
 
 def _to_provider(services: Services, address: str, state: str) -> RedirectResponse:
@@ -230,6 +254,92 @@ def sso_callback(
         _set_cookie(response, services, token)
     response.delete_cookie(STATE_COOKIE, path="/api/v1/auth/sso")
     return response
+
+
+# --- SAML ---
+
+SAML_COOKIE = "orisoc_saml"
+
+
+@router.get("/saml/metadata", include_in_schema=False)
+def saml_metadata(services: ServicesDep) -> Response:
+    return Response(services.platform.saml.metadata(), media_type="application/samlmetadata+xml")
+
+
+@router.get("/saml/start", include_in_schema=False)
+def saml_start(services: ServicesDep, tenant: TenantSlug = DEFAULT) -> RedirectResponse:
+    services.platform.services(tenant)
+    address, state = services.platform.saml.start(tenant)
+    response = RedirectResponse(address, status_code=303)
+    # The provider sends the answer with a form, and only a cookie of this kind comes back with it.
+    response.set_cookie(SAML_COOKIE, state, max_age=600, httponly=True, samesite="none", secure=True,
+                        path="/api/v1/auth/saml")  # fmt: skip
+    return response
+
+
+@router.post("/saml/acs", include_in_schema=False)
+def saml_answer(
+    request: Request, services: ServicesDep,
+    SAMLResponse: Annotated[str, Form(max_length=1_000_000)] = "",  # the standard's name
+    RelayState: Annotated[str, Form(max_length=200)] = "",
+) -> RedirectResponse:  # fmt: skip
+    platform, ip = services.platform, client_ip(request)
+    try:
+        expected = request.cookies.get(SAML_COOKIE, "")
+        if not RelayState or not expected or not secrets.compare_digest(RelayState, expected):
+            raise AuthenticationError("This sign-in was started in another browser. Start again.")
+        result = platform.saml.finish(RelayState, SAMLResponse)
+    except AppError as exc:
+        services.audit.record(
+            "auth.saml", outcome="failure", ip=ip, details={"reason": exc.message}
+        )
+        response = RedirectResponse(f"/?sign_in_error={quote(exc.message)}", status_code=303)
+        response.delete_cookie(SAML_COOKIE, path="/api/v1/auth/saml")
+        return response
+    _record(services, result.user, ip, factors=result.factors, method="saml", is_new=result.is_new)
+    token, _ = platform.sign_in.start(result.user, method="saml", factors=result.factors, ip=ip,
+                                      agent=request.headers.get("user-agent", ""))  # fmt: skip
+    response = RedirectResponse("/", status_code=303)
+    _set_cookie(response, services, token)
+    response.delete_cookie(SAML_COOKIE, path="/api/v1/auth/saml")
+    return response
+
+
+# --- passkeys ---
+
+
+class PasskeyAnswer(BaseModel):
+    state: str = Field(max_length=200)
+    answer: dict[str, Any]
+
+
+class NewPasskey(PasskeyAnswer):
+    name: str = Field(min_length=1, max_length=60)
+
+
+@router.post("/passkey/begin")
+def begin_passkey_sign_in(services: ServicesDep, tenant: TenantSlug = DEFAULT) -> dict[str, Any]:
+    services.platform.services(tenant)
+    return services.platform.passkeys.ask(tenant)
+
+
+@router.post("/passkey/finish")
+def finish_passkey_sign_in(
+    data: PasskeyAnswer, request: Request, response: Response, services: ServicesDep
+) -> Session:
+    platform, ip = services.platform, client_ip(request)
+    try:
+        user = platform.passkeys.check(data.state, data.answer)
+    except AuthenticationError as exc:
+        services.audit.record("auth.login", outcome="failure", ip=ip,
+                              details={"reason": "passkey", "message": exc.message})  # fmt: skip
+        raise
+    factors = ["passkey", "second"]
+    _record(services, user, ip, factors=factors, method="passkey")
+    token, _ = platform.sign_in.start(user, method="passkey", factors=factors, ip=ip,
+                                      agent=request.headers.get("user-agent", ""))  # fmt: skip
+    _set_cookie(response, services, token)
+    return _session(services, platform.sign_in.check(token))
 
 
 # --- the own account ---
@@ -320,9 +430,15 @@ def remove_second_factor(
 
 def _prove(data: ProofInput, request: Request, services: Services, who: SignedIn) -> None:
     """The password, and the code when there is a second factor. The same limit as for sign-ins."""
-    if who.method != "password":
+    if who.method == "passkey":
+        if who.proven_at and datetime.now(UTC) - who.proven_at < timedelta(minutes=5):
+            return
+        raise BadRequestError("Confirm with your passkey that it is you.")
+    if who.method not in ("password", "directory"):
         raise BadRequestError("Sign in again at your identity provider to confirm that it is you.")
-    credentials = LoginRequest(email=who.user.email, password=data.password, code=data.code)
+    credentials = LoginRequest(
+        email=who.user.email, password=data.password, code=data.code, tenant=who.user.tenant,
+        method="directory" if who.method == "directory" else "account")  # fmt: skip
     token, _ = _login(credentials, request, services)
     # The check made a session. Only the proof is needed here.
     fresh = services.platform.sign_in.check(token)
@@ -334,6 +450,62 @@ def _prove(data: ProofInput, request: Request, services: Services, who: SignedIn
 def prove(data: ProofInput, request: Request, services: ServicesDep, who: Person) -> None:
     """Confirms again who this is, for changes that need a fresh proof."""
     _prove(data, request, services, who)
+
+
+@router.post("/prove/passkey", status_code=204)
+def prove_with_passkey(data: PasskeyAnswer, services: ServicesDep, who: Person) -> None:
+    """The same with a passkey: the answer to a question from /auth/passkey/begin."""
+    if services.platform.passkeys.check(data.state, data.answer).id != who.user.id:
+        raise ForbiddenError("This passkey belongs to another account.")
+    services.platform.sign_in.proven(who, second=True)
+
+
+@router.get("/passkeys")
+def passkeys(services: ServicesDep, who: Person) -> list[Passkey]:
+    return services.platform.passkeys.keys(who.user.tenant, who.user.id)
+
+
+@router.post("/passkeys/begin")
+def begin_passkey(
+    data: ProofInput, request: Request, services: ServicesDep, who: Person
+) -> dict[str, Any]:
+    """A new key can sign in alone, so it needs a fresh proof of who this is."""
+    _prove(data, request, services, who)
+    return services.platform.passkeys.begin(who.user)
+
+
+@router.post("/passkeys", status_code=201)
+def finish_passkey(
+    data: NewPasskey, request: Request, services: ServicesDep, who: Person
+) -> Passkey:
+    made = services.platform.passkeys.finish(who.user, data.state, data.name, data.answer)
+    services.platform.services(who.user.tenant).audit.record(
+        "auth.passkey_added", actor_id=str(who.user.id), actor_email=who.user.email,
+        actor_role=who.user.role, resource=data.name, ip=client_ip(request))  # fmt: skip
+    return made
+
+
+@router.delete("/passkeys/{key_id}", status_code=204)
+def delete_passkey(key_id: UUID, request: Request, services: ServicesDep, who: Person) -> None:
+    services.platform.passkeys.delete(who.user, key_id)
+    services.platform.services(who.user.tenant).audit.record(
+        "auth.passkey_removed", actor_id=str(who.user.id), actor_email=who.user.email,
+        actor_role=who.user.role, resource=str(key_id), ip=client_ip(request))  # fmt: skip
+
+
+class DirectoryLink(BaseModel):
+    login: str = Field(min_length=1, max_length=254)
+    password: SecretStr = Field(max_length=200)
+
+
+@router.post("/directory/link", status_code=204)
+def link_directory(
+    data: DirectoryLink, request: Request, services: ServicesDep, who: Person
+) -> None:
+    """Connects the account that is signed in with the same person in the directory."""
+    user = services.platform.directory.link(who.user.tenant, who.user.id, data.login,
+                                            data.password.get_secret_value())  # fmt: skip
+    _record(services, user, client_ip(request), "auth.identity_linked", method="directory")
 
 
 @router.delete("/sessions/{session}", status_code=204)

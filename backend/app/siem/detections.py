@@ -20,7 +20,7 @@ from pydantic import (
 from app.core.clickhouse import Database
 from app.core.config import Severity
 from app.core.errors import ConflictError, NotFoundError
-from app.siem.query import Group, QueryError, Term, parse_query
+from app.siem.query import Group, QueryError, Term, is_source_field, parse_query
 from app.siem.schema import FIELDS
 
 _BUILTIN_NAMESPACE = UUID("c1a5b0de-7f0e-4b5e-9c57-5f0d7f1f2a33")
@@ -40,7 +40,7 @@ def _check_query(value: str) -> str:
 
 
 def _check_field(value: str) -> str:
-    if value not in GROUPABLE:
+    if value not in GROUPABLE and not is_source_field(value):
         raise ValueError(f"{value} is not a field that can be grouped")
     return value
 
@@ -67,8 +67,9 @@ class Threshold(BaseModel):
             _check_field(self.field)
             if self.threshold > 1000:
                 raise ValueError("threshold: at most 1000 different values")
-        if self.metric == "sum" and (
-            self.field not in FIELDS or FIELDS[self.field].type != "number"
+        if self.metric == "sum" and not (
+            is_source_field(self.field)
+            or (self.field in FIELDS and FIELDS[self.field].type == "number")
         ):
             raise ValueError("field: a sum needs a number, such as bytes_out")
         return self
@@ -222,6 +223,7 @@ def with_exceptions(logic: Logic, exceptions: Iterable[RuleException]) -> Logic:
 
 # Fields that version 0.4 does not know. They are stored only when somebody uses them, so that
 # version can still read all other rules.
+ROLLBACK = "rollback"  # the author of what app/cli/prepare_rollback.py writes
 NEW_FIELDS = ("evaluation", "origin", "exceptions")
 
 
@@ -324,11 +326,12 @@ class RuleService:
 
     def ensure_builtin(self) -> int:
         """Add new built-in rules, and update those that nobody has changed. Rules that a person
-        changed or deleted stay as they are. Returns the number of rules that were written."""
+        changed or deleted stay as they are. Those that were only taken out for a way back to an
+        older version return. Returns the number of rules that were written."""
         known = {
             row[0]: row[1:]
             for row in self.db.query(
-                "SELECT id, definition, updated_by, is_deleted, description, severity "
+                "SELECT id, definition, updated_by, is_deleted, description, severity, is_enabled "
                 f"FROM {self.table} FINAL", account="rw",
             ).rows
         }  # fmt: skip
@@ -336,11 +339,13 @@ class RuleService:
         for rule in builtin_rules():
             definition = json.dumps(self._definition(rule))
             if rule.id in known:
-                before, author, deleted, description, severity = known[rule.id]
+                before, author, deleted, description, severity, was_on = known[rule.id]
                 same = (before, description, severity) == (
                     definition, rule.description, rule.severity,
                 )  # fmt: skip
-                if author != "system" or deleted or same:
+                if author == ROLLBACK and deleted:
+                    rule = rule.model_copy(update={"is_enabled": was_on})
+                elif author != "system" or deleted or same:
                     continue
             write.append(rule.model_copy(update={"updated_at": now}))
         if write:

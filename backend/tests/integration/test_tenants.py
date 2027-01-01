@@ -280,3 +280,57 @@ def test_credentials_and_integrations_stay_in_their_tenant(
     # An input makes the server connect elsewhere, so it belongs to the platform.
     body = {"kind": "http", "settings": {"url": "http://10.0.0.1/"}}
     assert client.post("/api/v1/inputs/test", json=body, headers=acme).status_code == 403
+
+
+def test_new_records_stay_in_their_tenant(
+    client: TestClient, as_admin: dict[str, str], tenants: dict[str, dict[str, str]]
+) -> None:
+    """Version 0.6: lists, holds, playbooks, scopes, notebooks, keys and the rest."""
+    acme, globex = tenants["acme"], tenants["globex"]
+    now = datetime.now(UTC)
+    period = {"start": (now - timedelta(hours=1)).isoformat(), "end": now.isoformat()}
+    made = {
+        "lists": {"name": "secret_list"},
+        "evidence/holds": {"name": "Secret hold", "reason": "A letter of the court", "reference": "1", **period},
+        "playbooks": {"name": "Secret playbook", "playbook": {"start": "a", "steps": {
+            "a": {"type": "note", "title": "x", "text": "x"}}}},
+        "access/scopes": {"name": "Secret scope", "users": ["x@example.com"], "sources": ["x"]},
+        "notebooks": {"name": "Secret notebook", "question": "Who?", **period},
+        "boards": {"name": "Secret board", "panels": [{"title": "x"}]},
+        "third-parties": {"name": "Secret company", "service": "Hosting"},
+    }  # fmt: skip
+    for path, body in made.items():
+        answer = client.post(f"/api/v1/{path}", headers=acme, json=body)
+        assert answer.status_code == 201, (path, answer.text)
+        assert "ecret" in client.get(f"/api/v1/{path}", headers=acme).text, path
+        assert "ecret" not in client.get(f"/api/v1/{path}", headers=globex).text, path
+        assert "ecret" not in client.get(f"/api/v1/{path}", headers=as_admin).text, path
+    hold = client.get("/api/v1/evidence/holds", headers=acme).json()[0]["id"]
+    assert client.get(f"/api/v1/evidence/holds/{hold}/events", headers=globex).status_code == 404
+    custody = client.get("/api/v1/evidence/custody", headers=globex).json()
+    assert custody["log"] == []
+
+
+def test_the_provider_asks_before_a_visit(
+    client: TestClient, as_admin: dict[str, str], tenants: dict[str, dict[str, str]]
+) -> None:
+    acme = tenants["acme"]
+    visit = {**as_admin, "X-OriSOC-Tenant": "acme"}
+    assert client.get("/api/v1/sources", headers=visit).status_code == 200
+    policy = {"needs_grant": True}
+    assert (
+        client.put(
+            "/api/v1/oversight/policy", headers=visit, json={"needs_grant": False}
+        ).status_code
+        == 403
+    )
+    assert client.put("/api/v1/oversight/policy", headers=acme, json=policy).status_code == 204
+    assert client.get("/api/v1/sources", headers=visit).status_code == 403
+    grant = {"supervisor": "admin@example.com", "reason": "Help with a source", "hours": 1}
+    made = client.post("/api/v1/oversight/grants", headers=acme, json=grant)
+    assert made.status_code == 201, made.text
+    assert client.get("/api/v1/sources", headers=visit).status_code == 200
+    assert client.post("/api/v1/oversight/grants", headers=visit, json=grant).status_code == 403
+    client.post(f"/api/v1/oversight/grants/{made.json()['id']}/end", headers=acme)
+    assert client.get("/api/v1/sources", headers=visit).status_code == 403
+    client.put("/api/v1/oversight/policy", headers=acme, json={"needs_grant": False})

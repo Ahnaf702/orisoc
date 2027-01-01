@@ -5,6 +5,7 @@ import { api, ApiError } from "../api";
 import { ErrorNote, Field, Mark } from "../components/ui";
 import { setSession } from "../session";
 import type { Session } from "../types";
+import { askPasskey, hasPasskeys } from "../passkeys";
 
 /** Another tenant than the first one has its own address: /?tenant=name */
 const query = () => new URLSearchParams(window.location.search);
@@ -19,14 +20,18 @@ export function Login() {
   const [refused, setRefused] = useState(query().get("sign_in_error") ?? "");
   const options = useQuery({
     queryKey: ["sign-in-options", tenant], retry: false,
-    queryFn: () => api.get<{ sso: string }>(`/auth/options?tenant=${encodeURIComponent(tenant)}`),
+    queryFn: () => api.get<{ sso: string; directory?: string; saml?: string; passkeys?: boolean }>(`/auth/options?tenant=${encodeURIComponent(tenant)}`),
   });
+  const [useDirectory, setUseDirectory] = useState(true);
+  const byDirectory = Boolean(options.data?.directory) && useDirectory;
+  const welcome = (session: Session) => {
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    setSession(client, session);
+  };
+  const withPasskey = useMutation({ mutationFn: async () => api.post<Session>("/auth/passkey/finish", await askPasskey(tenant)), onSuccess: welcome });
   const signIn = useMutation({
-    mutationFn: () => api.post<Session>("/auth/login", { email, password, ...(needsCode && { code }) }),
-    onSuccess: (session) => {
-      if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
-      setSession(client, session);
-    },
+    mutationFn: () => api.post<Session>("/auth/login", { email, password, ...(needsCode && { code }), ...(byDirectory && { method: "directory", tenant }) }),
+    onSuccess: welcome,
     onError: (error) => {
       if (error instanceof ApiError && error.code === "second_factor_required") setNeedsCode(true);
     },
@@ -46,12 +51,18 @@ export function Login() {
         {options.data?.sso && !needsCode && (
           <>
             <a className="button primary" href={`/api/v1/auth/sso/start?tenant=${encodeURIComponent(tenant)}`}>{options.data.sso}</a>
-            <p className="hint">Or with an account of OriSOC:</p>
+            <p className="hint">Or with a password:</p>
           </>
         )}
-        <Field label="Email">
+        {options.data?.saml && !needsCode && <a className="button primary" href={`/api/v1/auth/saml/start?tenant=${encodeURIComponent(tenant)}`}>{options.data.saml}</a>}
+        {options.data?.directory && !needsCode && (
+          <Field label="Your password is from">
+            {(id) => <select id={id} value={byDirectory ? "directory" : "account"} onChange={(e) => setUseDirectory(e.target.value === "directory")}><option value="directory">{options.data.directory}</option><option value="account">OriSOC</option></select>}
+          </Field>
+        )}
+        <Field label={byDirectory ? "Email or account" : "Email"}>
           {(id) => (
-            <input id={id} type="email" autoComplete="username" required value={email} readOnly={needsCode}
+            <input id={id} type={byDirectory ? "text" : "email"} autoComplete="username" required value={email} readOnly={needsCode}
               onChange={(e) => setEmail(e.target.value)} />
           )}
         </Field>
@@ -73,6 +84,8 @@ export function Login() {
         <button type="submit" className={options.data?.sso && !needsCode ? undefined : "primary"} disabled={signIn.isPending}>
           {signIn.isPending ? "Signing in" : "Sign in"}
         </button>
+        {options.data?.passkeys && hasPasskeys() && !needsCode && <button type="button" disabled={withPasskey.isPending} onClick={() => withPasskey.mutate()}>Sign in with a passkey</button>}
+        <ErrorNote error={withPasskey.error} />
         {needsCode && <button type="button" className="link" onClick={() => {
           setNeedsCode(false);
           setCode("");
