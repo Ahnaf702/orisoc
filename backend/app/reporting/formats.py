@@ -258,9 +258,9 @@ class _Pdf(FPDF):
             self.set_font(self.face, "B", 7.5)
             head = [self.get_string_width(w) for w in column[0].split()] or [0.0]
             self.set_font(self.face, "", 7.5)
-            size = {w: self.get_string_width(w) for text in column[1:] for w in text[:700].split()}
+            size = {w: self.get_string_width(w) for text in column[1:] for w in text.split()}
             words.append(min(34.0, max([*head, *size.values()])) + 2.6)
-            lines = [sum(size[w] + 0.8 for w in text[:700].split()) for text in column[1:]]
+            lines = [sum(size[w] + 0.8 for w in text.split()) for text in column[1:]]
             whole.append(max([sum(head), *(min(n, 90.0) for n in lines)]) + 2.6)
         free = self.epw - sum(words)
         if free <= 0:  # more than a page holds: every column gets its share, and long words break
@@ -272,6 +272,8 @@ class _Pdf(FPDF):
 
     def grid(self, header: list[str], rows: list[list[str]]) -> None:
         self.set_font(self.face, "", 7.5)
+        # Words of a state are in the language of the report. Names and texts stay as they are.
+        rows = [[(self.t(v) if v in VALUES else v)[:700] for v in row] for row in rows]
         widths = self._widths([header, *rows[:200]])
         with self.table(
             col_widths=widths,
@@ -280,11 +282,10 @@ class _Pdf(FPDF):
             borders_layout="HORIZONTAL_LINES",
             padding=0.7,
         ) as table:
-            for index, values in enumerate([header, *rows]):
+            for values in [header, *rows]:
                 row = table.row()
                 for value in values:
-                    known = index and value in VALUES
-                    row.cell(self.t(value)[:700] if known else value[:700])
+                    row.cell(value)
 
     def bars(self, names: list[str], values: list[float]) -> None:
         top = max(values) or 1

@@ -1,11 +1,11 @@
 {
  "report": {
-  "run_id": "ff8c0238-9dad-45de-b475-325372372724",
+  "run_id": "b7aa5263-54c5-40a6-ae6b-c1f3ee0e311b",
   "status": "draft",
   "revision": 1,
-  "sha256_of_snapshot": "306c9391b97134d64d581589aa9d47eb40193dc9dce80745d652fe357f14bf7f",
+  "sha256_of_snapshot": "09de8b0a760efe2c3e847718542d134a83f5a34423737ec445a791306b919dfe",
   "made_by": "admin@example.com",
-  "made_at": "2027-01-01T16:34:52.144487+00:00",
+  "made_at": "2027-01-01T16:36:55.228410+00:00",
   "reviewed_by": "",
   "approved_by": "",
   "corrects": "",
@@ -100,9 +100,9 @@
   }
  },
  "snapshot": {
-  "to": "2027-01-01T16:34:52Z",
+  "to": "2027-01-01T16:36:54Z",
   "case": null,
-  "from": "2026-12-31T16:34:52Z",
+  "from": "2026-12-31T16:36:54Z",
   "brand": {
    "name": "",
    "color": "#0369a1",
@@ -883,7 +883,7 @@
    "weaknesses_exploited": "count of weaknesses",
    "activity_to_detection": "alert.created_at - alert.first_seen"
   },
-  "snapshot_at": "2027-01-01T16:34:52Z",
+  "snapshot_at": "2027-01-01T16:36:55Z",
   "template_version": "1",
   "dictionary_version": "metrics 1"
  }

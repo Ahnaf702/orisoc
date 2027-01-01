@@ -1,11 +1,11 @@
 ﻿"SOC manager, daily"
-Period,"31 Dec 2026, 16:34 UTC - 01 Jan 2027, 16:34 UTC"
+Period,"31 Dec 2026, 16:36 UTC - 01 Jan 2027, 16:36 UTC"
 Status,"draft, internal"
-Made,"01 Jan 2027, 16:34 UTC, by: admin@example.com"
-Snapshot,"01 Jan 2027, 16:34 UTC"
+Made,"01 Jan 2027, 16:36 UTC, by: admin@example.com"
+Snapshot,"01 Jan 2027, 16:36 UTC"
 Template,"soc-daily, 1, metrics 1"
-Run,"ff8c0238-9dad-45de-b475-325372372724, Revision 1"
-SHA-256,306c9391b97134d64d581589aa9d47eb40193dc9dce80745d652fe357f14bf7f
+Run,"b7aa5263-54c5-40a6-ae6b-c1f3ee0e311b, Revision 1"
+SHA-256,09de8b0a760efe2c3e847718542d134a83f5a34423737ec445a791306b919dfe
 Coverage of the sources,15 of 15 expected sources sent readable records. 0 problems of sources fall into this period.
 Not in this report,"Steps that came too late: Service levels are off, so nothing says what is late."
 
