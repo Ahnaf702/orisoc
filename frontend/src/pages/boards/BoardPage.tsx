@@ -15,7 +15,7 @@ import { WidgetView } from "./WidgetView";
 
 const HOURS = [[1, "1 hour"], [4, "4 hours"], [24, "24 hours"], [72, "3 days"], [168, "7 days"], [720, "30 days"], [2160, "90 days"]] as const;
 const content = (d: BoardContent): BoardContent => ({ title: d.title, about: d.about, hours: d.hours, query: d.query, widgets: d.widgets });
-const ROW = 64; // pixels from one row to the next, as in styles.css
+const ROW = 74; // pixels from one row to the next, as in styles.css
 const WAYS: Record<string, "left" | "right" | "up" | "down"> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 const local = (iso: string) => iso.slice(0, 16);
 

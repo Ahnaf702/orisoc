@@ -171,6 +171,7 @@ def main() -> int:
                 for text in steps:
                     step(page, text)
                 page.wait_for_load_state("networkidle")
+                page.wait_for_function("![...document.querySelectorAll('main *')].some(e => !e.children.length && e.textContent.trim() === 'Loading')", timeout=30000)  # fmt: skip
                 picture = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
                 picture.quantize(220, dither=Image.Dither.NONE).save(
                     IMAGES / f"{name}.png", optimize=True
