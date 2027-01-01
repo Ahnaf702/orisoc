@@ -14,7 +14,9 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from hashlib import sha256
 from typing import Annotated, Any, Literal, Protocol
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -23,8 +25,23 @@ import re2
 from psycopg.types.json import Json
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.ai.controls import (
+    ApprovalInput,
+    BlockedError,
+    Failure,
+    Places,
+    Purpose,
+    Shared,
+    Terms,
+    check_address,
+    check_approval,
+    cost,
+    estimate,
+    purpose_of,
+)
 from app.ai.privacy import Outbound, OutboundFilter
 from app.ai.providers import (
+    MAX_WAIT,
     GenerateRequest,
     Kind,
     LLMProvider,
@@ -52,8 +69,6 @@ from app.siem.schema import FIELDS
 
 logger = logging.getLogger(__name__)
 
-# From the least to the most that a request tells about the organization.
-Shared = Literal["question", "aggregates", "alerts", "events"]
 MAX_LOGGED = 200_000  # characters
 PAUSE = 60  # seconds without requests to a provider that just failed
 NAMES = ("user", "target_user", "host", "src_ip", "dst_ip", "host_ip", "domain")
@@ -87,6 +102,10 @@ class AiPolicyInput(BaseModel):
     )
     max_requests_per_hour: int = Field(default=0, ge=0, le=100_000)  # 0 means no limit
     max_tokens_per_day: int = Field(default=0, ge=0, le=1_000_000_000)
+    max_cost_per_month: Decimal = Field(default=Decimal(0), ge=0, le=10_000_000)
+    # The record of a request always has its size and its hash. The texts themselves are kept for
+    # hosted models, where the record shows what left, and for local ones only when asked for.
+    keep_texts: Literal["never", "hosted", "always"] = "hosted"
     keep_log_days: int = Field(default=90, ge=1, le=3650)
     keep_conversations_days: int = Field(default=90, ge=1, le=3650)
 
@@ -141,6 +160,16 @@ class ProviderInput(BaseModel):
     retries: int = Field(default=1, ge=0, le=5)
     json_mode: bool = True
     is_enabled: bool = True
+    revision: str = Field(default="", max_length=120)  # an answer of another one is not used
+    region: str = Field(default="", max_length=80)
+    context_tokens: int = Field(default=0, ge=0, le=10_000_000)  # 0: not known
+    concurrency: int = Field(default=4, ge=1, le=200)
+    requests_per_minute: int = Field(default=0, ge=0, le=100_000)  # 0: no limit
+    price_in: Decimal = Field(default=Decimal(0), ge=0, le=100_000)  # for a million tokens
+    price_out: Decimal = Field(default=Decimal(0), ge=0, le=100_000)
+    budget_month: Decimal = Field(
+        default=Decimal(0), ge=0, le=10_000_000, decimal_places=2
+    )  # 0: no limit
 
     @field_validator("base_url")
     @classmethod
@@ -165,6 +194,13 @@ class ProviderInfo(ProviderInput):
     updated_at: datetime | None = None
     paused_until: datetime | None = None
     last_error: str = ""
+    data_class: Shared | Literal[""] = ""
+    purposes: list[Purpose] = Field(default_factory=list)
+    terms: Terms = Field(default_factory=Terms)
+    approved_by: str = ""
+    approved_at: datetime | None = None
+    approved_until: datetime | None = None
+    cost_month: Decimal = Decimal(0)
 
 
 class LogEntry(BaseModel):
@@ -180,6 +216,13 @@ class LogEntry(BaseModel):
     duration_ms: int
     tokens_in: int
     tokens_out: int
+    revision: str = ""
+    prompt_version: str = ""
+    decision: str = ""
+    failure: str = ""
+    cost: Decimal = Decimal(0)
+    usage_known: bool = True
+    evidence: list[str] = Field(default_factory=list)
     request: str = ""
     response: str = ""
 
@@ -192,11 +235,13 @@ class Credentials(Protocol):
 class _Health:
     until: float = 0  # time.monotonic() until which others are asked first
     error: str = ""
+    is_closed: bool = False  # the provider itself asked for this pause
 
 
 @dataclass(frozen=True)
 class _Candidate:
     config: ProviderConfig
+    rules: ProviderInfo
     credential: str = ""
     priority: int = 10
 
@@ -226,6 +271,7 @@ class AiGateway:
         self.names = OutboundFilter(self._directory)
         self._state = _State()
         self._health: dict[str, _Health] = {}
+        self._places = Places()
         self._lock = threading.Lock()
 
     # --- settings ---
@@ -257,24 +303,38 @@ class AiGateway:
 
     def _read_candidates(self) -> list[_Candidate]:
         found = [
-            _Candidate(self._config(p), p.credential, p.priority)
+            _Candidate(self._config(p), p, p.credential, p.priority)
             for p in self._stored() if p.is_enabled
         ]  # fmt: skip
         if self.settings.ai_provider != "mock":
-            config = ProviderConfig.from_settings(self.settings)
-            found.append(_Candidate(config, priority=1001))
+            found.append(
+                _Candidate(
+                    ProviderConfig.from_settings(self.settings), self._from_server(), priority=1001
+                )
+            )
         return sorted(found, key=lambda c: c.priority)
 
     def _stored(self) -> list[ProviderInfo]:
         rows = self.pg.all("SELECT * FROM ai_providers ORDER BY priority, lower(name)")
         return [ProviderInfo(**{k: v for k, v in r.items() if k != "tenant"}) for r in rows]
 
+    def _from_server(self) -> ProviderInfo:
+        """Whoever can write the settings of the server decided for this provider. What it may see
+        is still up to the policy."""
+        c = ProviderConfig.from_settings(self.settings)
+        return ProviderInfo(
+            name=c.name, kind=c.kind, base_url=c.base_url, model=c.model, is_local=c.is_local,
+            priority=1000, timeout_seconds=round(c.timeout_seconds) or 1, retries=c.retries,
+            data_class="events", approved_by="server settings",
+            approved_until=datetime(2099, 1, 1, tzinfo=UTC),
+        )  # fmt: skip
+
     @staticmethod
     def _config(p: ProviderInput) -> ProviderConfig:
         return ProviderConfig(
             kind=p.kind, model=p.model, base_url=p.base_url, name=p.name, is_local=p.is_local,
             max_tokens=p.max_tokens, temperature=p.temperature, timeout_seconds=p.timeout_seconds,
-            retries=p.retries, json_mode=p.json_mode,
+            retries=p.retries, json_mode=p.json_mode, revision=p.revision,
         )  # fmt: skip
 
     def policy(self) -> AiPolicy:
@@ -284,7 +344,7 @@ class AiGateway:
         self.pg.run(
             "INSERT INTO ai_policy (settings, updated_by) VALUES (%s, %s) ON CONFLICT (tenant) "
             "DO UPDATE SET settings = excluded.settings, updated_by = excluded.updated_by, "
-            "updated_at = now()", [Json(data.model_dump()), actor],
+            "updated_at = now()", [Json(data.model_dump(mode="json")), actor],
         )  # fmt: skip
         self.changed()
         return self.policy()
@@ -292,12 +352,10 @@ class AiGateway:
     def providers(self) -> list[ProviderInfo]:
         found = self._stored()
         if self.settings.ai_provider != "mock":
-            c = ProviderConfig.from_settings(self.settings)
-            found.append(ProviderInfo(
-                name=c.name, kind=c.kind, base_url=c.base_url, model=c.model, is_local=c.is_local,
-                priority=1000, timeout_seconds=round(c.timeout_seconds) or 1, retries=c.retries,
-            ))  # fmt: skip
+            found.append(self._from_server())
+        spent = self._spent()
         for provider in found:
+            provider.cost_month = spent.get(provider.name, Decimal(0))
             if (health := self._health.get(provider.name)) and health.error:
                 provider.last_error = health.error
                 left = health.until - time.monotonic()
@@ -315,11 +373,25 @@ class AiGateway:
         if data.kind == "openai_compatible" and data.is_local and not data.base_url:
             raise BadRequestError("Give the address of the local server, for example "
                                   "http://ollama:11434/v1.")  # fmt: skip
+        check_address(data.base_url, is_local=data.is_local)
         values = {**data.model_dump(), "updated_by": actor}
         names = list(values)
         if provider_id:
+            # An approval is for one model at one address.
+            same = " AND ".join(
+                f"{n} = %({n})s"
+                for n in ("kind", "base_url", "model", "revision", "region", "is_local")
+            )
+            keeps = ", ".join(
+                f"{n} = CASE WHEN {same} THEN {n} ELSE {empty} END"
+                for n, empty in (
+                    ("approved_by", "''"),
+                    ("approved_at", "NULL"),
+                    ("approved_until", "NULL"),
+                )
+            )
             row = self.pg.one(
-                f"UPDATE ai_providers SET {', '.join(f'{n} = %({n})s' for n in names)}, "
+                f"UPDATE ai_providers SET {', '.join(f'{n} = %({n})s' for n in names)}, {keeps}, "
                 "updated_at = now() WHERE id = %(id)s RETURNING *", {**values, "id": provider_id},
             )  # fmt: skip
         else:
@@ -333,6 +405,36 @@ class AiGateway:
         self.changed()
         return ProviderInfo(**{k: v for k, v in row.items() if k != "tenant"})
 
+    def approve(self, provider_id: UUID, data: ApprovalInput, actor: str) -> ProviderInfo:
+        now = datetime.now(UTC)
+        until = data.until if data.until.tzinfo else data.until.replace(tzinfo=UTC)
+        if not now < until <= now + timedelta(days=366):
+            raise BadRequestError("An approval ends within a year.")
+        if data.terms.training == "yes" and data.data_class != "question":
+            raise BadRequestError(
+                "This provider trains with what it gets, so it can only be approved for questions."
+            )
+        row = self.pg.one(
+            "UPDATE ai_providers SET data_class = %s, purposes = %s, terms = %s, approved_by = %s, "
+            "approved_at = now(), approved_until = %s WHERE id = %s RETURNING *",
+            [data.data_class, list(data.purposes), Json(data.terms.model_dump()), actor, until,
+             provider_id],
+        )  # fmt: skip
+        if row is None:
+            raise NotFoundError("This provider does not exist.")
+        self.changed()
+        return ProviderInfo(**{k: v for k, v in row.items() if k != "tenant"})
+
+    def revoke(self, provider_id: UUID) -> str:
+        """Counts for requests that wait for a second attempt too."""
+        row = self.pg.one(
+            "UPDATE ai_providers SET approved_by = '', approved_at = NULL, approved_until = NULL "
+            "WHERE id = %s RETURNING name", [provider_id])  # fmt: skip
+        if row is None:
+            raise NotFoundError("This provider does not exist.")
+        self.changed()
+        return str(row["name"])
+
     def delete_provider(self, provider_id: UUID) -> str:
         row = self.pg.one("DELETE FROM ai_providers WHERE id = %s RETURNING name", [provider_id])
         if row is None:
@@ -342,17 +444,35 @@ class AiGateway:
 
     # --- requests ---
 
-    def bound(self, actor: str, purpose: str, shared: Shared) -> "Session":
-        return Session(self, actor, purpose, shared)
+    def bound(
+        self, actor: str, purpose: str, shared: Shared, evidence: Sequence[str] = ()
+    ) -> "Session":
+        """`evidence` are the ids of what the request is about, for the record."""
+        return Session(self, actor, purpose, shared, evidence)
 
-    def candidates(self, shared: Shared) -> list[_Candidate]:
+    def _permit(self, candidate: _Candidate, purpose: str, shared: Shared) -> str:
+        """Why this request may go to this model, with the settings as they are now."""
+        state = self._refresh()
+        if not state.policy.allows(shared, is_local=candidate.config.is_local):
+            raise BlockedError(
+                "policy", f"The policy does not share {shared} with {candidate.key}."
+            )
+        current = next((c for c in state.candidates if c.key == candidate.key), None)
+        if current is None or current.config != candidate.config:
+            raise BlockedError("policy", f"{candidate.key} was changed or turned off.")
+        return check_approval(current.rules, purpose_of(purpose), shared)
+
+    def candidates(self, shared: Shared, purpose: str = "assistant") -> list[_Candidate]:
         """The models that may see this. One that just failed is asked after the others."""
         state = self._refresh()
         now = time.monotonic()
-        allowed = [
-            c for c in state.candidates
-            if state.policy.allows(shared, is_local=c.config.is_local)
-        ]  # fmt: skip
+        allowed = []
+        for candidate in state.candidates:
+            try:
+                self._permit(candidate, purpose, shared)
+            except BlockedError:
+                continue
+            allowed.append(candidate)
         return sorted(allowed, key=lambda c: self._health.get(c.key, _Health()).until > now)
 
     def clean(self, text: str, *, is_local: bool, used: Outbound | None = None) -> str:
@@ -412,9 +532,41 @@ class AiGateway:
         if row and policy.max_tokens_per_day and row["tokens"] >= policy.max_tokens_per_day:
             raise RateLimitedError("The daily limit of tokens for language models is reached.")
 
+    def _spent(self) -> dict[str, Decimal]:
+        """The cost of this month for each provider."""
+        rows = self.pg.all(
+            "SELECT provider, sum(cost) AS cost FROM ai_log WHERE cost > 0 "
+            "AND ts >= date_trunc('month', now()) GROUP BY provider")  # fmt: skip
+        return {r["provider"]: r["cost"] for r in rows}
+
+    def _check_provider(self, candidate: _Candidate, size: int, max_tokens: int) -> None:
+        """The limits of one provider. They count what was sent, also by other processes."""
+        rules = candidate.rules
+        health = self._health.get(candidate.key)
+        if health and health.is_closed and health.until > time.monotonic():
+            raise BlockedError("paused", f"{rules.name} asked for a pause.")
+        if rules.context_tokens and size + max_tokens > rules.context_tokens:
+            raise BlockedError("too_large", f"The request is too large for {rules.name}.")
+        if rules.requests_per_minute:
+            row = self.pg.one(
+                "SELECT count(*) AS n FROM ai_log WHERE provider = %s AND duration_ms > 0 "
+                "AND ts > now() - interval '1 minute'", [rules.name])  # fmt: skip
+            if row and row["n"] >= rules.requests_per_minute:
+                raise BlockedError("rate", f"{rules.name} got its requests for this minute.")
+        limit = self.policy().max_cost_per_month
+        if rules.budget_month or limit:
+            spent = self._spent()
+            # What this request can cost at most counts already.
+            most = cost(rules.price_in, rules.price_out, size, max_tokens)
+            if rules.budget_month and spent.get(rules.name, Decimal(0)) + most > rules.budget_month:
+                raise BlockedError("budget", f"The budget of {rules.name} for this month is used.")
+            if limit and sum(spent.values(), Decimal(0)) + most > limit:
+                raise BlockedError("budget", "The budget for language models is used.")
+
     def ask(
         self, candidate: _Candidate, system: str, messages: Messages, *, as_json: bool,
         actor: str, purpose: str, shared: Shared, max_tokens: int = 0,
+        evidence: Sequence[str] = (), permit: bool = True,
     ) -> Reply:  # fmt: skip
         """One provider, with a record of the request and of the answer."""
         config, used = candidate.config, Outbound()
@@ -423,29 +575,65 @@ class AiGateway:
             for m in messages
         ]
         started = time.perf_counter()
-        reply, outcome = Reply(""), "ok"
+        reply, outcome, decision = Reply(""), "ok", "connection test without data"
+        failure: Failure = ""
+        sent = json.dumps({"system": system, "messages": messages}, ensure_ascii=False)
+        size = estimate(sent)
+        was_sent = False
+
+        def check() -> None:
+            nonlocal decision
+            if permit:
+                decision = self._permit(candidate, purpose, shared)
+
         try:
-            answered: Reply = self._client(candidate).complete(
-                system, messages, as_json=as_json, max_tokens=max_tokens
-            )
+            check()
+            self._check_provider(candidate, size, max_tokens or config.max_tokens)
+            with self._places.take(candidate.key, candidate.rules.concurrency):
+                was_sent = True
+                answered: Reply = self._client(candidate).complete(
+                    system, messages, as_json=as_json, max_tokens=max_tokens, before_retry=check
+                )
             reply = answered
             self._health.pop(candidate.key, None)
             # The log keeps the answer as it came, with the stand-ins.
             return replace(answered, text=used.restore(answered.text))
         except AppError as exc:
-            outcome = exc.message
-            self._health[candidate.key] = _Health(time.monotonic() + PAUSE, exc.message)
+            outcome, failure = exc.message, getattr(exc, "category", "server")
+            if not isinstance(exc, BlockedError):
+                wait = float(getattr(exc, "wait", 0))
+                is_closed = wait > MAX_WAIT
+                self._health[candidate.key] = _Health(
+                    time.monotonic() + (min(wait, 3600) if is_closed else PAUSE), exc.message,
+                    is_closed,
+                )  # fmt: skip
             raise
         finally:
-            sent = json.dumps({"system": system, "messages": messages}, ensure_ascii=False)
+            tokens_in, tokens_out = reply.tokens_in, reply.tokens_out
+            known = reply.usage_known if outcome == "ok" else not was_sent
+            if was_sent and not known:
+                # Not reported, or the answer was lost on the way: then the estimate counts.
+                tokens_in = tokens_in or size
+                tokens_out = tokens_out or estimate(reply.text)
+            price = cost(candidate.rules.price_in, candidate.rules.price_out, tokens_in, tokens_out)
+            keep = self.policy().keep_texts
+            shown = keep == "always" or (keep == "hosted" and not config.is_local)
+            texts = [t.replace("\0", "") for t in (sent, reply.text)]
+            if not shown:
+                texts = [f"[{len(t):,} characters, SHA-256 {sha256(t.encode()).hexdigest()}]" if t
+                         else "" for t in texts]  # fmt: skip
+            elif not was_sent:
+                texts[0] = "[not sent]"
             self.pg.run(
                 "INSERT INTO ai_log (actor, purpose, provider, model, is_local, shared, outcome, "
-                "duration_ms, tokens_in, tokens_out, request, response) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                "duration_ms, tokens_in, tokens_out, request, response, revision, prompt_version, "
+                "decision, failure, cost, usage_known, evidence) VALUES (%s, %s, %s, %s, %s, %s, %s, "
+                "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 [actor or "system", purpose, config.name, config.model, config.is_local, shared,
-                 outcome, round((time.perf_counter() - started) * 1000), reply.tokens_in,
-                 reply.tokens_out, sent.replace("\0", "")[:MAX_LOGGED],
-                 reply.text.replace("\0", "")[:MAX_LOGGED]],
+                 outcome, max(1, round((time.perf_counter() - started) * 1000)) if was_sent else 0,
+                 tokens_in, tokens_out, texts[0][:MAX_LOGGED], texts[1][:MAX_LOGGED],
+                 reply.revision[:200], sha256(system.encode()).hexdigest()[:12], decision if was_sent
+                 else "blocked", failure, price, known, list(evidence)[:100]],
             )  # fmt: skip
 
     def test(self, provider_id: UUID | None, actor: str) -> dict[str, Any]:
@@ -454,13 +642,13 @@ class AiGateway:
         if stored is None:
             raise NotFoundError("This provider does not exist.")
         config = self._config(stored) if stored.id else ProviderConfig.from_settings(self.settings)
-        candidate = _Candidate(replace(config, retries=0), stored.credential)
+        candidate = _Candidate(replace(config, retries=0), stored, stored.credential)
         started = time.perf_counter()
         try:
             reply = self.ask(
                 candidate, 'Reply with the JSON object {"ready": true} and nothing else.',
                 [{"role": "user", "content": "Are you ready?"}], as_json=True, actor=actor,
-                purpose="connection test", shared="question",
+                purpose="connection test", shared="question", permit=False,
             )  # fmt: skip
         except AppError as exc:
             return {"ok": False, "message": exc.message}
@@ -486,7 +674,8 @@ class AiGateway:
         clause = " AND ".join(where)
         rows = self.pg.all(
             "SELECT id, ts, actor, purpose, provider, model, is_local, shared, outcome, "
-            f"duration_ms, tokens_in, tokens_out FROM ai_log WHERE {clause} "
+            "duration_ms, tokens_in, tokens_out, revision, prompt_version, decision, failure, cost, "
+            f"usage_known, evidence FROM ai_log WHERE {clause} "
             "ORDER BY id DESC LIMIT %(limit)s OFFSET %(offset)s",
             {**params, "limit": page_size, "offset": (page - 1) * page_size},
         )
@@ -503,7 +692,9 @@ class AiGateway:
         rows = self.pg.all(
             "SELECT provider, model, is_local, count(*) AS requests, "
             "count(*) FILTER (WHERE outcome <> 'ok') AS failed, sum(tokens_in) AS tokens_in, "
-            "sum(tokens_out) AS tokens_out, round(avg(duration_ms))::int AS average_ms "
+            "sum(tokens_out) AS tokens_out, sum(cost) AS cost, count(*) FILTER (WHERE NOT usage_known) "
+            "AS estimated, count(*) FILTER (WHERE decision = 'blocked') AS blocked, "
+            "round(avg(duration_ms) FILTER (WHERE duration_ms > 0))::int AS average_ms "
             "FROM ai_log WHERE ts > now() - interval '30 days' GROUP BY 1, 2, 3 ORDER BY 4 DESC"
         )
         return {"days": 30, "providers": [dict(r) for r in rows]}
@@ -528,7 +719,11 @@ class Session:
     """One request of a feature. It behaves like a single provider, and asks the next one when one
     fails. `name` and `model` are those of the model that answered."""
 
-    def __init__(self, gateway: AiGateway, actor: str, purpose: str, shared: Shared) -> None:
+    def __init__(
+        self, gateway: AiGateway, actor: str, purpose: str, shared: Shared,
+        evidence: Sequence[str] = (),
+    ) -> None:  # fmt: skip
+        self.evidence = evidence
         self.gateway = gateway
         self.actor = actor
         self.purpose = purpose
@@ -541,7 +736,7 @@ class Session:
             c.config.is_local or state.policy.allow_external for c in state.candidates
         )
         self.hide_names = state.policy.hide_names
-        self._found = gateway.candidates(shared)
+        self._found = gateway.candidates(shared, purpose)
         if self._found:
             self._use(self._found[0])
 
@@ -564,6 +759,7 @@ class Session:
                 reply = self.gateway.ask(
                     candidate, system, messages, as_json=as_json, actor=self.actor,
                     purpose=self.purpose, shared=self.shared, max_tokens=max_tokens,
+                    evidence=self.evidence,
                 )  # fmt: skip
             except AppError as exc:
                 last = exc

@@ -13,6 +13,7 @@ from app.ai.assistant import AssistantService
 from app.ai.gateway import AiGateway
 from app.ai.soc.service import SocAssistant
 from app.ai.soc.tools import Services as ToolServices
+from app.ai.soc.workflows import WorkflowService
 from app.core.clickhouse import Database
 from app.core.config import Settings
 from app.core.errors import AuthenticationError, EnrollmentError, ForbiddenError, ProofError
@@ -111,6 +112,7 @@ class Services:
     credentials: CredentialService
     ai: AiGateway
     soc_assistant: SocAssistant
+    workflows: WorkflowService
     chains: ChainService
     documents: DocumentService
     delivery: DeliveryService
@@ -226,8 +228,10 @@ def _build(platform: Platform, tenant: str) -> Services:
         rules=rules, soc=soc, posture=lambda: current(alerts, assets, behavior, sources),
         integrations=integrations.instances, ask=assistant.ask, documents=documents,
     )  # fmt: skip
+    helper = SocAssistant(pg, provider, tools, platform.workers)
     return Services(
-        soc_assistant=SocAssistant(pg, provider, tools, platform.workers),
+        soc_assistant=helper,
+        workflows=WorkflowService(pg, provider, helper),
         documents=documents,
         delivery=delivery,
         quality=quality,
