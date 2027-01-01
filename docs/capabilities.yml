@@ -18,7 +18,7 @@
 version: 0.7.0
 evidence:
   date: 2027-01-01
-  environment: One virtual machine with 8 processors, ClickHouse 26.8, PostgreSQL 18, Docker. No product of another company, no bank, no second computer.
+  environment: One virtual machine with 2 processors, ClickHouse 26.8, PostgreSQL 18, Docker. No product of another company, no bank, no second computer.
   report: docs/TEST_REPORT.md
 owners: Roles, until an organization names people
 

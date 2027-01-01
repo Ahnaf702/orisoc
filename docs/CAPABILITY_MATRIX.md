@@ -2,7 +2,7 @@
 
 What OriSOC 0.7.0 does, what it does not do, and how far each statement was checked. This document is written from [capabilities.yml](capabilities.yml), which also names owners, rights, settings, migrations and the way back for each entry. `python -m tools.capabilities` checks it, and so does the pipeline.
 
-Evidence of 2027-01-01: One virtual machine with 8 processors, ClickHouse 26.8, PostgreSQL 18, Docker. No product of another company, no bank, no second computer. Details are in the [test report](TEST_REPORT.md).
+Evidence of 2027-01-01: One virtual machine with 2 processors, ClickHouse 26.8, PostgreSQL 18, Docker. No product of another company, no bank, no second computer. Details are in the [test report](TEST_REPORT.md).
 
 | Total | Entries |
 |---|---|
