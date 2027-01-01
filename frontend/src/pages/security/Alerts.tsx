@@ -4,10 +4,12 @@ import { useSearchParams } from "react-router-dom";
 
 import { api } from "../../api";
 import { AlertTable, OpenAlerts } from "../../components/security";
-import { Empty, ErrorNote, Loading, MultiSelect, Tabs } from "../../components/ui";
+import { useChange } from "../../components/forms";
+import { PersonSelect } from "../../components/soc";
+import { Empty, ErrorNote, Loading, MultiSelect, Panel, Status, Tabs } from "../../components/ui";
 import { counted } from "../../format";
-import { SEVERITIES, type AlertPage } from "../../security";
-import { useSession } from "../../session";
+import { SEVERITIES, STATUS_LABELS, type AlertPage } from "../../security";
+import { useCan, useSession } from "../../session";
 
 const VIEWS = {
   open: { label: "Open", statuses: ["new", "investigating"] },
@@ -47,6 +49,13 @@ export default function Alerts() {
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
+  const canWork = useCan("alerts:write");
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [changes, setChanges] = useState({ status: "", assignee: "", note: "" });
+  const bulk = useChange(() => api.post<{ changed: number; problems: { problem: string }[] }>("/alerts/bulk", { ids: chosen, change: Object.fromEntries(Object.entries(changes).filter(([, v]) => v)) }), ["alerts"], () => {
+    setChosen([]);
+    setChanges({ status: "", assignee: "", note: "" });
+  });
   const data = alerts.data;
   const lastPage = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
   return (
@@ -82,13 +91,27 @@ export default function Alerts() {
         </select>
         <button type="submit" className="primary">Search</button>
       </form>
+      {chosen.length > 0 && <Panel title={`Change ${counted(chosen.length, "alert")}`}>
+        <form className="search" onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          bulk.mutate(undefined);
+        }}>
+          <select aria-label="New status" value={changes.status} onChange={(e) => setChanges({ ...changes, status: e.target.value })}><option value="">Same status</option>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <PersonSelect id="bulk-assignee" value={changes.assignee} onChange={(assignee) => setChanges({ ...changes, assignee })} />
+          <input className="grow" aria-label="Note" placeholder="Why" required={["resolved", "false_positive"].includes(changes.status)} value={changes.note} onChange={(e) => setChanges({ ...changes, note: e.target.value })} />
+          <button type="submit" className="primary" disabled={bulk.isPending || (!changes.status && !changes.assignee && !changes.note)}>Change them</button>
+          <button type="button" onClick={() => setChosen([])}>Choose none</button>
+        </form>
+        <ErrorNote error={bulk.error} />
+      </Panel>}
+      {bulk.data && chosen.length === 0 && <p role="status"><Status kind={bulk.data.problems.length ? "warn" : "good"}>{counted(bulk.data.changed, "alert")} changed{bulk.data.problems.length > 0 && `, ${bulk.data.problems.length} not: ${bulk.data.problems[0]?.problem ?? ""}`}</Status></p>}
       <ErrorNote error={alerts.error} retry={() => void alerts.refetch()} />
       <section className="panel flush" aria-busy={alerts.isPlaceholderData}>
         {alerts.isPending && <Loading height={240} />}
         {data && data.alerts.length === 0 && (
           <Empty>{view === "open" ? "No open alerts match." : "No alerts match."}</Empty>
         )}
-        {data && data.alerts.length > 0 && <AlertTable alerts={data.alerts} />}
+        {data && data.alerts.length > 0 && <AlertTable alerts={data.alerts} chosen={chosen} onChoose={canWork ? setChosen : undefined} />}
       </section>
       {data && data.total > 0 && (
         <div className="pager">

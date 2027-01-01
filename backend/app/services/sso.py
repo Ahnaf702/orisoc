@@ -47,7 +47,7 @@ class SsoResult:
     is_new: bool = False
 
 
-def _hash(value: str) -> str:
+def hash_state(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
@@ -135,7 +135,7 @@ class SsoService:
         nonce, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
         Postgres(self.pool, tenant).run(
             "INSERT INTO login_states (state, nonce, verifier, user_id) VALUES (%s, %s, %s, %s)",
-            [_hash(state), nonce, verifier, user_id],
+            [hash_state(state), nonce, verifier, user_id],
         )
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
         query = {
@@ -154,7 +154,7 @@ class SsoService:
         row = pg.one(
             "DELETE FROM login_states WHERE state = %s "
             f"AND created_at > now() - interval '{STATE_MINUTES} minutes' "
-            "RETURNING nonce, verifier, user_id", [_hash(state)],
+            "RETURNING nonce, verifier, user_id", [hash_state(state)],
         )  # fmt: skip
         if row is None:
             raise AuthenticationError("This sign-in took too long. Start again.")
@@ -225,6 +225,18 @@ class SsoService:
             if item.group in groups:
                 return item.role
         raise AuthenticationError("Your groups do not give access to OriSOC. Ask an administrator.")
+
+    def accept(self, tenant: str, settings: SsoSettings, claims: dict[str, Any], factors: list[str]
+               ) -> SsoResult:  # fmt: skip
+        """The account of a person whom a directory or a SAML provider vouched for. The same rules
+        as for OpenID Connect: the groups decide about the role, and an email alone is no proof."""
+        return self._account(Postgres(self.pool, tenant), tenant, settings, claims, factors)
+
+    def connect(
+        self, tenant: str, settings: SsoSettings, claims: dict[str, Any], user_id: UUID
+    ) -> StoredUser:
+        """Joins an account that somebody is signed in to with the identity that was just proven."""
+        return self._link(Postgres(self.pool, tenant), settings, claims, user_id)
 
     def _account(self, pg: Postgres, tenant: str, settings: SsoSettings, claims: dict[str, Any],
                  factors: list[str]) -> SsoResult:  # fmt: skip

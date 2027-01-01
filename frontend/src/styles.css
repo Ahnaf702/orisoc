@@ -489,3 +489,17 @@ a:hover .node rect, a:focus-visible .node rect { stroke: var(--accent); }
   .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bar, .step-on { print-color-adjust: exact; }
 }
+
+/* Steps of a playbook, boards and other views of version 0.6 */
+.steps { display: grid; gap: 0.7rem; padding-left: 1.4rem; }
+.steps li { padding-left: 0.3rem; overflow-wrap: anywhere; }
+.steps li.past::marker { color: var(--ink-2); }
+.steps li.at-step { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 3px; }
+.board-number { display: flex; align-items: baseline; gap: 0.8rem; margin: 0; }
+.board-number strong { font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+.board-bars { display: block; width: 100%; height: 72px; }
+.board-bars rect { fill: var(--series-1, var(--accent)); }
+.options button .sub { display: block; font-weight: normal; }
+textarea.code { font-family: var(--mono, monospace); font-size: 0.85rem; }
+fieldset { border: 1px solid var(--line); border-radius: 4px; padding: 0.6rem 0.9rem; margin: 0 0 0.9rem; }
+.ref { margin-left: 0.25rem; }

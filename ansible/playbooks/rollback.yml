@@ -1,5 +1,6 @@
-# Starts an earlier release again. The data stays as it is: migrations only add things, so an earlier
-# version works with it. To bring back earlier data, use restore.yml.
+# Starts an earlier release again. The data stays as it is: migrations only add things. Rules that an earlier
+# version cannot read are removed first, and accounts that it would not limit are turned off. See
+# docs/UPGRADING.md. To bring back earlier data, use restore.yml.
 #   ansible-playbook playbooks/rollback.yml                  # lists the releases, changes nothing
 #   ansible-playbook playbooks/rollback.yml -e confirm=yes   # the release before the present one
 #   ansible-playbook playbooks/rollback.yml -e confirm=yes -e release=0.4.0-dac0007315ba
@@ -57,6 +58,11 @@
       when: orisoc_rollback_backup | default(true) | bool
     - name: Roll back, or return
       block:
+        - name: Prepare
+          ansible.builtin.include_tasks: tasks/prepare-rollback.yml
+          vars:
+            orisoc_from: "{{ orisoc_now }}"
+            orisoc_to: "{{ orisoc_target }}"
         - name: Point to the target
           ansible.builtin.file:
             src: "/opt/orisoc/releases/{{ orisoc_target }}"

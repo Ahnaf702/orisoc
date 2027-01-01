@@ -95,7 +95,9 @@ def _read(entry: dict[str, Any], defaults: dict[str, Any], category: str) -> Lib
     if logic["type"] == "threshold":
         logic = {"threshold": 1, "group_by": [], **logic}
     tests = {
-        kind: [[{**defaults.get("event", {}), **event} for event in case] for case in cases]
+        kind: [
+            [_with_defaults(defaults.get("event", {}), event) for event in case] for case in cases
+        ]
         for kind, cases in entry.pop("tests").items()
     }
     rule = LibraryRule(
@@ -109,6 +111,13 @@ def _read(entry: dict[str, Any], defaults: dict[str, Any], category: str) -> Lib
     if unknown := [s for s in rule.sources if s not in REGISTRY and s not in PROFILES]:
         raise ValueError(f"{unknown[0]} is not a source type")
     return rule
+
+
+def _with_defaults(common: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
+    merged = {**common, **event}
+    if "fields" in common and "fields" in event:
+        merged["fields"] = {**common["fields"], **event["fields"]}
+    return merged
 
 
 # --- tests -----------------------------------------------------------------------------------
@@ -131,14 +140,20 @@ def build_events(
         after, repeat = float(event.pop("after", 0)), int(event.pop("repeat", 1))
         every, vary = float(event.pop("every", 1)), event.pop("vary", None)
         days = float(event.pop("days_ago", 0))
-        if unknown := [k for k in event if k not in FIELDS and k not in ("raw", "fields")]:
+        if unknown := [
+            k for k in event if k not in FIELDS and k not in ("raw", "fields", "_lists")
+        ]:
             raise ValueError(f"{unknown[0]} is not a field")
         if repeat > MAX_TEST_EVENTS:
             raise ValueError(f"a test may have {MAX_TEST_EVENTS} events")
         clock += after
         for index in range(repeat):
             copy = dict(event)
-            if vary:
+            if vary and vary.startswith("fields."):
+                inner = vary.removeprefix("fields.")
+                copy["fields"] = {**copy.get("fields", {}),
+                                  inner: f"{copy.get('fields', {}).get(inner, 'v')}-{index}"}  # fmt: skip
+            elif vary:
                 copy[vary] = _another(vary, event.get(vary), index)
             planned.append((clock + index * every - days * 86_400, copy))
         clock += (repeat - 1) * every
@@ -158,6 +173,12 @@ def _another(name: str, value: Any, index: int) -> Any:
     return f"{value or 'v'}-{index}"
 
 
+def _read_field(event: Mapping[str, Any], name: str) -> str:
+    if name.startswith("fields."):
+        return str((event.get("fields") or {}).get(name.removeprefix("fields."), ""))
+    return str(event.get(name) or "")
+
+
 def evaluate(rule: RuleInput, events: list[dict[str, Any]], now: datetime = TEST_NOW) -> bool:
     """Whether the rule would raise an alert for these events."""
     logic = rule.logic
@@ -167,11 +188,13 @@ def evaluate(rule: RuleInput, events: list[dict[str, Any]], now: datetime = TEST
         window = timedelta(minutes=logic.window_minutes)
         groups: dict[tuple[str, ...], list[Bucket]] = {}
         for event in ordered:
-            key = tuple(str(event.get(g) or "") for g in logic.group_by)
+            key = tuple(_read_field(event, g) for g in logic.group_by)
             if not matches(event) or any(k in ("", "0") for k in key):
                 continue
-            value = str(event.get(logic.field) or "") if logic.metric == "distinct" else ""
-            amount = int(event.get(logic.field) or 0) if logic.metric == "sum" else 0
+            value = _read_field(event, logic.field) if logic.metric == "distinct" else ""
+            amount = (
+                int(float(_read_field(event, logic.field) or 0)) if logic.metric == "sum" else 0
+            )
             groups.setdefault(key, []).append(
                 Bucket(event["timestamp"], event["timestamp"], 1, amount,
                        frozenset({value} - {"", "0"}))
@@ -188,7 +211,7 @@ def evaluate(rule: RuleInput, events: list[dict[str, Any]], now: datetime = TEST
     values: dict[str, list[list[Bucket]]] = {}
     for event in ordered:
         for index, (test, by, _) in enumerate(steps):
-            value = str(event.get(by) or "")
+            value = _read_field(event, by)
             if value not in ("", "0") and test(event):
                 found = values.setdefault(value, [[] for _ in steps])
                 found[index].append(Bucket(event["timestamp"], event["timestamp"], 1))
@@ -205,8 +228,8 @@ def _first_seen(logic: FirstSeen, events: list[dict[str, Any]], now: datetime) -
     known: set[tuple[str, str]] = set()
     groups: set[str] = set()
     for event in events:
-        value = str(event.get(logic.field) or "")
-        group = str(event.get(logic.group_by) or "") if logic.group_by else ""
+        value = _read_field(event, logic.field)
+        group = _read_field(event, logic.group_by) if logic.group_by else ""
         if not value or not matches(event) or (logic.group_by and not group):
             continue
         if event["timestamp"] < today:
@@ -224,7 +247,7 @@ def _absence(logic: Absence, events: list[dict[str, Any]], now: datetime) -> boo
         moment = Bucket(event["timestamp"], event["timestamp"], 1)
         for index, (test, by) in enumerate(((seen, logic.by),
                                             (came, logic.expected_by or logic.by))):  # fmt: skip
-            if test(event) and (value := str(event.get(by) or "")) not in ("", "0"):
+            if test(event) and (value := _read_field(event, by)) not in ("", "0"):
                 groups.setdefault(value, ([], []))[index].append(moment)
     window = timedelta(minutes=logic.window_minutes)
     return any(

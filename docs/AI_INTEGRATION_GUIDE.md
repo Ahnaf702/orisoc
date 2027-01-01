@@ -57,6 +57,26 @@ firewall for everybody else.
 For installations from files, `.env` takes [one provider](CONFIGURATION.md) as well. It is asked after those of the
 console.
 
+### Approve a hosted model
+
+**A hosted model gets nothing before somebody approved it**, also after an upgrade from 0.5. **AI settings → Approve**:
+
+| Question | Why |
+|---|---|
+| What may it see? | Only questions, also totals, also summaries of alerts and cases, or also fields of single events. The policy can allow less, never more. |
+| For what? | `search`, `summary`, `investigation`, `assistant`, `workflow` |
+| Until when? | At most a year. Then nothing is sent. |
+| Does the provider train with your data? How long does it keep it, where, and where is that written? | OriSOC cannot check a contract. It writes down who read it. A provider that trains with your data can only be approved for questions. |
+
+A change of the address, the model, its exact version or the region ends the approval. Each attempt is checked again, so **Take back** also stops the second try of a request that is
+already running.
+
+Under **Version, limits and prices**: an answer of another version than the approved one is not used. Requests in a minute, requests at the same time, tokens, and a budget for a month. When a budget is
+used, the next approved model is asked, and then the fixed rules. Without a price there is no cost and no budget.
+
+OriSOC sends only to the address that is entered. It refuses redirects, a hosted model at a private address, and a local one at a public address. Let your firewall allow only these addresses
+too.
+
 ## Several providers
 
 ```mermaid

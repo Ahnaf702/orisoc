@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -13,44 +14,60 @@ from app.ai.assistant import AssistantService
 from app.ai.gateway import AiGateway
 from app.ai.soc.service import SocAssistant
 from app.ai.soc.tools import Services as ToolServices
+from app.ai.soc.workflows import WorkflowService
 from app.core.clickhouse import Database
 from app.core.config import Settings
 from app.core.errors import AuthenticationError, EnrollmentError, ForbiddenError, ProofError
 from app.core.postgres import Postgres, open_pool
 from app.core.tenants import DEFAULT, RateLimit, TenantService, scoped
+from app.services.access import AccessService, ExportService, View, ViewService
 from app.services.audit import AuditService, Outcome
 from app.services.credentials import CredentialService
 from app.services.dashboards import DashboardService
+from app.services.directory import DirectoryService
 from app.services.documents import DocumentService
 from app.services.event_schemas import SchemaRegistry
 from app.services.explorer import ExplorerService
 from app.services.factors import FactorService
 from app.services.ingestion import IngestionService
+from app.services.passkeys import PasskeyService
 from app.services.roles import RoleService
+from app.services.saml import SamlService
 from app.services.saved_views import SavedViewService
 from app.services.sign_in import SignedIn, SignInService
+from app.services.signing import SigningService
 from app.services.sso import SsoService
 from app.services.users import Permission, User, UserService
 from app.siem.alerts import AlertService
 from app.siem.assets import AssetService
+from app.siem.assurance import AssuranceService
 from app.siem.behavior import BehaviorService
+from app.siem.boards import BoardService
 from app.siem.canary import Canary
 from app.siem.cases import CaseService
+from app.siem.casework import CaseWork
 from app.siem.chains import ChainService
 from app.siem.clusters import ClusterService
+from app.siem.completeness import CompletenessService
 from app.siem.controls import ControlService
 from app.siem.delivery import DeliveryService
+from app.siem.desks import DeskService
 from app.siem.detections import RuleService
+from app.siem.drift import DriftService
+from app.siem.endpoints import EndpointService
 from app.siem.engine import Engine
 from app.siem.evidence import EvidencePackages
 from app.siem.health import HealthService
+from app.siem.holds import ArchiveService, HoldService
 from app.siem.hunts import HuntService
 from app.siem.integrations import IntegrationService
 from app.siem.intel import IntelService
 from app.siem.investigation import Investigator
+from app.siem.lists import ListService
 from app.siem.logs import LogSearchService
 from app.siem.netflow_view import NetworkService
 from app.siem.notify import Notifier
+from app.siem.playbooks import PlaybookService
 from app.siem.posture import current
 from app.siem.proposals import ProposalService
 from app.siem.quality import QualityService
@@ -58,13 +75,17 @@ from app.siem.reports import ReportService
 from app.siem.response import ResponseService
 from app.siem.routing import RoutingService
 from app.siem.service_levels import ServiceLevelService
+from app.siem.sharing import SharingService
 from app.siem.soc import SocService
 from app.siem.sources import PipelineRuntime, SourceService, tenant_of_key
 from app.siem.summary import AlertSummarizer
+from app.siem.travel import TravelService
+from app.siem.usage import UsageService
 from app.siem.vulnerabilities import VulnerabilityService
 
 COOKIE = "orisoc_session"
 CSRF_HEADER = "x-requested-with"
+MAX_VIEWS = 50
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
@@ -108,6 +129,7 @@ class Services:
     credentials: CredentialService
     ai: AiGateway
     soc_assistant: SocAssistant
+    workflows: WorkflowService
     chains: ChainService
     documents: DocumentService
     delivery: DeliveryService
@@ -119,6 +141,24 @@ class Services:
     controls: ControlService
     packages: EvidencePackages
     canary: Canary
+    lists: ListService
+    travel: TravelService
+    completeness: CompletenessService
+    access: AccessService
+    sight: ViewService
+    exports: ExportService
+    signing: SigningService
+    holds: HoldService
+    archives: ArchiveService
+    playbooks: PlaybookService
+    work: CaseWork
+    desks: DeskService
+    endpoints: EndpointService
+    assurance: AssuranceService
+    boards: BoardService
+    sharing: SharingService
+    usage: UsageService
+    drift: DriftService
 
 
 class Platform:
@@ -137,7 +177,14 @@ class Platform:
             self.pool, self.users, self.sign_in, settings.credentials_key, settings.public_url,
             strict=settings.app_env == "production",
         )  # fmt: skip
+        self.directory = DirectoryService(
+            self.pool, self.sign_in, self.sso, settings.credentials_key,
+            strict=settings.app_env == "production",
+        )  # fmt: skip
+        self.saml = SamlService(self.pool, self.sign_in, self.sso, settings.public_url)
+        self.passkeys = PasskeyService(self.pool, self.users, settings.public_url)
         self._services: dict[str, Services] = {}
+        self._limited: OrderedDict[tuple[str, View], Services] = OrderedDict()
         # Answers of the assistant, which can take minutes with a slow model.
         self.workers = ThreadPoolExecutor(8, thread_name_prefix="assistant")
         self._lock = threading.Lock()
@@ -168,6 +215,19 @@ class Platform:
         found.limiter.set(tenant.eps_limit)
         return found
 
+    def seen_by(self, slug: str, user: User) -> tuple[Services, View]:
+        """The services of a tenant as this person may use them."""
+        services = self.services(slug)
+        view = services.sight.of(user)
+        if view.is_ordinary:
+            return services, view
+        with self._lock:
+            found = self._limited.pop((slug, view), None) or _build(self, slug, view, services)
+            self._limited[(slug, view)] = found  # the one that was used last is at the end
+            if len(self._limited) > MAX_VIEWS:
+                self._limited.popitem(last=False)
+        return found, view
+
     def for_key(self, key: str) -> Services:
         """The tenant that the key of a log source belongs to."""
         slug = tenant_of_key(key)
@@ -188,15 +248,22 @@ def build_services(settings: Settings, tenant: str = DEFAULT) -> Services:
     return Platform(settings).services(tenant)
 
 
-def _build(platform: Platform, tenant: str) -> Services:
+def _build(
+    platform: Platform, tenant: str, view: View | None = None, base: Services | None = None
+) -> Services:
+    """`view` limits what the services read, and `base` are those without a limit."""
+    view = view or View()
     settings = scoped(platform.settings, tenant)
     db = Database(settings)
-    pg = Postgres(platform.pool, tenant)
+    if view.limits_logs:
+        db = db.only(view.sources, view.hidden)
+    pg = Postgres(platform.pool, tenant, view.compartments)
     schemas = SchemaRegistry(db)
     credentials = CredentialService(pg, settings.credentials_key)
-    provider = AiGateway(
+    # One for the tenant, so that its limits and pauses count for everybody.
+    provider = base.ai if base else AiGateway(
         pg, settings, credentials, known_names=lambda: _known_names(db, platform.users, tenant)
-    )
+    )  # fmt: skip
     alerts = AlertService(db)
     logs = LogSearchService(db)
     assets = AssetService(pg, db)
@@ -211,28 +278,40 @@ def _build(platform: Platform, tenant: str) -> Services:
     integrations = IntegrationService(db, pg, sources)
     documents = DocumentService(pg)
     delivery = DeliveryService(pg, settings)
+    signing = SigningService(pg, credentials)
+    response = ResponseService(
+        pg, settings, escalate=cases.escalate, notify=Notifier(settings).message
+    )
     engine = Engine(db, settings, assets=assets, behavior=behavior)
     quality = QualityService(pg, db, delivery)
     health = HealthService(pg, db, settings, quality)
+    controls = ControlService(pg, logs, health, sources)
     tools = ToolServices(
         logs=logs, hunts=hunts, clusters=ClusterService(db), alerts=alerts, cases=cases,
         chains=chains, investigator=investigator, behavior=behavior, intel=intel, assets=assets,
         rules=rules, soc=soc, posture=lambda: current(alerts, assets, behavior, sources),
         integrations=integrations.instances, ask=assistant.ask, documents=documents,
     )  # fmt: skip
+    helper = SocAssistant(pg, provider, tools, platform.workers)
     return Services(
-        soc_assistant=SocAssistant(pg, provider, tools, platform.workers),
+        soc_assistant=helper,
+        workflows=WorkflowService(pg, provider, helper),
         documents=documents,
         delivery=delivery,
         quality=quality,
         health=health,
         canary=Canary(pg, db, settings, delivery),
+        lists=ListService(pg, db),
+        travel=TravelService(pg, db, alerts),
+        completeness=CompletenessService(pg, db, delivery),
         assets=assets,
         behavior=behavior,
         cases=cases,
-        response=ResponseService(
-            pg, settings, escalate=cases.escalate, notify=Notifier(settings).message
-        ),
+        response=response,
+        playbooks=PlaybookService(pg, response, cases, settings.jwt_secret.get_secret_value()),
+        work=CaseWork(pg, cases, alerts),
+        desks=DeskService(pg, cases, credentials, settings.public_url),
+        endpoints=EndpointService(pg, credentials),
         routing=RoutingService(db),
         hunts=hunts,
         network=NetworkService(db, pg),
@@ -242,7 +321,13 @@ def _build(platform: Platform, tenant: str) -> Services:
         platform=platform,
         pg=pg,
         roles=RoleService(pg),
-        limiter=RateLimit(0),
+        limiter=base.limiter if base else RateLimit(0),
+        access=AccessService(pg),
+        sight=base.sight if base else ViewService(pg),
+        exports=ExportService(pg),
+        signing=signing,
+        holds=HoldService(pg, db, logs),
+        archives=ArchiveService(pg, credentials, signing),
         credentials=credentials,
         ai=provider,
         chains=chains,
@@ -260,8 +345,13 @@ def _build(platform: Platform, tenant: str) -> Services:
         rules=rules,
         engine=engine,
         service_levels=ServiceLevelService(pg, delivery),
-        controls=ControlService(pg, logs, health, sources),
-        packages=EvidencePackages(pg, db, cases, logs, provider.names),
+        controls=controls,
+        boards=BoardService(pg, logs),
+        sharing=SharingService(pg, settings.intel_internal_domains),
+        usage=UsageService(pg, db),
+        drift=DriftService(pg, db, settings, delivery),
+        assurance=AssuranceService(pg, db, controls, signing),
+        packages=EvidencePackages(pg, db, cases, logs, provider.names, signing),
         vulnerabilities=VulnerabilityService(pg, settings),
         proposals=ProposalService(pg, db, engine, alerts),
         intel=intel,
@@ -343,6 +433,7 @@ class Context:
         self.ip = client_ip(request)
         self.permissions: frozenset[Permission] = frozenset()
         self.who: SignedIn | None = None
+        self.view = View()
 
     @property
     def is_admin(self) -> bool:
@@ -378,9 +469,15 @@ def require(permission: Permission, *, proof: bool = False) -> Callable[..., Con
                     "access.denied", resource=f"tenant:{wanted}", outcome="denied"
                 )
                 raise ForbiddenError("You can only open your own tenant.")
+            if not control.platform.services(wanted).usage.may_look(user.email):
+                Context(request, control.platform.services(wanted), user).audit(
+                    "access.denied", resource=f"tenant:{wanted}", outcome="denied", why="no grant")  # fmt: skip
+                raise ForbiddenError("This tenant wants to allow a visit first. Ask for a grant.")
             slug = wanted
-        context = Context(request, control.platform.services(slug), user)
-        context.permissions, context.who = permissions, who
+        services, view = control.platform.seen_by(slug, user)
+        permissions = view.allowed(permissions)
+        context = Context(request, services, user)
+        context.permissions, context.who, context.view = permissions, who, view
         if permission not in permissions:
             context.audit("access.denied", resource=request.url.path, outcome="denied",
                           permission=permission)  # fmt: skip

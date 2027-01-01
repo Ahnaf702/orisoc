@@ -1,0 +1,22 @@
+# Takes back what the earlier version cannot read or would not respect, with the version that is installed now.
+# Needs orisoc_from and orisoc_to, names of releases such as 0.6.0-dac0007315ba.
+- name: Prepare the data for the earlier version
+  when: orisoc_from.split('.')[:2] != orisoc_to.split('.')[:2]
+  block:
+    - name: Remove what it cannot read, and turn off what it would not protect
+      ansible.builtin.command: /usr/local/bin/orisoc run --rm --no-deps -T backend python -m app.cli.prepare_rollback --yes
+      register: orisoc_prepared
+      changed_when: true
+    - name: Keep a record, to turn it on again after the next upgrade
+      ansible.builtin.copy:
+        content: "{{ orisoc_prepared.stdout }}\n"
+        dest: "/var/backups/orisoc/before-rollback-{{ orisoc_from }}.json"
+        mode: "0600"
+    - name: Say what was taken back
+      ansible.builtin.debug:
+        msg: "{{ orisoc_prepared.stderr_lines | select('search', ': ') | list }}"
+  rescue:
+    - name: Stop, or go on without it
+      ansible.builtin.fail:
+        msg: "The data could not be prepared for {{ orisoc_to }}: {{ orisoc_prepared.stderr | default('') }}"
+      when: orisoc_prepare_required | default(true)

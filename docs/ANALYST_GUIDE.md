@@ -150,6 +150,51 @@ Ask in plain English, and get an answer with the events behind it: *Show me all 
 24 hours*. On an alert, a case or an attack chain, **Ask the assistant** begins a conversation about it. The
 [assistant guide](ASSISTANT_GUIDE.md) has the questions that it knows, and how to read an answer.
 
+## Drafts
+
+**Drafts** has eight workflows: triage of an alert, investigation, hunting plan, detection, a case for the next shift, response, indicators, and a report for managers. Each one reads
+what you may read, and writes a draft:
+
+- **Facts**, each with its evidence. A statement without evidence is taken out, and the page says how many.
+- **What could explain it**, harmless explanations too. Not proven.
+- **What is missing**: logs that do not exist, searches that failed. "Found nothing" and "was not allowed" are different things here.
+- **What to check next**, and the searches, to open and change.
+
+When there is not enough evidence, the draft says so and claims nothing. **Accept**, **accept with changes** or **reject** it. Nothing in OriSOC changes by itself, and the original severity of an
+alert stays. Without a model, fixed rules write the draft.
+
+## Boards and notebooks
+
+**Boards** show searches that your team looks at every day: one number, a course over time, or the most frequent values. Everybody sees the figures with their own rights.
+
+**Notebooks** keep a hunt: the question, the period, notes, searches with their results, and a conclusion. Each result has its time, its person and a sum. **Run again** replaces it. Others can
+repeat what you did.
+
+**Hunting → Two searches** joins two searches by a field: which accounts failed to sign in *and* approved a payment? Or: which did the first and not the second? With "within minutes", the second has to
+follow the first. When one side found too much, the page says that something can be missing.
+
+Searches also understand expressions: `command_line=~"(?i)-enc\\s"`. They use RE2, which cannot run forever.
+
+## Work together
+
+| | |
+|---|---|
+| Many alerts at once | Choose them in the list, then set status, person and note. Closing needs a reason. Each one that did not work is named. |
+| Tasks | On the page of a case, with a person and a time |
+| Duty | Who is on duty now and in the next two weeks. Messages can go to `duty:NAME`. |
+| Handover | **Duty → Hand over your open work**. It moves when the next person takes it over, and not before. |
+| Tickets | Link a case with Jira or ServiceNow. Mark a note with "Also send this note to the linked ticket". When both sides changed the state, OriSOC asks you. |
+| Ask a computer | On the page of a case, when Fleet is connected: processes, connections, accounts, start programs. It reads, and changes nothing. |
+
+## Playbooks
+
+A playbook is a plan with steps: an action, a question to a person, a branch, a wait, a note, or a report from another system. **Playbooks** lists them with their runs.
+
+- Somebody writes one, and **another person** puts it into use. A change makes it a draft again.
+- Actions follow the same rules as always: simulation unless set up otherwise, and a second person for a real one.
+- **Stop and undo** asks to take back what this run did.
+- **Stop all playbooks** holds everything, until somebody turns it on again.
+
 ## Ask
 
 **Questions as SQL** is for numbers and charts:

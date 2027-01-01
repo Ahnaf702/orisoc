@@ -6,12 +6,15 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
+from app.ai.controls import ApprovalInput
 from app.ai.gateway import AiPolicy, AiPolicyInput, LogEntry, ProviderInfo, ProviderInput
 from app.api.deps import Context, require
 from app.core.errors import ForbiddenError
 
 router = APIRouter(prefix="/ai", tags=["AI settings"])
 Manager = Annotated[Context, Depends(require("ai:manage"))]
+
+Approver = Annotated[Context, Depends(require("ai:manage", proof=True))]
 
 
 def _may_connect(context: Context) -> None:
@@ -64,6 +67,21 @@ def try_provider(context: Manager, id: UUID | None = None) -> dict[str, Any]:
     context.audit("ai.provider_test", resource=str(id or "server settings"),
                   outcome="success" if result["ok"] else "failure")  # fmt: skip
     return result
+
+
+@router.post("/providers/{provider_id}/approve")
+def approve_provider(context: Approver, provider_id: UUID, data: ApprovalInput) -> ProviderInfo:
+    """Allows a hosted model for some purposes and one kind of data, until a day."""
+    found = context.services.ai.approve(provider_id, data, context.user.email)
+    context.audit("ai.provider_approve", resource=found.name, data_class=data.data_class,
+                  purposes=",".join(data.purposes), until=data.until.isoformat(),
+                  training=data.terms.training, reference=data.terms.reference)  # fmt: skip
+    return found
+
+
+@router.post("/providers/{provider_id}/revoke", status_code=204)
+def revoke_provider(context: Manager, provider_id: UUID) -> None:
+    context.audit("ai.provider_revoke", resource=context.services.ai.revoke(provider_id))
 
 
 def _shown(data: ProviderInput) -> dict[str, Any]:

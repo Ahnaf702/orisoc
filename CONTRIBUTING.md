@@ -51,7 +51,7 @@ VMware's simulator need more containers:
 ```sh
 docker compose -f docker-compose.test.yml --profile inputs up -d --wait
 TEST_INPUT_SERVERS=1 pytest tests/integration/test_queues.py
-docker compose -f docker-compose.test.yml --profile databases up -d --wait      # MariaDB, CockroachDB, Firebird, SNMP
+docker compose -f docker-compose.test.yml --profile databases --profile outside up -d --wait      # MariaDB, CockroachDB, Firebird, SNMP
 TEST_DATABASES=1 pytest tests/integration/test_databases.py
 ```
 

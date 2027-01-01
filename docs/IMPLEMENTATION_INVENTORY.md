@@ -1,7 +1,7 @@
 # Implementation inventory
 
-**Version 0.5.0** has its own record: the [capability matrix](CAPABILITY_MATRIX.md) lists each of the 220 entries once, what
-was found, what changed and what is missing. The [test report](TEST_REPORT.md) holds the results. This page is the history of
+**Version 0.5.0 and later** have their own record: the [capability matrix](CAPABILITY_MATRIX.md) lists each entry once, what
+it does, how far it was checked and what is missing. The [test report](TEST_REPORT.md) holds the results. This page is the history of
 version 0.4.0.
 
 The audit that was made before the work on version 0.4.0 began, and what became of each point. It compares the

@@ -35,6 +35,13 @@ def _check_assignee(context: Context, email: str | None) -> None:
     raise BadRequestError("This person does not exist or cannot work on cases.")
 
 
+def _check_compartment(context: Context, name: str | None) -> None:
+    """A case in a compartment that the person is not in would be lost for them at once."""
+    if name and (context.services.sight.compartments.named(name) is None
+                 or name in context.view.compartments):  # fmt: skip
+        raise BadRequestError("There is no such compartment, or you are not in it.")
+
+
 @router.get("")
 def list_cases(
     context: Reader,
@@ -54,6 +61,7 @@ def list_cases(
 @router.post("", status_code=201)
 def create_case(context: Writer, data: CaseInput) -> Case:
     _check_assignee(context, data.assignee)
+    _check_compartment(context, data.compartment)
     case = context.services.cases.create(data, context.user.email)
     context.audit("case.create", resource=f"#{case.number}", title=case.title,
                   alerts=len(data.alert_ids))  # fmt: skip

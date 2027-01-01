@@ -53,16 +53,20 @@ def open_pool(settings: PostgresSettings, size: int = 10) -> Pool:
 
 
 class Postgres:
-    def __init__(self, pool: Pool, tenant: str) -> None:
+    def __init__(self, pool: Pool, tenant: str, hidden: Sequence[str] = ()) -> None:
+        """`hidden` are the compartments of cases that the person is not in."""
         self.pool = pool
         self.tenant = tenant
+        self.hidden = ",".join(hidden)
 
     @contextmanager
     def tx(self) -> Iterator[Cursor[DictRow]]:
         """One transaction. An exception rolls it back."""
         try:
             with self.pool.connection() as connection, connection.cursor() as cursor:
-                cursor.execute("SELECT set_config('app.tenant', %s, true)", [self.tenant])
+                cursor.execute(
+                    "SELECT set_config('app.tenant', %s, true), "
+                    "set_config('app.hidden_compartments', %s, true)", [self.tenant, self.hidden])  # fmt: skip
                 yield cursor
         except psycopg.errors.UniqueViolation as exc:
             raise ConflictError("This exists already.") from exc

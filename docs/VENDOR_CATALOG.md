@@ -24,7 +24,7 @@ the rest.
 
 **466 products and standards of 295 vendors.** Tested: 29. Limited: 173. Generic: 263. Planned: 1.
 
-**123 normalizers**: 20 built-in parsers and 103 profiles. 39 presets for APIs, and 13 kinds of inputs.
+**126 normalizers**: 23 built-in parsers and 103 profiles. 39 presets for APIs, and 14 kinds of inputs.
 
 ## Products
 
@@ -653,6 +653,9 @@ the rest.
 
 | Name | Reads | Version |
 |---|---|---|
+| `banking` | Banking events (format of OriSOC) | 1 |
+| `card_switch` | Card switch messages (ISO 8583 data elements as JSON) | 1 |
+| `payment_message` | Payment messages (ISO 20022 XML) | 1 |
 | `fortigate` | Fortinet FortiGate | 1 |
 | `paloalto` | Palo Alto Networks PAN-OS | 1 |
 | `cisco` | Cisco ASA, Firepower and IOS | 1 |

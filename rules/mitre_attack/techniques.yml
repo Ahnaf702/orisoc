@@ -117,6 +117,7 @@ techniques:
   T1204: {name: "User Execution", tactics: [execution]}
   T1204.002: {name: "User Execution: Malicious File", tactics: [execution]}
   T1210: {name: "Exploitation of Remote Services", tactics: [lateral-movement]}
+  T1213: {name: "Data from Information Repositories", tactics: [collection]}
   T1213.002: {name: "Data from Information Repositories: Sharepoint", tactics: [collection]}
   T1213.003: {name: "Data from Information Repositories: Code Repositories", tactics: [collection]}
   T1213.005: {name: "Data from Information Repositories: Messaging Applications", tactics: [collection]}
@@ -200,6 +201,8 @@ techniques:
   T1564: {name: "Hide Artifacts", tactics: [defense-evasion]}
   T1564.001: {name: "Hide Artifacts: Hidden Files and Directories", tactics: [defense-evasion]}
   T1564.008: {name: "Hide Artifacts: Email Hiding Rules", tactics: [defense-evasion]}
+  T1565.001: {name: "Data Manipulation: Stored Data Manipulation", tactics: [impact]}
+  T1565.002: {name: "Data Manipulation: Transmitted Data Manipulation", tactics: [impact]}
   T1566: {name: "Phishing", tactics: [initial-access]}
   T1566.001: {name: "Phishing: Spearphishing Attachment", tactics: [initial-access]}
   T1566.002: {name: "Phishing: Spearphishing Link", tactics: [initial-access]}
@@ -229,3 +232,4 @@ techniques:
   T1613: {name: "Container and Resource Discovery", tactics: [discovery]}
   T1621: {name: "Multi-Factor Authentication Request Generation", tactics: [credential-access]}
   T1651: {name: "Cloud Administration Command", tactics: [execution]}
+  T1657: {name: "Financial Theft", tactics: [impact]}

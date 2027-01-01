@@ -119,7 +119,8 @@ def test_groups_give_a_role_and_the_directory_decides_again_each_time(
     browser: TestClient, provider: Provider, policy: Any, services: Services
 ) -> None:
     assert policy(sso=SSO).status_code == 200
-    assert browser.get(f"{API}/auth/options").json() == {"passwords": True, "sso": "Example ID"}
+    options = browser.get(f"{API}/auth/options").json()
+    assert (options["passwords"], options["sso"]) == (True, "Example ID")
     person = {"sub": "s-1", "email": "Nadia@example.com", "name": "Nadia", "email_verified": True}
     done = sso(browser, provider, **person, groups=["other", "soc"])
     assert done.headers["location"] == "/"

@@ -8,7 +8,8 @@ import { formatDateTime, formatNumber } from "../../format";
 import { useCan } from "../../session";
 
 interface Mapping { sources: string[]; rules: string[]; searches: { title: string; query: string }[] }
-interface Control { id: string; framework: string; edition: string; control: string; title: string; owner: string; in_scope: boolean; evidence: Mapping; exceptions: string; review_days: number; reviewed_at: string | null; reviewed_by: string }
+interface Details { objective: string; risk: string; category: string; nature: string; frequency: string; systems: string[]; population: string; outside: string }
+interface Control { id: string; framework: string; edition: string; control: string; title: string; owner: string; in_scope: boolean; evidence: Mapping; exceptions: string; review_days: number; details?: Details; reviewed_at: string | null; reviewed_by: string }
 interface Evidence {
   control: Control; state: keyof typeof STATES; from: string; to: string; gaps: string[]; next_review: string | null;
   sources: { name: string; events: number; state: string }[]; rules: { rule: string; name: string; state: string; alerts_7d: number }[]; searches: { title: string; query: string; events: number }[];
@@ -17,19 +18,21 @@ const STATES = {
   out_of_scope: { kind: "idle", label: "Out of scope" }, mapped: { kind: "idle", label: "Nothing assigned yet" }, insufficient: { kind: "bad", label: "Evidence is missing" },
   evidence: { kind: "warn", label: "Evidence, not reviewed" }, reviewed: { kind: "good", label: "Reviewed" },
 } as const;
-const FRAMEWORKS = ["PCI DSS", "ISO/IEC 27001", "NIST CSF"];
+const FRAMEWORKS = ["SOC 2", "PCI DSS", "ISO/IEC 27001", "NIST CSF"];
 const NEW: Omit<Control, "id" | "reviewed_at" | "reviewed_by"> = { framework: "Internal", edition: "1", control: "", title: "", owner: "", in_scope: true, evidence: { sources: [], rules: [], searches: [] }, exceptions: "", review_days: 90 };
+const NO_DETAILS: Details = { objective: "", risk: "", category: "", nature: "", frequency: "", systems: [], population: "", outside: "" };
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 
 function Editor({ control, onClose }: { control: Control | null; onClose: () => void }) {
   const client = useQueryClient();
   const [form, setForm] = useState(() => {
-    const { framework, edition, control: number, title, owner, in_scope, evidence, exceptions, review_days } = control ?? NEW;
-    return { framework, edition, control: number, title, owner, in_scope, evidence, exceptions, review_days };
+    const { framework, edition, control: number, title, owner, in_scope, evidence, exceptions, review_days, details = NO_DETAILS } = control ?? NEW;
+    return { framework, edition, control: number, title, owner, in_scope, evidence, exceptions, review_days, details };
   });
   const [sources, setSources] = useState(form.evidence.sources.join("\n"));
   const [rules, setRules] = useState(form.evidence.rules.join("\n"));
   const [searches, setSearches] = useState(form.evidence.searches.map((s) => `${s.title} | ${s.query}`).join("\n"));
+  const set = (change: Partial<Details>) => setForm({ ...form, details: { ...form.details, ...change } });
   const save = useMutation({
     mutationFn: () => {
       const body = { ...form, evidence: { sources: lines(sources), rules: lines(rules), searches: lines(searches).map((l) => {
@@ -54,6 +57,13 @@ function Editor({ control, onClose }: { control: Control | null; onClose: () => 
         <Field label="What it is about" hint="In your own words. The text of a framework belongs to its publisher.">{(id) => <input id={id} required minLength={3} maxLength={300} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />}</Field>
         <div className="form-row">{text("owner", "Owner", false)}<Field label="Review every, days">{(id) => <input id={id} type="number" min={1} max={1095} value={form.review_days} onChange={(e) => setForm({ ...form, review_days: Number(e.target.value) })} />}</Field></div>
         <label className="check"><input type="checkbox" checked={form.in_scope} onChange={(e) => setForm({ ...form, in_scope: e.target.checked })} />In scope</label>
+        <Field label="Goal" hint="What this control has to reach. Without it nobody can test the design.">{(id) => <textarea id={id} rows={2} value={form.details.objective} onChange={(e) => set({ objective: e.target.value })} />}</Field>
+        <Field label="Risk" hint="What happens without it">{(id) => <textarea id={id} rows={2} value={form.details.risk} onChange={(e) => set({ risk: e.target.value })} />}</Field>
+        <div className="form-row">
+          <Field label="How often it works">{(id) => <select id={id} value={form.details.frequency} onChange={(e) => set({ frequency: e.target.value })}><option value="">Not said</option>{["continuous", "daily", "weekly", "monthly", "quarterly", "yearly"].map((f) => <option key={f}>{f}</option>)}<option value="on_event">when something happens</option></select>}</Field>
+          <Field label="Done by">{(id) => <select id={id} value={form.details.nature} onChange={(e) => set({ nature: e.target.value })}><option value="">Not said</option><option value="automated">A system</option><option value="manual">People</option><option value="both">Both</option></select>}</Field>
+        </div>
+        <Field label="Evidence from elsewhere" hint="Contracts, training, minutes, or another system">{(id) => <textarea id={id} rows={2} value={form.details.outside} onChange={(e) => set({ outside: e.target.value })} />}</Field>
         <Field label="Log sources" hint="Names, one on each line">{(id) => <textarea id={id} rows={3} value={sources} onChange={(e) => setSources(e.target.value)} />}</Field>
         <Field label="Detection rules" hint="Numbers such as ORI-AUTH-001 or names, one on each line">{(id) => <textarea id={id} rows={3} value={rules} onChange={(e) => setRules(e.target.value)} />}</Field>
         <Field label="Searches" hint="Title | search, one on each line">{(id) => <textarea id={id} rows={3} spellCheck={false} placeholder="Locked accounts | action:account_locked" value={searches} onChange={(e) => setSearches(e.target.value)} />}</Field>

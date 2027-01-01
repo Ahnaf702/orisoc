@@ -16,12 +16,14 @@ from starlette.exceptions import HTTPException
 
 from app import __version__
 from app.api import (
+    access,
     admin,
     ai,
     alerts,
     assets,
     assistant,
     auth,
+    banking,
     behavior,
     cases,
     chains,
@@ -31,9 +33,11 @@ from app.api import (
     detections,
     documents,
     events,
+    evidence,
     governance,
     hunting,
     ingest,
+    insight,
     integrations,
     intel,
     logs,
@@ -42,6 +46,7 @@ from app.api import (
     response,
     soc,
     sources,
+    work,
 )
 from app.api.deps import build_services
 from app.api.metrics import Metrics
@@ -164,10 +169,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api/v1")
     for module in (
-        auth, dashboards, events, ingest, assistant, admin,
+        work, insight, auth, dashboards, events, ingest, assistant, admin,
         soc, logs, alerts, detections, intel, sources,
         cases, assets, behavior, response, hunting, reports, collection, integrations, chains, ai,
-        documents, delivery, proposals, governance,
+        documents, delivery, proposals, governance, banking, access, evidence,
     ):  # fmt: skip
         api.include_router(module.router)
     api.include_router(logs.hooks_router)

@@ -30,7 +30,7 @@ from pydantic import (
 from app.core.clickhouse import Database
 from app.core.errors import NotFoundError
 from app.siem.matcher import Test, compile_query
-from app.siem.query import QueryError
+from app.siem.query import QueryError, lists_of, parse_query
 from app.siem.schema import COLUMNS
 
 logger = logging.getLogger("routing")
@@ -57,6 +57,8 @@ class RoutingInput(BaseModel):
     @classmethod
     def _query(cls, value: str) -> str:
         try:
+            if lists_of(parse_query(value)):
+                raise ValueError("Lists work in searches and rules, not in routing.")
             compile_query(value)
         except QueryError as exc:
             raise ValueError(str(exc)) from exc

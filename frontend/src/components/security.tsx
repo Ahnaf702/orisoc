@@ -51,12 +51,14 @@ export function OpenAlerts({ counts, linked }: { counts: Partial<Record<Severity
   );
 }
 
-export function AlertTable({ alerts, compact = false }: { alerts: Alert[]; compact?: boolean }) {
+export function AlertTable({ alerts, compact = false, chosen, onChoose }: { alerts: Alert[]; compact?: boolean; chosen?: string[]; onChoose?: (ids: string[]) => void }) {
+  const all = alerts.map((a) => a.id);
   return (
     <div className="table-wrap">
       <table className="alerts">
         <thead>
           <tr>
+            {onChoose && <th><input type="checkbox" aria-label="Choose all alerts of this page" checked={chosen?.length === all.length} onChange={(e) => onChoose(e.target.checked ? all : [])} /></th>}
             <th>Severity</th>
             <th>Alert</th>
             <th>Risk</th>
@@ -69,6 +71,7 @@ export function AlertTable({ alerts, compact = false }: { alerts: Alert[]; compa
         <tbody>
           {alerts.map((alert) => (
             <tr key={alert.id}>
+              {onChoose && <td><input type="checkbox" aria-label={`Choose ${alert.title}`} checked={chosen?.includes(alert.id) ?? false} onChange={(e) => onChoose(e.target.checked ? [...(chosen ?? []), alert.id] : (chosen ?? []).filter((id) => id !== alert.id))} /></td>}
               <td><SeverityMark severity={alert.severity} /></td>
               <td className="wrap">
                 <Link to={`/alerts/${alert.id}`}>{alert.title}</Link>

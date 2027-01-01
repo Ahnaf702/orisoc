@@ -16,13 +16,14 @@ import {
 import { ago, fieldQuery, type SourceInput } from "../../security";
 import { useCan } from "../../session";
 import type { InputInfo, InputKind } from "../../soc";
+import { Outside } from "../governance/Outside";
 import { InputDialog, type InputStart } from "./Inputs";
 import { NEW_SOURCE, SourceDialog } from "./Sources";
 
-type View = "health" | "catalog" | "problems" | "credentials" | "formats";
+type View = "health" | "catalog" | "problems" | "credentials" | "formats" | "outside";
 const VIEWS: { value: View; label: string }[] = [
   { value: "health", label: "Health" }, { value: "catalog", label: "Catalog" }, { value: "problems", label: "Problems" },
-  { value: "credentials", label: "Credentials" }, { value: "formats", label: "Normalizers" },
+  { value: "credentials", label: "Credentials" }, { value: "formats", label: "Normalizers" }, { value: "outside", label: "Desks and computers" },
 ];
 const delay = (seconds: number | null) => seconds === null ? "" : seconds < 90 ? `${formatNumber(Math.round(seconds))} s` : `${formatNumber(Math.round(seconds / 60))} min`;
 
@@ -364,6 +365,7 @@ export default function Integrations() {
       {view === "problems" && <Problems subject={subject} onSubject={(name) => setParams(name ? { view: "problems", name } : { view: "problems" })} />}
       {view === "credentials" && <Credentials />}
       {view === "formats" && <Normalizers />}
+      {view === "outside" && <Outside />}
     </>
   );
 }

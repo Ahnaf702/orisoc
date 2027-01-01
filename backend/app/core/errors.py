@@ -52,6 +52,12 @@ class ConflictError(AppError):
     code = "conflict"
 
 
+class ApprovalNeededError(ConflictError):
+    """A second person has to agree first. The console offers to ask."""
+
+    code = "approval_required"
+
+
 class PayloadTooLargeError(AppError):
     status_code = 413
     code = "payload_too_large"

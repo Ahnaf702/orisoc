@@ -212,6 +212,19 @@ export interface Provider {
   temperature: number | null;
   timeout_seconds: number;
   retries: number;
+  revision?: string;
+  region?: string;
+  context_tokens?: number;
+  concurrency?: number;
+  requests_per_minute?: number;
+  price_in?: string | number;
+  price_out?: string | number;
+  budget_month?: string | number;
+  data_class?: string;
+  purposes?: string[];
+  approved_by?: string;
+  approved_until?: string | null;
+  cost_month?: string | number;
   json_mode: boolean;
   is_enabled: boolean;
   last_error: string;
@@ -230,6 +243,8 @@ export interface Policy {
   patterns: string[];
   max_requests_per_hour: number;
   max_tokens_per_day: number;
+  max_cost_per_month?: string | number;
+  keep_texts?: "never" | "hosted" | "always";
   keep_log_days: number;
   keep_conversations_days: number;
   updated_by: string;
@@ -251,6 +266,11 @@ export interface AiLogEntry {
   tokens_out: number;
   request: string;
   response: string;
+  revision?: string;
+  decision?: string;
+  failure?: string;
+  cost?: string | number;
+  evidence?: string[];
 }
 
 export interface Chain {

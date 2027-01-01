@@ -31,7 +31,7 @@ Permission = Literal[
     "intel:read", "intel:write", "sources:read", "sources:write",
     "cases:read", "cases:write", "assets:read", "assets:write", "behavior:read",
     "response:read", "response:request", "response:approve", "reports:read", "reports:write",
-    "tenants:manage", "ai:manage",
+    "tenants:manage", "ai:manage", "audit:evidence",
 ]  # fmt: skip
 PERMISSIONS: tuple[Permission, ...] = get_args(Permission)
 
@@ -46,6 +46,8 @@ _ANALYST: frozenset[Permission] = _VIEWER | {
 }  # fmt: skip
 # "tenants:manage" is not here: only administrators of the first tenant have it.
 ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
+    # Works only while an engagement names the person: app/siem/assurance.py.
+    "auditor": frozenset({"audit:evidence"}),
     "viewer": _VIEWER,
     "analyst": _ANALYST,
     "admin": _ANALYST
@@ -59,6 +61,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
         "response:approve",
         "reports:write",
         "ai:manage",
+        "audit:evidence",
     },
 }
 
