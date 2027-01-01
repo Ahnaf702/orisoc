@@ -37,6 +37,7 @@ from app.api import (
     governance,
     hunting,
     ingest,
+    insight,
     integrations,
     intel,
     logs,
@@ -168,7 +169,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api/v1")
     for module in (
-        work, auth, dashboards, events, ingest, assistant, admin,
+        work, insight, auth, dashboards, events, ingest, assistant, admin,
         soc, logs, alerts, detections, intel, sources,
         cases, assets, behavior, response, hunting, reports, collection, integrations, chains, ai,
         documents, delivery, proposals, governance, banking, access, evidence,

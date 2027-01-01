@@ -53,6 +53,7 @@ from app.siem.retro import match_history
 from app.siem.self_watch import watch
 from app.siem.service_levels import ServiceLevelService
 from app.siem.travel import TravelService
+from app.siem.usage import UsageService
 from app.siem.vulnerabilities import VulnerabilityService
 
 logger = logging.getLogger("detector")
@@ -113,6 +114,8 @@ class Worker:
         self.playbooks = PlaybookService(pg, response, cases, "")
         self.desks = DeskService(pg, cases, CredentialService(pg, settings.credentials_key),
                                  settings.public_url)  # fmt: skip
+        self.usage = UsageService(pg, db)
+        self._usage_at = 0.0
         self.holds = HoldService(pg, db, LogSearchService(db))
         self._cve_at = self._complete_at = self._holds_at = 0.0
         self.proposals = ProposalService(pg, db, self.engine, self.engine.alerts)
@@ -185,6 +188,9 @@ class Worker:
         if self._due(self._complete_at, now, 5):
             self._complete_at = now
             self._try("completeness", self.completeness.check)
+        if self._due(self._usage_at, now, 60):
+            self._usage_at = now
+            self._try("usage", self.usage.follow)
         if self._due(self._holds_at, now, 30):
             self._holds_at = now
             self._try("legal_holds", self.holds.follow)

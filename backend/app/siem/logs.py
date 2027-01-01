@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from app.core.clickhouse import Database
 from app.core.errors import BadRequestError, NotFoundError
 from app.services.semantic import TimeRange, buckets, choose_interval
-from app.siem.query import QueryError, SqlBuilder, parse_query
+from app.siem.query import QueryError, SqlBuilder, column, is_source_field, parse_query
 from app.siem.schema import COLUMNS, FIELDS
 
 LIST_COLUMNS = ["event_id", "timestamp", "source_type", "source_name", "category", "action",
@@ -109,11 +109,11 @@ class LogSearchService:
     def top_values(
         self, query: str, time_range: TimeRange, field: str, limit: int = 10
     ) -> FieldValues:
-        if field not in FIELDS or not FIELDS[field].groupable:
+        if not (field in FIELDS and FIELDS[field].groupable) and not is_source_field(field):
             raise BadRequestError(f"{field} is not a field that can be counted.")
         where, params = self.where(query, time_range)
         rows = self.db.query(
-            f"SELECT toString(e.{field}) AS v, count() AS n FROM {self.table} WHERE {where} "
+            f"SELECT toString({column(field)}) AS v, count() AS n FROM {self.table} WHERE {where} "
             "AND v NOT IN ('', '0') GROUP BY v ORDER BY n DESC, v LIMIT {limit:UInt32}",
             {**params, "limit": limit},
         ).rows

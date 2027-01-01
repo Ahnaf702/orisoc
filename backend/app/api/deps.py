@@ -37,7 +37,9 @@ from app.services.sso import SsoService
 from app.services.users import Permission, User, UserService
 from app.siem.alerts import AlertService
 from app.siem.assets import AssetService
+from app.siem.assurance import AssuranceService
 from app.siem.behavior import BehaviorService
+from app.siem.boards import BoardService
 from app.siem.canary import Canary
 from app.siem.cases import CaseService
 from app.siem.casework import CaseWork
@@ -69,10 +71,12 @@ from app.siem.reports import ReportService
 from app.siem.response import ResponseService
 from app.siem.routing import RoutingService
 from app.siem.service_levels import ServiceLevelService
+from app.siem.sharing import SharingService
 from app.siem.soc import SocService
 from app.siem.sources import PipelineRuntime, SourceService, tenant_of_key
 from app.siem.summary import AlertSummarizer
 from app.siem.travel import TravelService
+from app.siem.usage import UsageService
 from app.siem.vulnerabilities import VulnerabilityService
 
 COOKIE = "orisoc_session"
@@ -146,6 +150,10 @@ class Services:
     work: CaseWork
     desks: DeskService
     endpoints: EndpointService
+    assurance: AssuranceService
+    boards: BoardService
+    sharing: SharingService
+    usage: UsageService
 
 
 class Platform:
@@ -266,6 +274,7 @@ def _build(
     engine = Engine(db, settings, assets=assets, behavior=behavior)
     quality = QualityService(pg, db, delivery)
     health = HealthService(pg, db, settings, quality)
+    controls = ControlService(pg, logs, health, sources)
     tools = ToolServices(
         logs=logs, hunts=hunts, clusters=ClusterService(db), alerts=alerts, cases=cases,
         chains=chains, investigator=investigator, behavior=behavior, intel=intel, assets=assets,
@@ -325,7 +334,11 @@ def _build(
         rules=rules,
         engine=engine,
         service_levels=ServiceLevelService(pg, delivery),
-        controls=ControlService(pg, logs, health, sources),
+        controls=controls,
+        boards=BoardService(pg, logs),
+        sharing=SharingService(pg, settings.intel_internal_domains),
+        usage=UsageService(pg, db),
+        assurance=AssuranceService(pg, db, controls, signing),
         packages=EvidencePackages(pg, db, cases, logs, provider.names, signing),
         vulnerabilities=VulnerabilityService(pg, settings),
         proposals=ProposalService(pg, db, engine, alerts),
@@ -444,6 +457,10 @@ def require(permission: Permission, *, proof: bool = False) -> Callable[..., Con
                     "access.denied", resource=f"tenant:{wanted}", outcome="denied"
                 )
                 raise ForbiddenError("You can only open your own tenant.")
+            if not control.platform.services(wanted).usage.may_look(user.email):
+                Context(request, control.platform.services(wanted), user).audit(
+                    "access.denied", resource=f"tenant:{wanted}", outcome="denied", why="no grant")  # fmt: skip
+                raise ForbiddenError("This tenant wants to allow a visit first. Ask for a grant.")
             slug = wanted
         services, view = control.platform.seen_by(slug, user)
         permissions = view.allowed(permissions)

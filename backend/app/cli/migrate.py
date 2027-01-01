@@ -245,6 +245,7 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
         f"SELECT ON {m}.* TO {rw}",
         f"SELECT ON {m}.list_entries TO {ro}",  # searches can name a list
         f"SELECT ON system.disks TO {rw}",  # for monitoring
+        f"SELECT ON system.parts TO {rw}",  # for the forecast
         *(
             f"INSERT ON {m}.{table} TO {rw}"
             for table in (
