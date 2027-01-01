@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { WhatIsKnown } from "./Known";
 
 import { api } from "../../api";
 import { IntelResults } from "../../components/IntelResults";
@@ -204,6 +205,7 @@ export default function Intel() {
   return (
     <>
       <header className="page-head"><h1>Threat intelligence</h1></header>
+      <WhatIsKnown />
       <div className="columns"><Lookup /><Services /></div>
       <Indicators />
       <Sharing />

@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import REPO_ROOT
 from app.siem.console_boards import templates
 from tests.integration.test_compliance import API, Headers, person
 
@@ -292,3 +293,33 @@ def test_only_a_provider_sees_customers(
     assert rows[0][1] == "active"
     if created.status_code == 201:
         assert "Bank of the test" in str(rows)
+
+
+def test_a_dashboard_of_version_0_6_becomes_a_board_of_its_author(
+    client: TestClient, as_analyst: Headers, services: Any
+) -> None:
+    """The statement of the migration, with a dashboard as version 0.6 stored it."""
+    name = f"Morning {uuid4().hex[:5]}"
+    old = {"description": "What the team looks at first", "panels": [
+        {"title": "Failed", "query": "action:logon outcome:failure", "show": "time", "hours": 24, "warn_at": 10, "field": ""},
+        {"title": "How many", "query": "", "show": "number", "hours": 72, "warn_at": 0, "field": ""},
+        {"title": "Who", "query": "action:logon", "show": "top", "field": "", "hours": 72, "warn_at": 0},
+        {"title": "Where", "query": "action:logon", "show": "top", "field": "src_ip", "hours": 72, "warn_at": 0}]}  # fmt: skip
+    made = client.post(
+        f"{API}/boards", headers=as_analyst, json={"name": name, **old}
+    )
+    assert made.status_code == 201, made.text
+    text = (REPO_ROOT / "postgres/migrations/0005_version_0_7.sql").read_text()
+    statement = text[text.index("INSERT INTO config_records") : text.index("INSERT INTO config_history")]  # fmt: skip
+    statement = statement.strip().rstrip(";").replace("%", "%%") + " AND r.name = %s"
+    services.pg.run(statement, [name])
+    found = next(
+        b for b in client.get(B, headers=as_analyst).json()["boards"] if b["title"] == name
+    )
+    board = client.get(f"{B}/{found['id']}", headers=as_analyst).json()["data"]
+    assert board["about"] == old["description"]
+    assert [(w["type"], w["query"], w["field"], w["hours"], w["warn_at"], w["x"], w["y"]) for w in board["widgets"]] == [
+        ("series", "action:logon outcome:failure", "", 24, 10, 0, 0), ("kpi", "", "", 72, None, 4, 0),
+        ("distribution", "action:logon", "user", 72, None, 8, 0), ("distribution", "action:logon", "src_ip", 72, None, 0, 4)]  # fmt: skip
+    for widget in board["widgets"]:
+        assert client.post(f"{B}/data", headers=as_analyst, json={"widget": widget}).status_code == 200

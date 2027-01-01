@@ -15,12 +15,14 @@ const ABOUT: Record<string, string> = {
   admin: "Admin: also users, rules, sources, approvals and the audit log",
 };
 /** The permissions in groups, so that a role can be put together on one screen. */
-const PERMISSIONS: Record<string, string[]> = {
+export const PERMISSIONS: Record<string, string[]> = {
   "Security": ["soc:read", "logs:read", "alerts:read", "alerts:write", "cases:read", "cases:write", "behavior:read", "assets:read", "assets:write"],
   "Detection": ["detections:read", "detections:write", "intel:read", "intel:write", "sources:read", "sources:write"],
   "Response": ["response:read", "response:request", "response:approve"],
-  "Reports and analytics": ["reports:read", "reports:write", "exports:read", "dashboards:read", "views:write", "events:read", "ingest:write", "schemas:read", "schemas:write", "assistant:use"],
-  "Administration": ["users:manage", "audit:read"],
+  "Reports and boards": ["reports:read", "reports:write", "reports:author", "reports:approve", "reports:share", "exports:read", "dashboards:read", "views:write", "boards:publish"],
+  "Compliance and audits": ["compliance:read", "compliance:write", "compliance:approve", "restricted:read", "audits:read", "audits:write", "audit:read", "audit:evidence"],
+  "Assistants and data": ["assistant:use", "mcp:use", "events:read", "ingest:write", "schemas:read", "schemas:write"],
+  "Administration": ["users:manage", "ai:manage"],
 };
 
 function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
@@ -129,6 +131,8 @@ function RoleDialog({ role, onClose }: { role: RoleInfo | null; onClose: () => v
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
   const [chosen, setChosen] = useState<string[]>(role?.permissions ?? ["soc:read", "dashboards:read"]);
+  const [begin, setBegin] = useState("");
+  const templates = useQuery({ queryKey: ["roles", "templates"], enabled: !role, queryFn: () => api.get<{ name: string; description: string; permissions: string[] }[]>("/roles/templates") });
   const done = () => {
     void client.invalidateQueries({ queryKey: ["roles"] });
     onClose();
@@ -144,6 +148,17 @@ function RoleDialog({ role, onClose }: { role: RoleInfo | null; onClose: () => v
       }}>
         <fieldset disabled={isFixed}>
           {isFixed && <p className="hint">This role comes with OriSOC and cannot be changed.</p>}
+          {!role && templates.data && <Field label="Begin with" hint={templates.data.find((t) => t.name === begin)?.description}>{(id) => (
+            <select id={id} value={begin} onChange={(e) => {
+              const t = templates.data.find((v) => v.name === e.target.value);
+              setBegin(e.target.value);
+              if (!t) return;
+              setName(t.name);
+              setDescription(t.description);
+              setChosen(t.permissions.filter((p) => session.permissions.includes(p)));
+            }}><option value="">nothing</option>{templates.data.map((t) => <option key={t.name} value={t.name}>{t.name.replaceAll("-", " ")}</option>)}</select>
+          )}</Field>}
+          {begin && templates.data?.find((t) => t.name === begin)?.permissions.some((p) => !session.permissions.includes(p)) && <p className="note note-warn">You lack some rights of this template, so they are left out.</p>}
           {!role && <Field label="Name" hint="Small letters, digits and dashes">{(id) => <input id={id} required pattern="[a-z][a-z0-9_\-]{1,39}" value={name} onChange={(e) => setName(e.target.value)} />}</Field>}
           <Field label="Description">{(id) => <input id={id} maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
           {Object.entries(PERMISSIONS).map(([group, items]) => (

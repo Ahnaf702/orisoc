@@ -1,12 +1,12 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import { ErrorNote, Loading, Mark, PageBoundary } from "./components/ui";
-import { openTenant } from "./api";
+import { api, openTenant } from "./api";
 import { MustEnroll, ProofDialog } from "./pages/Account";
 import { Login } from "./pages/Login";
-import { applyTheme, savedTheme } from "./theme";
+import { chooseTheme, savedTheme } from "./theme";
 import { SessionContext, useSessionQuery, useSignOut } from "./session";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -45,7 +45,16 @@ const EvidencePage = lazy(() => import("./pages/governance/Evidence"));
 const Payments = lazy(() => import("./pages/governance/Payments"));
 const Assurance = lazy(() => import("./pages/governance/Assurance"));
 const Playbooks = lazy(() => import("./pages/governance/Playbooks"));
-const Boards = lazy(() => import("./pages/governance/Boards"));
+const SearchBoards = lazy(() => import("./pages/governance/Boards"));
+const BoardList = lazy(() => import("./pages/boards/BoardList"));
+const BoardPage = lazy(() => import("./pages/boards/BoardPage"));
+const Reporting = lazy(() => import("./pages/reporting/Reporting"));
+const ReportPage = lazy(() => import("./pages/reporting/ReportPage"));
+const Compliance = lazy(() => import("./pages/compliance/Compliance"));
+const Audits = lazy(() => import("./pages/compliance/Audits"));
+const AuditPage = lazy(() => import("./pages/compliance/AuditPage"));
+const Onboarding = lazy(() => import("./pages/Onboarding"));
+const Connect = lazy(() => import("./pages/Connect"));
 const Notebooks = lazy(() => import("./pages/governance/Notebooks"));
 const Duty = lazy(() => import("./pages/governance/Duty"));
 const Drafts = lazy(() => import("./pages/governance/Drafts"));
@@ -57,7 +66,7 @@ const PAGES = [
   { path: "/alerts", label: "Alerts", group: "Watch", needs: "alerts:read", page: Alerts },
   { path: "/cases", label: "Cases", group: "Watch", needs: "cases:read", page: Cases },
   { path: "/chains", label: "Attack chains", group: "Watch", needs: "alerts:read", page: Chains },
-  { path: "/boards", label: "Boards", group: "Watch", needs: "logs:read", page: Boards },
+  { path: "/boards", label: "Boards", group: "Watch", needs: "dashboards:read", page: BoardList },
   { path: "/duty", label: "Duty", group: "Watch", needs: "cases:read", page: Duty },
   { path: "/assistant", label: "Assistant", group: "Investigate", needs: "assistant:use", page: SocAssistant },
   { path: "/drafts", label: "Drafts", group: "Investigate", needs: "assistant:use", page: Drafts },
@@ -76,10 +85,15 @@ const PAGES = [
   { path: "/inventory", label: "Assets", group: "Protect", needs: "assets:read", page: Inventory },
   { path: "/integrations", label: "Integrations", group: "Manage", needs: "sources:read", page: Integrations },
   { path: "/sources", label: "Log sources", group: "Manage", needs: "sources:read", page: Sources },
+  { path: "/onboarding", label: "New sources", group: "Manage", needs: "sources:read", page: Onboarding },
+  { path: "/connect", label: "MCP and API", group: "Manage", needs: "sources:read", page: Connect },
   { path: "/messages", label: "Messages", group: "Manage", needs: "sources:read", page: Messages },
-  { path: "/report", label: "Reports", group: "Manage", needs: "soc:read", page: Reports },
+  { path: "/report", label: "Quick reports", group: "Govern", needs: "soc:read", page: Reports },
   { path: "/ai-settings", label: "AI settings", group: "Manage", needs: "ai:manage", page: AiSettings },
   { path: "/access", label: "Access", group: "Govern", needs: "users:manage", page: Access },
+  { path: "/compliance", label: "Compliance", group: "Govern", needs: "compliance:read", page: Compliance },
+  { path: "/audits", label: "Audits", group: "Govern", needs: "reports:read", page: Audits },
+  { path: "/reporting", label: "Reporting", group: "Govern", needs: "reports:read", page: Reporting },
   { path: "/evidence", label: "Evidence", group: "Govern", needs: "audit:read", page: EvidencePage },
   { path: "/assurance", label: "Assurance", group: "Govern", needs: "audit:evidence", page: Assurance },
   { path: "/usage", label: "Use and service", group: "Govern", needs: "reports:read", page: Usage },
@@ -90,11 +104,22 @@ const PAGES = [
 ];
 const GROUPS = ["Watch", "Investigate", "Protect", "Govern", "Manage", "Analytics"];
 const DETAILS = [
+  { path: "/boards/:id", needs: "dashboards:read", page: BoardPage },
+  { path: "/search-boards", needs: "logs:read", page: SearchBoards },
+  { path: "/reporting/:id", needs: "reports:read", page: ReportPage },
+  { path: "/audits/:id", needs: "audit:evidence", page: AuditPage },
   { path: "/alerts/:id", needs: "alerts:read", page: AlertDetail },
   { path: "/chains/:id", needs: "alerts:read", page: ChainPage },
   { path: "/cases/:id", needs: "cases:read", page: CaseDetail },
   { path: "/inventory/:id", needs: "assets:read", page: AssetDetail },
 ];
+
+/** The start of a person: the own board, the board of the role, or the first page. */
+function Begin({ home, canBoards }: { home: string; canBoards: boolean }) {
+  const boards = useQuery({ queryKey: ["landing"], enabled: canBoards, retry: false, queryFn: () => api.get<{ landing: string | null }>("/console-boards") });
+  if (canBoards && boards.isPending) return <Loading height={400} />;
+  return <Navigate to={boards.data?.landing ? `/boards/${boards.data.landing}` : home} replace />;
+}
 
 export function App() {
   const session = useSessionQuery();
@@ -132,6 +157,7 @@ export function App() {
     <SessionContext.Provider value={session.data}>
       <ProofDialog />
       <div className="shell">
+        <a className="skip" href="#content">Go to the content</a>
         <nav className="rail" aria-label="Main">
           <span className="brand"><Mark />OriSOC</span>
           {tenants.length > 1 && (
@@ -155,7 +181,7 @@ export function App() {
             <NavLink to="/account">Account</NavLink>
             <button type="button" onClick={() => {
               const next = theme === "dark" ? "light" : "dark";
-              applyTheme(next);
+              chooseTheme(next);
               setTheme(next);
             }}>
               {theme === "dark" ? "Light theme" : "Dark theme"}
@@ -168,13 +194,14 @@ export function App() {
             </button>
           </div>
         </nav>
-        <main className="page" key={tenant}>
+        <main className="page" id="content" tabIndex={-1} key={tenant}>
           <PageBoundary key={pathname}><Suspense fallback={<Loading height={400} />}>
             <Routes>
               {pages.map((p) => (
                 <Route key={p.path} path={p.path} element={<p.page />} />
               ))}
               {DETAILS.filter((p) => permissions.includes(p.needs)).map((p) => <Route key={p.path} path={p.path} element={<p.page />} />)}
+              <Route path="/" element={<Begin home={home} canBoards={permissions.includes("dashboards:read")} />} />
               <Route path="/account" element={<Account />} />
               <Route path="*" element={<Navigate to={home} replace />} />
             </Routes>

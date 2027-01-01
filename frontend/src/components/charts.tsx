@@ -1,8 +1,11 @@
 import { useState } from "react";
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceArea,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -57,15 +60,31 @@ export function TrendChart(props: {
   interval: Interval;
   buckets: string[];
   series: ChartSeries[];
-  height?: number;
+  height?: number | `${number}%`;
+  /** Bars on top of each other, for parts of a whole. */
+  stacked?: boolean;
+  /** Somebody marked a part of the time with the pointer. */
+  onRange?: (first: string, last: string) => void;
 }) {
   const [asTable, setAsTable] = useState(false);
+  const [marked, setMarked] = useState<[string, string] | null>(null);
   const names = props.series.map((s) => s.name);
   const colors = seriesColors(props.scope, names);
   const data = props.buckets.map((bucket, i) => ({
     bucket,
     ...Object.fromEntries(props.series.map((s, j) => [`s${j}`, s.values[i] ?? null])),
   }));
+  const Chart = props.stacked ? BarChart : LineChart;
+  const at = (e: { activeLabel?: string | number }) => (e.activeLabel === undefined ? "" : String(e.activeLabel));
+  const marking = props.onRange ? {
+    onMouseDown: (e: { activeLabel?: string | number }) => setMarked(at(e) ? [at(e), at(e)] : null),
+    onMouseMove: (e: { activeLabel?: string | number }) => setMarked((m) => (m && at(e) ? [m[0], at(e)] : m)),
+    onMouseLeave: () => setMarked(null),
+    onMouseUp: () => {
+      if (marked && marked[0] !== marked[1]) props.onRange?.(...([...marked].sort() as [string, string]));
+      setMarked(null);
+    },
+  } : {};
   return (
     <figure className="chart">
       <div className="chart-bar">
@@ -111,7 +130,7 @@ export function TrendChart(props: {
       ) : (
         <div role="img" aria-label={`${props.label} over time. The table view has the values.`}>
           <ResponsiveContainer width="100%" height={props.height ?? 260}>
-            <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+            <Chart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} {...marking}>
               <CartesianGrid vertical={false} stroke="var(--grid)" />
               <XAxis
                 dataKey="bucket"
@@ -130,7 +149,7 @@ export function TrendChart(props: {
               />
               <Tooltip
                 isAnimationActive={false}
-                cursor={{ stroke: "var(--axis)" }}
+                cursor={props.stacked ? { fill: "var(--wash)" } : { stroke: "var(--axis)" }}
                 content={(p) => (
                   <ChartTooltip
                     active={p.active}
@@ -143,7 +162,10 @@ export function TrendChart(props: {
                   />
                 )}
               />
-              {props.series.map((s, j) => (
+              {marked && <ReferenceArea x1={marked[0]} x2={marked[1]} fill="var(--accent)" fillOpacity={0.16} />}
+              {props.series.map((s, j) => props.stacked ? (
+                <Bar key={s.name} dataKey={`s${j}`} stackId="all" fill={colors[s.name]} stroke="var(--surface)" strokeWidth={1} maxBarSize={28} isAnimationActive={false} />
+              ) : (
                 <Line
                   key={s.name}
                   dataKey={`s${j}`}
@@ -156,7 +178,7 @@ export function TrendChart(props: {
                   isAnimationActive={false}
                 />
               ))}
-            </LineChart>
+            </Chart>
           </ResponsiveContainer>
         </div>
       )}

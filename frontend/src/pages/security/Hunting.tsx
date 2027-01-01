@@ -15,6 +15,7 @@ import { useCan } from "../../session";
 import { Join } from "../governance/Notebooks";
 import { buildQuery, type Analysis, type SavedSearch, type Template, type Term } from "../../soc";
 import type { Preset, TimeRange } from "../../types";
+import { LongSearches } from "./LongSearch";
 
 type View = "events" | "timeline" | "connections" | "windows" | "statistics" | "clusters" | "subject" | "report" | "join";
 const VIEWS: { value: View; label: string }[] = [
@@ -461,6 +462,7 @@ export default function Hunting() {
         </div>
         <Library hunt={hunt} onUse={(query) => (query.includes("...") ? setDraft(query) : run(query))} />
       </div>
+      <LongSearches query={hunt.query} range={hunt.range} />
     </>
   );
 }

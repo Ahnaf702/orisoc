@@ -150,7 +150,7 @@ export function LinkGraph({ columns, links, label }: {
   const near = new Set(active ? links.flatMap((l) => (l.from === active || l.to === active ? [l.from, l.to] : [])).concat(active) : []);
   return (
     <figure className="graph">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} style={{ minWidth: 620 }}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={label} style={{ minWidth: 620 }}>
         {links.map((link) => {
           const a = place.get(link.from);
           const b = place.get(link.to);
@@ -317,15 +317,17 @@ export function Times({ at, until }: { at: string; until?: string | null }) {
 }
 
 /** A small table from rows of cells, for lists that need no sorting or paging. */
-export function Rows({ head, rows, empty, numeric = [] }: {
+export function Rows({ head, rows, empty, numeric = [], label }: {
   head: string[];
   rows: { key: string; cells: ReactNode[] }[];
   empty: string;
   numeric?: number[];
+  /** For a table without a link or button: its name, so that the keyboard can scroll it. */
+  label?: string;
 }) {
   if (rows.length === 0) return <p className="empty">{empty}</p>;
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" {...(label && { tabIndex: 0, role: "region", "aria-label": label })}>
       <table>
         <thead><tr>{head.map((h, i) => <th key={h} className={numeric.includes(i) ? "num" : undefined}>{h}</th>)}</tr></thead>
         <tbody>

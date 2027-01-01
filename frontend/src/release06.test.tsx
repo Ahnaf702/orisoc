@@ -94,7 +94,8 @@ describe("Playbooks", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Lock an account" }));
     expect(await screen.findByText("Another person puts it into use.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Put it into use" })).toBeNull();
-    expect(screen.getByText("Did the person do this?")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "List" }));
+    expect(screen.getByRole("button", { name: "Did the person do this?" })).toBeTruthy();
     expect(screen.getByText("No: Lock the account")).toBeTruthy();
   });
   it("answers the question of a run", async () => {

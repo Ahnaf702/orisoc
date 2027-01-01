@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openTenant } from "./api";
+import { savedTheme, showTheme } from "./theme";
 import { App } from "./App";
 import { fromText } from "./pages/security/Inputs";
 import { quote } from "./security";
@@ -175,14 +176,19 @@ describe("tenants", () => {
 });
 
 describe("theme", () => {
-  it("is dark until somebody changes it", async () => {
+  it("is sky blue until somebody chooses, and only a choice is remembered", async () => {
     localStorage.clear();
     serve({ "/auth/me": session(["cases:read"]), "/cases": { cases: [], total: 0, page: 1, page_size: 50, by_status: {} } });
     show("/cases");
-    await userEvent.click(await screen.findByRole("button", { name: "Light theme" }));
-    expect(document.documentElement.dataset.theme).toBe("light");
-    expect(localStorage.getItem("orisoc-theme")).toBe("light");
-    await userEvent.click(screen.getByRole("button", { name: "Dark theme" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Dark theme" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("orisoc-theme")).toBe("dark");
+    expect(savedTheme()).toBe("dark"); // a choice of an earlier version stays
+    await userEvent.click(screen.getByRole("button", { name: "Light theme" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    localStorage.clear();
+    showTheme(savedTheme());
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem("orisoc-theme")).toBeNull();
   });
 });

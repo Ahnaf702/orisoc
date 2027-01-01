@@ -354,9 +354,21 @@ CREATE TABLE playbook_branches (
 ALTER TABLE playbook_runs ADD COLUMN parent_id uuid REFERENCES playbook_runs ON DELETE CASCADE;
 
 -- The sixth version reads dashboards of the kind "board" strictly, so the new ones have a kind of their own.
+-- Each old dashboard stays where it is for everybody, and its author gets a copy of it as a new board.
 INSERT INTO config_records (tenant, kind, name, status, version, data, created_by, created_at, updated_by, updated_at)
-SELECT tenant, 'console_board', name, status, 1, data, created_by, created_at, updated_by, updated_at
-FROM config_records WHERE kind = 'board' AND status <> 'deleted';
+SELECT r.tenant, 'console_board', r.name, r.status, 1, jsonb_build_object(
+           'title', left(CASE WHEN length(r.name) < 2 THEN r.name || ' board' ELSE r.name END, 120),
+           'about', left(coalesce(r.data->>'description', ''), 1000), 'hours', 24, 'query', '', 'owner', lower(r.created_by),
+           'widgets', coalesce((
+               SELECT jsonb_agg(jsonb_build_object(
+                          'id', 'w' || p.n, 'title', p.v->>'title', 'x', (p.n - 1) % 3 * 4, 'y', (p.n - 1) / 3 * 4, 'w', 4, 'h', 4,
+                          'type', CASE p.v->>'show' WHEN 'time' THEN 'series' WHEN 'top' THEN 'distribution' ELSE 'kpi' END,
+                          'query', coalesce(p.v->>'query', ''), 'hours', coalesce((p.v->>'hours')::integer, 24),
+                          'field', CASE WHEN p.v->>'show' = 'top' THEN coalesce(nullif(p.v->>'field', ''), 'user') ELSE '' END,
+                          'warn_at', nullif((p.v->>'warn_at')::numeric, 0)) ORDER BY p.n)
+               FROM jsonb_array_elements(r.data->'panels') WITH ORDINALITY AS p (v, n)), '[]'::jsonb)),
+       r.created_by, r.created_at, r.updated_by, r.updated_at
+FROM config_records r WHERE r.kind = 'board' AND r.status <> 'deleted';
 INSERT INTO config_history (tenant, record_id, kind, name, version, status, data, change, actor)
 SELECT tenant, id, kind, name, 1, status, data, 'created', created_by FROM config_records WHERE kind = 'console_board';
 

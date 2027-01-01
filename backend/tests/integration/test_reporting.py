@@ -60,7 +60,7 @@ def test_every_dataset_can_be_read(services: Services, case: str) -> None:
 R = f"{API}/reporting"
 SPAN = {
     "start": (NOW - timedelta(days=7)).isoformat(),
-    "end": (NOW + timedelta(minutes=5)).isoformat(),
+    "end": (NOW + timedelta(hours=3)).isoformat(),
 }
 
 
@@ -90,7 +90,7 @@ def test_every_named_report_can_be_made(services: Services, case: str, name: str
     from app.reporting.engine import ReportEngine
 
     engine = ReportEngine(services.pg)
-    period = Period(NOW - timedelta(days=7), NOW + timedelta(minutes=5), NOW, case)  # type: ignore[arg-type]
+    period = Period(NOW - timedelta(days=7), NOW + timedelta(hours=3), NOW, case)  # type: ignore[arg-type]
     doc, needs = engine.build(services, templates()[name], period, ALL, rows=5)
     assert doc["parts"]
     assert set(needs) <= ALL

@@ -118,7 +118,9 @@ class JobService:
         days, total, first, last, at = [], 0, None, None, data.start
         try:
             while at < data.end:
-                until = min(at + timedelta(days=1), data.end)
+                # Whole days in UTC, so that the numbers belong to the day whose name they have.
+                midnight = at.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+                until = min(midnight + timedelta(days=1), data.end)
                 count, low, high = extent(data.query, TimeRange(start=at, end=until))
                 if count:
                     total += count
