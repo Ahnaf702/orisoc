@@ -220,6 +220,10 @@ def test_the_way_back_to_the_version_before(
     assert found(really=True) == set()
     left = {mine[str(r.id)] for r in services.rules.all() if str(r.id) in mine}
     assert left == {"keep"}
+    library = {r.code for r in services.rules.all() if r.is_builtin}
+    assert "ORI-BANK-002" not in library
+    assert services.rules.ensure_builtin() > 0, "the next upgrade brings the library back"
+    assert "ORI-BANK-002" in {r.code for r in services.rules.all()}
     client.delete(f"{API}/detections/{made['keep']['id']}", headers=as_admin)
 
     add = client.post(f"{API}/ai/providers", headers=as_admin, json={

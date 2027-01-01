@@ -61,7 +61,7 @@ sudo orisoc exec backend python -m app.cli.sign_in reset EMAIL        # remove t
 cannot manage users, approve actions or make other tokens.
 
 What was tested: a provider written for the tests, with signed tokens and PKCE. No product of a provider was connected.
-SAML, LDAP and passkeys are not built.
+
 
 ### A company directory (LDAP)
 

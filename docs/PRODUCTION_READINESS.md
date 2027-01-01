@@ -3,11 +3,43 @@
 **A fresh installation is a proof of concept.** It works, and it is not ready to protect a company. This page says what is
 missing, and how to check it.
 
+- [The decision for 0.6.0](#the-decision-for-060)
 - [The difference](#the-difference)
 - [The stricter check](#the-stricter-check)
 - [What production needs](#what-production-needs)
 - [What one server cannot do](#what-one-server-cannot-do)
 - [Before you go live](#before-you-go-live)
+
+## The decision for 0.6.0
+
+**Not released for production. Ready for a pilot with copies of events**, next to the systems that protect you today. 1 January 2027.
+
+| What is missing | Why it matters | Who has to do it |
+|---|---|---|
+| A real bank system, switch, ATM or security module sent nothing yet | Fields can have other names than in our format | Owner of each system, with a week of events to compare |
+| No load for days. 8,600 events a second were measured for 30 seconds in version 0.4. | Nobody knows when the disk, the memory or the detection falls behind | Operations, at the planned and at double rate |
+| PostgreSQL has no automatic failover, there is no second site and ClickHouse has no shards | An outage waits for a person. The loss of a building is the loss of everything since the last backup elsewhere. | Management decides which outage is acceptable. See [High availability](HIGH_AVAILABILITY.md). |
+| Active Directory, a commercial identity provider, a real mail server | Everybody signs in there | Team for identities |
+| Jira, ServiceNow, Fleet, a cloud storage, HDFS | Only simulators or an open-source program answered | Owner of each system, with `verify_live` |
+| A large language model was never graded | Drafts can be wrong in a convincing way | Lead of the SOC, see the [evaluation report](AI_EVALUATION_REPORT.md) |
+| No connection to key services or security modules | The keys are in `.env` | Security architecture: accept it, encrypt the disk, or wait |
+| No penetration test | Everything above was tested by its builders | Somebody independent |
+| The amounts and times in the payment rules are ours | Too many alerts, or too few | Fraud team |
+| Owners, policies and contracts | A tool has no responsibility | Management. See the [register](SOC2_REGISTER.md). |
+
+The technical gaps, one by one, are in the [capability matrix](CAPABILITY_MATRIX.md).
+
+### A pilot of two to four weeks
+
+1. Five to ten sources that differ: one payment system, a directory, a firewall, a server with Linux and one with Windows, a database, the VPN.
+2. Your certificate, your identity provider, your mail. One emergency account.
+3. Response stays in simulation. Language models stay local or off.
+4. Write down goals before you begin: events a day, delay until an alert, how many alerts a person can handle, time to restore, and how much may be lost.
+5. Restore a large backup on another computer, and write down the time.
+6. Pull the plug: the server, a collector, the identity provider, the mail server.
+7. Compare each day with the source: `Payments → Complete days`, and the number of lines at the source.
+8. Let somebody attack it who did not build it.
+9. Decide with the figures. "No alert was missed" needs a test attack that should have raised one.
 
 ## The difference
 
@@ -43,7 +75,7 @@ when backups are off or not encrypted, or when everybody may send logs.
 it too. Prefer that to port 514, where everybody on the way can read the logs.
 
 **Access.** Require a [second factor](ADMIN_GUIDE.md#sign-in) for everybody, or connect your identity provider with OpenID
-Connect, and test the emergency accounts. A VPN in front and `orisoc_web_networks` are still a good idea. One account for each person, with the smallest role that
+Connect or SAML, or your directory, and test the emergency accounts. A VPN in front and `orisoc_web_networks` are still a good idea. One account for each person, with the smallest role that
 works. SSH with keys only. See [security hardening](SECURITY_HARDENING.md).
 
 **Storage.** The databases are in Docker volumes under `/var/lib/docker/volumes`, and survive restarts, upgrades and new

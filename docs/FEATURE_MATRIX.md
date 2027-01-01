@@ -1,7 +1,7 @@
 # Feature matrix
 
-What works, what works partly, and what is planned. Version 0.5.0. The [capability matrix](CAPABILITY_MATRIX.md) has all 220
-entries of the checklist with the evidence for each. How this differs from the version before is in the
+What works, what works partly, and what is planned. Version 0.6.0. The [capability matrix](CAPABILITY_MATRIX.md) is the complete
+record, with the evidence for each of its 253 entries. This page is the short form. How this differs from the version before is in the
 [implementation inventory](IMPLEMENTATION_INVENTORY.md), and what was run in the [test report](TEST_REPORT.md).
 
 | Status | Meaning |
@@ -11,6 +11,22 @@ entries of the checklist with the evidence for each. How this differs from the v
 | **Planned** | Not built |
 
 "Simulated" means that a stand-in written for the tests answered, and not the real product.
+
+## New in 0.6.0
+
+| Feature | Status | Remark |
+|---|---|---|
+| Payment events, protected references, 22 rules, completeness of a day | Implemented | Invented records. No system of a bank was connected. |
+| Rights for a time, reviews, limits, compartments, exports with a second person | Implemented | |
+| LDAP, SAML 2.0, passkeys | Implemented | OpenLDAP is real. The SAML provider and the passkeys are programs of the tests. |
+| Holds, chain of custody, signed packages, archives with a lock | Implemented | SeaweedFS is real. WebHDFS was simulated. |
+| Tests of controls, starts for SOC 2, role for auditors | Implemented | Nobody has been audited with it |
+| Approval, limits and budgets for language models, eight workflows | Implemented | No real model was graded |
+| Playbooks, tasks, duty, handovers | Implemented | |
+| Jira, ServiceNow, Fleet | Implemented | **Simulators only.** Off until you turn them on. |
+| Boards, notebooks, joins, lists, impossible travel, sharing | Implemented | |
+| Use and forecast | Partial | The forecast is for storage only |
+| Automatic failover of PostgreSQL, a second site, shards, Kerberos, ETW, keys of a bank | Planned | Not built |
 
 ## Integrations
 
@@ -45,7 +61,7 @@ entries of the checklist with the evidence for each. How this differs from the v
 | ETW | Planned | Needs a Windows computer to build and test |
 | AWS, Azure, Microsoft 365, Google Cloud, Okta | Partial | Documented records and simulated servers |
 | Data diodes | Partial | [Described](INTEGRATION_GUIDE.md#where-a-data-diode-is-in-between), not tested |
-| 300 source types, 200 normalizers | Partial | 123 normalizers: 20 parsers and 103 profiles. The lines of 5 profiles come from running products, the others from documentation. |
+| 300 source types, 200 normalizers | Partial | 126 normalizers: 23 parsers and 103 profiles. The lines of 5 profiles come from running products, the others from documentation. |
 | Versioned normalizers, own formats, normalization, time zones, raw events | Implemented | |
 | Filter, tag, combine, forward, retention per source | Implemented | |
 | Deduplication, backpressure, retry, disk spool | Implemented | |
@@ -57,7 +73,7 @@ entries of the checklist with the evidence for each. How this differs from the v
 | Threshold, signature, sequence, first-seen and state-based rules across sources | Implemented | Once a minute, urgent ones every 10 seconds. The delay is measured. |
 | Late and historical events | Implemented | |
 | Rule library with id, logic, fields, ATT&CK, guidance and tests | Implemented | |
-| 800 rules | Partial | 315 rules with 671 tests |
+| 800 rules | Partial | 337 rules with 725 tests |
 | Validation, versions, coverage report | Implemented | |
 | Coverage of today: live, weak, not running, no logs | Implemented | From the events of the last day |
 | Urgent rules, alternatives in brackets, exceptions with an end | Implemented | |
@@ -135,10 +151,10 @@ entries of the checklist with the evidence for each. How this differs from the v
 | Test event through every stage, monitoring that sends without OriSOC | Implemented | |
 | Quality of sources: lost fields, unread lines, volume, silence | Implemented | |
 | Reports as PDF and CSV, on a schedule | Implemented | Notification by mail and webhook |
-| Compliance | Partial | [Evidence behind controls](COMPLIANCE_GUIDE.md), with a start for three frameworks. No statement that you comply. |
+| Compliance | Partial | [Evidence behind controls](COMPLIANCE_GUIDE.md), with tests and samples, and a start for four frameworks. No statement that you comply. |
 | Cold storage on S3 | Implemented | SeaweedFS |
 | Cold storage on a second disk | Partial | The configuration exists. This variant was not run. |
-| HDFS | Planned | Current versions of ClickHouse have no supported HDFS disk |
+| HDFS as a disk of ClickHouse | Planned | Current versions have no supported HDFS disk. Archived packages can go to HDFS. |
 | Remote collectors over TLS | Implemented | |
 | Several backends, standby detector | Implemented | On one server |
 | Databases on two servers | Partial | [Built and tested on one computer](HIGH_AVAILABILITY.md). A person decides the failover of PostgreSQL. |
@@ -150,17 +166,17 @@ entries of the checklist with the evidence for each. How this differs from the v
 
 ## Milestones
 
-The milestones of the enhancement request for this version:
+The milestones of the enhancement request for version 0.4:
 
 | Milestone | Status |
 |---|---|
 | 1. Platform audit and product name | Implemented |
 | 2. Universal integration framework | Implemented |
-| 3. Advanced detection and correlation | Implemented, with 315 of the 800 rules that are the long-term target |
+| 3. Advanced detection and correlation | Implemented, with 337 of the 800 rules that are the long-term target |
 | 4. AI-assisted SOC | Implemented. Hosted models were not tested. |
 | 5. Unified SOC workspace | Implemented |
 | 6. Documentation, testing and release | Implemented, except the first run of the pipeline on GitHub |
 
 **Next steps**, in this order: real devices, accounts, an identity provider and a mail server; a test of the cluster on
-three computers; a real rate for some days; more rules and normalizers from real samples; playbooks and live questions
-to computers.
+three computers; a real rate for some days; more rules and normalizers from real samples; the
+questions to computers and the tickets with real servers.

@@ -21,6 +21,61 @@ docker compose up -d --build --wait
 ./scripts/verify.sh
 ```
 
+## From 0.5
+
+The way above is all. The databases only get new tables and columns, and a second run changes nothing. Keep a backup anyway.
+
+| Change | What to do |
+|---|---|
+| **Hosted language models** | They get nothing until somebody [approves](AI_INTEGRATION_GUIDE.md#approve-a-hosted-model) each one. The fixed rules answer until then. A model in `.env` counts as approved by whoever wrote that file. |
+| `DATA_TOKEN_KEY` | `init-env.sh --update` makes it. Keep a copy. Remote collectors need the same value, see the [banking guide](BANKING_GUIDE.md#what-is-stored-and-what-is-not). |
+| 22 rules for payments | On, and silent without payment events |
+| Your own roles | New right `audit:evidence` under **Admin → Roles**. The role `auditor` is new. |
+| Everything else | Off, or without effect, until you set it |
+
+### Back to 0.5
+
+Version 0.5 starts with the databases of 0.6 and passes over what it does not know. Some of that protected something, so prepare it **while 0.6 still runs**:
+
+```sh
+./scripts/backup.sh
+docker compose exec backend python -m app.cli.prepare_rollback          # shows what would change
+docker compose exec -T backend python -m app.cli.prepare_rollback --yes > before-rollback.json
+```
+
+| | In 0.5 afterwards |
+|---|---|
+| Rules with expressions, lists or fields of a source | Removed. 0.5 would read them in another way, or stop. |
+| Hosted language models | Turned off. 0.5 knows no approvals. |
+| People with limits, and auditors | Their accounts are turned off. 0.5 would show them everything. |
+| Cases in a compartment | Nobody sees them. The database hides them. |
+| Exports | Need no second person any more |
+| People who sign in with a directory, SAML or a passkey | Cannot sign in. Keep an emergency account with a password. |
+| Holds, lists, playbooks, tests of controls | Stay for the next upgrade. Playbooks stand still. |
+
+Then start the old release with the same `.env`, or run `playbooks/rollback.yml`. After the next upgrade, turn accounts and models on again: `before-rollback.json` names them. Removed rules of the
+library come back by themselves, and your own ones are in that file.
+
+**This step is not optional.** Without it, rules that 0.5 cannot read stop the detection of the whole tenant.
+
+### Without the internet
+
+On a computer with the internet, from a clean checkout of the release:
+
+```sh
+python3 scripts/release_package.py new-key release.key                  # once. Keep it offline.
+python3 scripts/release_package.py build --key release.key --images     # dist/orisoc-0.6.0.zip
+```
+
+On the server, with the public key that you got on another way:
+
+```sh
+python3 verify_evidence.py orisoc-0.6.0.zip --key PUBLIC_KEY && unzip orisoc-0.6.0.zip
+tar xf source.tar && docker load -i images.tar
+```
+
+The package holds the source, a bill of materials (CycloneDX), how it was made, and the images. Every file is in one signed list.
+
 ## From 0.4
 
 The way above is all. The databases only get new tables and columns, and a second run changes nothing. Plan 100 MB more

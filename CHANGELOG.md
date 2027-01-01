@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.0, release candidate
+
+For banks, and for teams that have to show their work. Nothing leaves OriSOC after the upgrade that did not before, and **hosted language models wait for an approval**. See
+[Upgrades](docs/UPGRADING.md#from-05), the [release notes](docs/RELEASE_NOTES_0_6_0.md) and the [capability matrix](docs/CAPABILITY_MATRIX.md).
+
+**Added**
+
+- Payments: a format for the systems of a bank, card messages and ISO 20022, with numbers as tokens and without secrets. 22 rules. Completeness of each business day.
+- Lists with an end that rules read and fill. Impossible travel. Expressions and comparisons of any field in searches and rules.
+- Access: rights for a time, reviews, limits for sources and fields, compartments, exports with a second person, owners of tokens.
+- Sign-in with LDAP, SAML 2.0 and passkeys.
+- Evidence: holds that outlive the retention, a chain of custody, signed packages with a checker of its own, archives with a lock, and a comparison of settings.
+- Readiness for audits: tests of controls with samples, 34 starts for SOC 2, companies, a role for auditors, and one signed file for a period.
+- Language models: approval for purposes and kinds of data, budgets, limits, exact versions. Eight workflows that write drafts with evidence.
+- Work: playbooks, tasks, duty, handovers, tickets in Jira and ServiceNow, questions to computers through Fleet, changes of many alerts.
+- Boards, notebooks, two searches together, sharing of indicators, use and forecast, grants for people of the provider.
+- Logs from object storage. Room for important senders when too much arrives.
+- For releases: a register of capabilities with a check, a signed package with a bill of materials, a check of real connections, and a search for secrets in the pipeline.
+
+**Changed**
+
+- `prepare_rollback` prepares the way back to 0.5.
+- Failures of archives, service desks and Fleet have their own codes, and no longer `ai_provider_error`.
+
 ## 0.5.0, release candidate
 
 Nothing new is on after the upgrade until somebody sets it. See [Upgrades](docs/UPGRADING.md#from-04), the

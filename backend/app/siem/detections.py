@@ -223,6 +223,7 @@ def with_exceptions(logic: Logic, exceptions: Iterable[RuleException]) -> Logic:
 
 # Fields that version 0.4 does not know. They are stored only when somebody uses them, so that
 # version can still read all other rules.
+ROLLBACK = "rollback"  # the author of what app/cli/prepare_rollback.py writes
 NEW_FIELDS = ("evaluation", "origin", "exceptions")
 
 
@@ -325,11 +326,12 @@ class RuleService:
 
     def ensure_builtin(self) -> int:
         """Add new built-in rules, and update those that nobody has changed. Rules that a person
-        changed or deleted stay as they are. Returns the number of rules that were written."""
+        changed or deleted stay as they are. Those that were only taken out for a way back to an
+        older version return. Returns the number of rules that were written."""
         known = {
             row[0]: row[1:]
             for row in self.db.query(
-                "SELECT id, definition, updated_by, is_deleted, description, severity "
+                "SELECT id, definition, updated_by, is_deleted, description, severity, is_enabled "
                 f"FROM {self.table} FINAL", account="rw",
             ).rows
         }  # fmt: skip
@@ -337,11 +339,13 @@ class RuleService:
         for rule in builtin_rules():
             definition = json.dumps(self._definition(rule))
             if rule.id in known:
-                before, author, deleted, description, severity = known[rule.id]
+                before, author, deleted, description, severity, was_on = known[rule.id]
                 same = (before, description, severity) == (
                     definition, rule.description, rule.severity,
                 )  # fmt: skip
-                if author != "system" or deleted or same:
+                if author == ROLLBACK and deleted:
+                    rule = rule.model_copy(update={"is_enabled": was_on})
+                elif author != "system" or deleted or same:
                     continue
             write.append(rule.model_copy(update={"updated_at": now}))
         if write:

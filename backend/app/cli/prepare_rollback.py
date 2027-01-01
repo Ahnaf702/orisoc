@@ -28,7 +28,7 @@ from app.core.errors import ConflictError
 from app.core.postgres import Postgres, open_pool
 from app.core.tenants import TenantService, scoped
 from app.services.users import UserService, UserUpdate
-from app.siem.detections import Rule, RuleService
+from app.siem.detections import ROLLBACK, Rule, RuleService
 from app.siem.query import is_source_field, lists_of, parse_query, simple_terms
 
 
@@ -73,7 +73,7 @@ def prepare(rules: RuleService, *, really: bool) -> list[dict[str, Any]]:
         found.append({"what": "remove", "rule": rule.model_dump(mode="json")})
         if really:
             plain = rule.model_copy(
-                update={"updated_by": "rollback", "updated_at": datetime.now(UTC)}
+                update={"updated_by": ROLLBACK, "updated_at": datetime.now(UTC)}
             )
             rules._insert([plain], deleted=True)
     return found
