@@ -146,7 +146,7 @@ def values() -> tuple[str, ...]:
 def words() -> dict[str, str]:
     """English to Bengali, for everything that a report prints by itself."""
     raw = yaml.safe_load((FOLDER / "words.bn.yml").read_text())
-    found = dict(raw["words"]) | raw["values"]
+    found: dict[str, str] = dict(raw["words"]) | raw["values"]
     for line in raw["columns"].splitlines():
         for pair in line.split(";"):
             if "=" in pair:

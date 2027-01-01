@@ -19,6 +19,7 @@ from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
 from app.reporting.catalog import Language, words
+from app.reporting.catalog import values as known_values
 from app.reporting.metrics import dictionary
 from app.services.csv_export import safe_cell
 from app.siem.reports import FONTS
@@ -30,13 +31,8 @@ TYPES: dict[str, str] = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }  # fmt: skip
 _TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-SEVERITY = {
-    "critical": "#b42318",
-    "high": "#b54708",
-    "medium": "#854a0e",
-    "low": "#175cd3",
-    "informational": "#475467",
-}
+# States that are shown in the language of the report. Everything else in a table is data.
+VALUES = frozenset(known_values())
 
 
 @dataclass
