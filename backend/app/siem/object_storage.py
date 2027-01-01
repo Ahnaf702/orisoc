@@ -26,6 +26,8 @@ EMPTY = hashlib.sha256(b"").hexdigest()
 class StorageError(UpstreamError):
     """`kind` is auth, config or network, as for every other input."""
 
+    code = "storage_error"
+
     def __init__(self, message: str, kind: str = "network") -> None:
         super().__init__(message)
         self.kind = kind

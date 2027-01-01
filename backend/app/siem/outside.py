@@ -15,6 +15,8 @@ MAX_ANSWER = 20 * 1024 * 1024
 class OutsideError(UpstreamError):
     """`is_unsure` means: the request was sent, and nobody knows whether it did something."""
 
+    code = "outside_system_error"
+
     def __init__(
         self, message: str, *, status: int = 0, is_unsure: bool = False, wait: float = 0
     ) -> None:

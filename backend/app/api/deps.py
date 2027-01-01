@@ -24,12 +24,15 @@ from app.services.access import AccessService, ExportService, View, ViewService
 from app.services.audit import AuditService, Outcome
 from app.services.credentials import CredentialService
 from app.services.dashboards import DashboardService
+from app.services.directory import DirectoryService
 from app.services.documents import DocumentService
 from app.services.event_schemas import SchemaRegistry
 from app.services.explorer import ExplorerService
 from app.services.factors import FactorService
 from app.services.ingestion import IngestionService
+from app.services.passkeys import PasskeyService
 from app.services.roles import RoleService
+from app.services.saml import SamlService
 from app.services.saved_views import SavedViewService
 from app.services.sign_in import SignedIn, SignInService
 from app.services.signing import SigningService
@@ -50,6 +53,7 @@ from app.siem.controls import ControlService
 from app.siem.delivery import DeliveryService
 from app.siem.desks import DeskService
 from app.siem.detections import RuleService
+from app.siem.drift import DriftService
 from app.siem.endpoints import EndpointService
 from app.siem.engine import Engine
 from app.siem.evidence import EvidencePackages
@@ -154,6 +158,7 @@ class Services:
     boards: BoardService
     sharing: SharingService
     usage: UsageService
+    drift: DriftService
 
 
 class Platform:
@@ -172,6 +177,12 @@ class Platform:
             self.pool, self.users, self.sign_in, settings.credentials_key, settings.public_url,
             strict=settings.app_env == "production",
         )  # fmt: skip
+        self.directory = DirectoryService(
+            self.pool, self.sign_in, self.sso, settings.credentials_key,
+            strict=settings.app_env == "production",
+        )  # fmt: skip
+        self.saml = SamlService(self.pool, self.sign_in, self.sso, settings.public_url)
+        self.passkeys = PasskeyService(self.pool, self.users, settings.public_url)
         self._services: dict[str, Services] = {}
         self._limited: OrderedDict[tuple[str, View], Services] = OrderedDict()
         # Answers of the assistant, which can take minutes with a slow model.
@@ -338,6 +349,7 @@ def _build(
         boards=BoardService(pg, logs),
         sharing=SharingService(pg, settings.intel_internal_domains),
         usage=UsageService(pg, db),
+        drift=DriftService(pg, db, settings, delivery),
         assurance=AssuranceService(pg, db, controls, signing),
         packages=EvidencePackages(pg, db, cases, logs, provider.names, signing),
         vulnerabilities=VulnerabilityService(pg, settings),

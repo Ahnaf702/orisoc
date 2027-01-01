@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
+from cryptography.x509 import load_pem_x509_certificate
 from psycopg.types.json import Json
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -74,6 +75,65 @@ class SsoSettings(BaseModel):
         return value
 
 
+class DirectorySettings(BaseModel):
+    """A directory that is asked over LDAP."""
+
+    model_config = ConfigDict(extra="forbid")
+    is_enabled: bool = False
+    name: str = Field(default="Company directory", min_length=1, max_length=60)
+    address: str = Field(
+        default="", max_length=300, pattern=r"^(ldaps?://[A-Za-z0-9.-]+(:\d{1,5})?)?$"
+    )
+    start_tls: bool = False  # for ldap://
+    ca_file: str = Field(
+        default="", max_length=100, pattern=r"^([A-Za-z0-9][A-Za-z0-9_.-]*)?$"
+    )  # in certs/
+    bind_dn: str = Field(default="", max_length=500)  # an account that may only read
+    credential: str = Field(default="", max_length=100)
+    base_dn: str = Field(default="", max_length=500)
+    user_filter: str = Field(default="(&(objectClass=person)(mail={login}))", max_length=500)
+    subject_attribute: str = Field(default="entryUUID", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,60}$")
+    email_attribute: str = Field(default="mail", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,60}$")
+    name_attribute: str = Field(default="cn", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,60}$")
+    group_attribute: str = Field(default="memberOf", pattern=r"^[A-Za-z][A-Za-z0-9-]{0,60}$")
+    roles: list[GroupRole] = Field(default_factory=list, max_length=100)
+    create_users: bool = False
+
+    @field_validator("user_filter")
+    @classmethod
+    def _filter(cls, value: str) -> str:
+        if value.count("{login}") < 1 or value.count("(") != value.count(")"):
+            raise ValueError("needs {login}, and a closing bracket for each one that opens")
+        return value
+
+
+class SamlSettings(BaseModel):
+    """An identity provider that speaks SAML 2.0."""
+
+    model_config = ConfigDict(extra="forbid")
+    is_enabled: bool = False
+    name: str = Field(default="Company sign-in", min_length=1, max_length=60)
+    entity_id: str = Field(default="", max_length=500)  # as the provider names itself
+    sign_in_url: str = Field(default="", max_length=1000, pattern=r"^(https://[^\s\"<>]+)?$")
+    certificate: str = Field(default="", max_length=20_000)  # PEM. Public, and the anchor of trust
+    email_attribute: str = Field(default="email", max_length=300)
+    name_attribute: str = Field(default="displayName", max_length=300)
+    groups_attribute: str = Field(default="groups", max_length=300)
+    second_factor_contexts: list[str] = Field(default_factory=list, max_length=20)
+    roles: list[GroupRole] = Field(default_factory=list, max_length=100)
+    create_users: bool = False
+
+    @field_validator("certificate")
+    @classmethod
+    def _certificate(cls, value: str) -> str:
+        if value.strip():
+            try:
+                load_pem_x509_certificate(value.strip().encode())
+            except ValueError as exc:
+                raise ValueError("is not a certificate in PEM format") from exc
+        return value
+
+
 class AuthPolicyInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     second_factor: Literal["optional", "privileged", "everyone"] = "optional"
@@ -83,6 +143,8 @@ class AuthPolicyInput(BaseModel):
     # Changes of accounts, policies and approvals need a proof of identity that is this fresh.
     proof_minutes: int = Field(default=0, ge=0, le=480)
     sso: SsoSettings = Field(default_factory=SsoSettings)
+    directory: DirectorySettings = Field(default_factory=DirectorySettings)
+    saml: SamlSettings = Field(default_factory=SamlSettings)
 
 
 class AuthPolicy(AuthPolicyInput):
@@ -205,10 +267,20 @@ class SignInService:
         sso = data.sso
         if sso.is_enabled and not (sso.issuer and sso.client_id and sso.roles):
             raise BadRequestError("Single sign-on needs an issuer, a client id and a role.")
-        for item in sso.roles:
+        ldap, saml = data.directory, data.saml
+        if ldap.is_enabled and not (ldap.address and ldap.bind_dn and ldap.credential and ldap.base_dn
+                                    and ldap.roles):  # fmt: skip
+            raise BadRequestError("The directory needs an address, an account, a base and a role.")
+        if saml.is_enabled and not (
+            saml.entity_id and saml.sign_in_url and saml.certificate and saml.roles
+        ):
+            raise BadRequestError(
+                "SAML needs the id, the address and the certificate of the provider, and a role."
+            )
+        for item in [*sso.roles, *ldap.roles, *saml.roles]:
             self.users.check_role(item.role, tenant)
         if data.passwords == "emergency":
-            if not sso.is_enabled:
+            if not (sso.is_enabled or saml.is_enabled or ldap.is_enabled):
                 raise BadRequestError("Turn on single sign-on before you limit passwords.")
             admins = {u.email for u in self.users.all(tenant) if u.role == "admin" and u.is_active}
             if not admins & set(data.emergency_accounts):

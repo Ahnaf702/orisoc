@@ -156,3 +156,26 @@ def verify_archive(context: Reader, archive_id: UUID) -> dict[str, Any]:
     found = context.services.archives.verify(archive_id, context.user.email)
     context.audit("archive.verify", resource=str(archive_id), verdict=found["verdict"])
     return found
+
+
+# --- drift ---------------------------------------------------------------------------------------
+
+
+@router.get("/drift")
+def drift(context: Reader) -> dict[str, Any]:
+    """What differs from the settings that somebody accepted."""
+    found = context.services.drift.store.named("current")
+    if found is None:
+        return {"baseline": None, "differences": []}
+    return {"baseline": {"taken_at": found.data.taken_at, "by": found.updated_by, "note": found.data.note},
+            "differences": context.services.drift.differences()}  # fmt: skip
+
+
+class Accept(BaseModel):
+    note: str = Field(min_length=5, max_length=1000)
+
+
+@router.post("/drift/baseline", status_code=204)
+def accept_baseline(context: Keeper, data: Accept) -> None:
+    context.services.drift.accept(data.note, context.user.email)
+    context.audit("drift.accept", resource="settings", note=data.note)

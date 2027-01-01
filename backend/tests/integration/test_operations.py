@@ -992,7 +992,7 @@ def test_a_repeated_round_stores_nothing_twice(
 def test_input_api(client: TestClient, as_admin: Headers, as_analyst: Headers) -> None:
     kinds = {k["kind"] for k in client.get(f"{API}/inputs/catalog", headers=as_analyst).json()}
     assert kinds == set(INPUTS)
-    assert len(kinds) == 13
+    assert len(kinds) == 14
     body = {
         "name": "Queue",
         "kind": "kafka",

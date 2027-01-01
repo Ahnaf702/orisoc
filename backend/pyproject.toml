@@ -32,6 +32,9 @@ dependencies = [
     "firebirdsql>=1.5,<2",
     "pysnmp>=7.1,<8",
     "segno>=1.6,<2",
+    "ldap3>=2.9.1,<3",
+    "webauthn>=3.1,<4",
+    "signxml>=5.6,<6",
 ]
 
 [project.optional-dependencies]
@@ -76,5 +79,9 @@ plugins = ["pydantic.mypy"]
 files = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["clickhouse_connect.*", "re2.*", "graphql.*", "sklearn.*", "aiokafka.*", "pyVim.*", "pyVmomi.*", "pyftpdlib.*", "pytds.*", "oracledb.*", "firebirdsql.*", "pysnmp.*", "segno.*"]
+module = ["clickhouse_connect.*", "re2.*", "graphql.*", "sklearn.*", "aiokafka.*", "pyVim.*", "pyVmomi.*", "pyftpdlib.*", "pytds.*", "oracledb.*", "firebirdsql.*", "pysnmp.*", "segno.*", "ldap3.*", "lxml.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["signxml.*"]
+implicit_reexport = true

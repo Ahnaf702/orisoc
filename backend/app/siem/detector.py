@@ -28,6 +28,7 @@ from app.core.errors import AppError, DatabaseUnavailableError
 from app.core.logging import configure_logging
 from app.core.postgres import Postgres, connect, open_pool
 from app.core.tenants import DEFAULT, TenantService, scoped
+from app.services.access import AccessService
 from app.services.credentials import CredentialService
 from app.siem.alerts import Alert, AlertService
 from app.siem.assets import AssetService
@@ -38,6 +39,7 @@ from app.siem.chains import ChainService
 from app.siem.completeness import CompletenessService
 from app.siem.delivery import DeliveryService
 from app.siem.desks import DeskService
+from app.siem.drift import DriftService
 from app.siem.engine import Engine
 from app.siem.holds import HoldService
 from app.siem.intel import IntelError, IntelService
@@ -115,6 +117,8 @@ class Worker:
         self.desks = DeskService(pg, cases, CredentialService(pg, settings.credentials_key),
                                  settings.public_url)  # fmt: skip
         self.usage = UsageService(pg, db)
+        self.access = AccessService(pg)
+        self.drift = DriftService(pg, db, settings, self.delivery)
         self._usage_at = 0.0
         self.holds = HoldService(pg, db, LogSearchService(db))
         self._cve_at = self._complete_at = self._holds_at = 0.0
@@ -191,6 +195,8 @@ class Worker:
         if self._due(self._usage_at, now, 60):
             self._usage_at = now
             self._try("usage", self.usage.follow)
+            self._try("drift", self.drift.watch)
+            self._try("rights", self.access.expire)
         if self._due(self._holds_at, now, 30):
             self._holds_at = now
             self._try("legal_holds", self.holds.follow)

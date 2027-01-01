@@ -20,6 +20,8 @@ from typing import Any
 
 from pydantic import SecretStr
 
+from app.core.config import PLACEHOLDER_PREFIX
+
 REMOVED = "[removed]"
 NO_KEY = "[removed:DATA_TOKEN_KEY-is-not-set]"
 MAX_DEPTH = 12
@@ -94,6 +96,8 @@ class Protector:
         self, key: SecretStr | None = None, scope: str = "", *, cards_everywhere: bool = False
     ) -> None:
         secret = key.get_secret_value().encode() if key else b""
+        if secret.startswith(PLACEHOLDER_PREFIX.encode()):
+            secret = b""  # everybody knows this one
         # A key for each tenant, so the same payment in two tenants has two tokens.
         self._key = hmac.new(secret, f"orisoc {scope}".encode(), hashlib.sha256).digest() if (
             secret) else b""  # fmt: skip
