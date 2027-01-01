@@ -504,3 +504,25 @@ BEGIN
                        'WITH CHECK (tenant = current_tenant())', name);
     END LOOP;
 END $$;
+
+-- Cases in a compartment --------------------------------------------------------------------------
+
+-- The application names the compartments that a person is not in. Nothing else of such a case shows
+-- either: its alerts, notes, evidence, tasks and tickets follow the case.
+CREATE FUNCTION is_visible(compartment text) RETURNS boolean LANGUAGE sql STABLE AS
+$$ SELECT compartment = '' OR NOT compartment = ANY (
+       string_to_array(coalesce(current_setting('app.hidden_compartments', true), ''), ',')) $$;
+CREATE POLICY compartments ON cases AS RESTRICTIVE USING (is_visible(compartment));
+DO $$
+DECLARE name text;
+BEGIN
+    FOREACH name IN ARRAY ARRAY['case_alerts', 'case_evidence', 'case_activity', 'case_pauses',
+                                'case_tasks', 'ticket_links'] LOOP
+        EXECUTE format('CREATE POLICY compartments ON %I AS RESTRICTIVE USING (EXISTS '
+                       '(SELECT 1 FROM cases c WHERE c.id = case_id))', name);
+    END LOOP;
+END $$;
+-- Numbers count all cases, also those that the person who opens one cannot see.
+CREATE FUNCTION next_case_number() RETURNS integer LANGUAGE sql SECURITY DEFINER
+    SET app.hidden_compartments TO '' SET search_path TO public, pg_temp AS
+$$ SELECT coalesce(max(number), 0)::integer + 1 FROM cases WHERE tenant = current_tenant() $$;

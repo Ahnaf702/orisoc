@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from app.core.config import Settings
 from app.core.errors import AuthenticationError, EnrollmentError, ForbiddenError, ProofError
 from app.core.postgres import Postgres, open_pool
 from app.core.tenants import DEFAULT, RateLimit, TenantService, scoped
+from app.services.access import AccessService, ExportService, View, ViewService
 from app.services.audit import AuditService, Outcome
 from app.services.credentials import CredentialService
 from app.services.dashboards import DashboardService
@@ -69,6 +71,7 @@ from app.siem.vulnerabilities import VulnerabilityService
 
 COOKIE = "orisoc_session"
 CSRF_HEADER = "x-requested-with"
+MAX_VIEWS = 50
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
@@ -127,6 +130,9 @@ class Services:
     lists: ListService
     travel: TravelService
     completeness: CompletenessService
+    access: AccessService
+    sight: ViewService
+    exports: ExportService
 
 
 class Platform:
@@ -146,6 +152,7 @@ class Platform:
             strict=settings.app_env == "production",
         )  # fmt: skip
         self._services: dict[str, Services] = {}
+        self._limited: OrderedDict[tuple[str, View], Services] = OrderedDict()
         # Answers of the assistant, which can take minutes with a slow model.
         self.workers = ThreadPoolExecutor(8, thread_name_prefix="assistant")
         self._lock = threading.Lock()
@@ -176,6 +183,19 @@ class Platform:
         found.limiter.set(tenant.eps_limit)
         return found
 
+    def seen_by(self, slug: str, user: User) -> tuple[Services, View]:
+        """The services of a tenant as this person may use them."""
+        services = self.services(slug)
+        view = services.sight.of(user)
+        if view.is_ordinary:
+            return services, view
+        with self._lock:
+            found = self._limited.pop((slug, view), None) or _build(self, slug, view, services)
+            self._limited[(slug, view)] = found  # the one that was used last is at the end
+            if len(self._limited) > MAX_VIEWS:
+                self._limited.popitem(last=False)
+        return found, view
+
     def for_key(self, key: str) -> Services:
         """The tenant that the key of a log source belongs to."""
         slug = tenant_of_key(key)
@@ -196,15 +216,22 @@ def build_services(settings: Settings, tenant: str = DEFAULT) -> Services:
     return Platform(settings).services(tenant)
 
 
-def _build(platform: Platform, tenant: str) -> Services:
+def _build(
+    platform: Platform, tenant: str, view: View | None = None, base: Services | None = None
+) -> Services:
+    """`view` limits what the services read, and `base` are those without a limit."""
+    view = view or View()
     settings = scoped(platform.settings, tenant)
     db = Database(settings)
-    pg = Postgres(platform.pool, tenant)
+    if view.limits_logs:
+        db = db.only(view.sources, view.hidden)
+    pg = Postgres(platform.pool, tenant, view.compartments)
     schemas = SchemaRegistry(db)
     credentials = CredentialService(pg, settings.credentials_key)
-    provider = AiGateway(
+    # One for the tenant, so that its limits and pauses count for everybody.
+    provider = base.ai if base else AiGateway(
         pg, settings, credentials, known_names=lambda: _known_names(db, platform.users, tenant)
-    )
+    )  # fmt: skip
     alerts = AlertService(db)
     logs = LogSearchService(db)
     assets = AssetService(pg, db)
@@ -255,7 +282,10 @@ def _build(platform: Platform, tenant: str) -> Services:
         platform=platform,
         pg=pg,
         roles=RoleService(pg),
-        limiter=RateLimit(0),
+        limiter=base.limiter if base else RateLimit(0),
+        access=AccessService(pg),
+        sight=base.sight if base else ViewService(pg),
+        exports=ExportService(pg),
         credentials=credentials,
         ai=provider,
         chains=chains,
@@ -356,6 +386,7 @@ class Context:
         self.ip = client_ip(request)
         self.permissions: frozenset[Permission] = frozenset()
         self.who: SignedIn | None = None
+        self.view = View()
 
     @property
     def is_admin(self) -> bool:
@@ -392,8 +423,10 @@ def require(permission: Permission, *, proof: bool = False) -> Callable[..., Con
                 )
                 raise ForbiddenError("You can only open your own tenant.")
             slug = wanted
-        context = Context(request, control.platform.services(slug), user)
-        context.permissions, context.who = permissions, who
+        services, view = control.platform.seen_by(slug, user)
+        permissions = view.allowed(permissions)
+        context = Context(request, services, user)
+        context.permissions, context.who, context.view = permissions, who, view
         if permission not in permissions:
             context.audit("access.denied", resource=request.url.path, outcome="denied",
                           permission=permission)  # fmt: skip

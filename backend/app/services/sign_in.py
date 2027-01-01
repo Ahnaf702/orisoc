@@ -24,6 +24,7 @@ from app.core.errors import (
     NotFoundError,
 )
 from app.core.postgres import Pool, Postgres
+from app.services.access import AccessService, engagement_end
 from app.services.users import PERMISSIONS, Email, Permission, Role, StoredUser, User, UserService
 
 # Whoever has one of these can change what others see, or what OriSOC does.
@@ -104,6 +105,8 @@ class SessionInfo(BaseModel):
 
 class TokenInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    owner: str = Field(default="", max_length=254)  # who answers for it. Empty: who makes it
+    purpose: str = Field(default="", max_length=300)
     name: Annotated[
         str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9][\w .-]{1,59}$")
     ]
@@ -120,6 +123,9 @@ class ApiToken(BaseModel):
     expires_at: datetime
     last_used: datetime | None
     revoked_at: datetime | None
+    owner: str = ""
+    purpose: str = ""
+    reviewed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +140,7 @@ class SignedIn:
     proven_at: datetime | None = None
     must_enroll: bool = False  # nothing else is allowed before a second factor is set up
     proof_minutes: int = 0
+    elevated_until: datetime | None = None  # until when some of the rights count
 
     def needs_proof(self) -> bool:
         if not self.proof_minutes or self.method == "token":
@@ -147,6 +154,9 @@ class _Cache:
     policies: dict[str, tuple[float, AuthPolicy]] = field(default_factory=dict)
     sessions: dict[str, tuple[float, dict[str, Any]]] = field(default_factory=dict)
     tokens: dict[str, tuple[float, SignedIn]] = field(default_factory=dict)
+    rights: dict[UUID, tuple[float, frozenset[Permission], datetime | None]] = field(
+        default_factory=dict
+    )
 
 
 def _digest(value: str) -> str:
@@ -258,12 +268,27 @@ class SignInService:
         self._cache.sessions[session] = (time.monotonic(), found)
         return found
 
+    def _rights(self, user: User) -> tuple[frozenset[Permission], datetime | None]:
+        """Those of the role, and more for a time when somebody approved it. An auditor has the
+        rights of the role only while an engagement runs."""
+        cached = self._cache.rights.get(user.id)
+        if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
+            return cached[1], cached[2]
+        pg = self._pg(user.tenant)
+        more, until = AccessService(pg).active(user.id)
+        permissions = self.users.permissions(user) | more
+        if user.role == "auditor":
+            until = engagement_end(pg, user.email)
+            permissions = permissions if until else frozenset()
+        self._cache.rights[user.id] = (time.monotonic(), permissions, until)
+        return permissions, until
+
     def check(self, token: str) -> SignedIn:
         if token.startswith(TOKEN_PREFIX):
             return self._check_token(token)
         user, session = self.users.authenticate_session(token)
         policy = self.policy(user.tenant)
-        permissions = self.users.permissions(user)
+        permissions, elevated_until = self._rights(user)
         state: dict[str, Any] = {"method": "password", "factors": [], "proven_at": None}
         if session:  # a token of version 0.4 has none, and ends within a day
             state = self._session(session, user.tenant, policy.idle_minutes)
@@ -272,6 +297,7 @@ class SignInService:
             user=user, permissions=permissions, session=session, method=state["method"],
             factors=factors, proven_at=state["proven_at"], proof_minutes=policy.proof_minutes,
             must_enroll="second" not in factors and self.needs_factor(user, permissions),
+            elevated_until=elevated_until,
         )  # fmt: skip
 
     def proven(self, who: SignedIn, *, second: bool = False) -> None:
@@ -300,6 +326,18 @@ class SignInService:
         self._cache.sessions.clear()
         return count
 
+    def last_sign_ins(self, tenant: str) -> dict[UUID, datetime]:
+        rows = self._pg(tenant).all(
+            "SELECT user_id, max(last_seen) AS at FROM sessions GROUP BY user_id"
+        )
+        return {r["user_id"]: r["at"] for r in rows}
+
+    def with_factor(self, tenant: str) -> set[UUID]:
+        rows = self._pg(tenant).all(
+            "SELECT user_id FROM user_factors WHERE confirmed_at IS NOT NULL"
+        )
+        return {r["user_id"] for r in rows}
+
     def clean_up(self, tenant: str) -> None:
         pg = self._pg(tenant)
         pg.run("DELETE FROM sessions WHERE expires_at < now() - interval '30 days'")
@@ -318,10 +356,19 @@ class SignInService:
             raise BadRequestError(f"{human[0]} is a decision for people, so no token can have it.")
         value = f"{TOKEN_PREFIX}{tenant}.{secrets.token_urlsafe(32)}"
         row = self._pg(tenant).one(
-            "INSERT INTO api_tokens (name, hash, permissions, created_by, expires_at) "
-            "VALUES (%s, %s, %s, %s, now() + make_interval(days => %s)) RETURNING id, name, "
-            "permissions, created_by, created_at, expires_at, last_used, revoked_at",
-            [data.name, _digest(value), sorted(wanted), actor.email, data.days],
+            "INSERT INTO api_tokens (name, hash, permissions, created_by, expires_at, owner, purpose) "
+            "VALUES (%s, %s, %s, %s, now() + make_interval(days => %s), %s, %s) RETURNING id, name, "
+            "permissions, created_by, created_at, expires_at, last_used, revoked_at, owner, purpose, "
+            "reviewed_at",
+            [
+                data.name,
+                _digest(value),
+                sorted(wanted),
+                actor.email,
+                data.days,
+                data.owner or actor.email,
+                data.purpose,
+            ],
         )
         if row is None:
             raise ConflictError("The token could not be stored.")
@@ -330,7 +377,7 @@ class SignInService:
     def tokens(self, tenant: str) -> list[ApiToken]:
         rows = self._pg(tenant).all(
             "SELECT id, name, permissions, created_by, created_at, expires_at, last_used, "
-            "revoked_at FROM api_tokens ORDER BY revoked_at IS NOT NULL, lower(name)"
+            "revoked_at, owner, purpose, reviewed_at FROM api_tokens ORDER BY revoked_at IS NOT NULL, lower(name)"
         )
         return [ApiToken(**r) for r in rows]
 

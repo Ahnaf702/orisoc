@@ -136,6 +136,15 @@ class LogSearchService:
             raise NotFoundError("This event does not exist, or its retention period has passed.")
         return rows[0]
 
+    def extent(self, q: LogQuery) -> tuple[int, set[str]]:
+        """How many events an export has, and from which sources."""
+        where, params = self.where(q.query, q.range)
+        count, sources = self.db.query(
+            f"SELECT count(), groupUniqArray(1000)(e.source_name) FROM {self.table} WHERE {where}",
+            params,
+        ).rows[0]
+        return int(count), set(sources)
+
     def export(self, q: LogQuery, max_rows: int) -> tuple[list[str], Iterator[list[Any]]]:
         where, params = self.where(q.query, q.range)
         columns = [c for c in COLUMNS if c not in ("retention_days",)]

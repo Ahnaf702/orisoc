@@ -13,13 +13,14 @@ from uuid import UUID, uuid4, uuid5
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import Context, Services, ServicesDep, require
 from app.core.errors import (
     AuthenticationError,
     BadRequestError,
+    ConflictError,
     PayloadTooLargeError,
     RateLimitedError,
 )
@@ -233,12 +234,43 @@ def values(
 
 @router.post("/export")
 def export(
-    context: Annotated[Context, Depends(require("exports:read"))], query: LogQuery
-) -> StreamingResponse:
-    limit = context.services.settings.export_max_rows
-    columns, rows = context.services.logs.export(query, limit)
-    context.audit("export.logs", max_rows=limit, query=query.model_dump(mode="json"))
+    context: Annotated[Context, Depends(require("exports:read"))], query: LogQuery,
+    approval: UUID | None = None,
+) -> StreamingResponse:  # fmt: skip
+    """Large exports, and those of some sources, need the approval of a second person. The file then
+    names who got it, in every line."""
+    services, limit = context.services, context.services.settings.export_max_rows
+    count, sources = services.logs.extent(query)
+    mark = ""
+    if services.exports.needs_approval(min(count, limit), sources):
+        if approval is None:
+            raise ConflictError(f"An export of {min(count, limit):,} events needs the approval of a "
+                                "second person. Ask for it first.")  # fmt: skip
+        mark = services.exports.use(approval, query.query, query.range.start, query.range.end,
+                                    context.user)  # fmt: skip
+    columns, rows = services.logs.export(query, limit)
+    context.audit("export.logs", max_rows=limit, records=count, watermark=mark,
+                  query=query.model_dump(mode="json"))  # fmt: skip
+    if mark:
+        columns, rows = [*columns, "exported_for"], ([*row, mark] for row in rows)
     return csv_response("security-events.csv", columns, rows)
+
+
+class ExportRequest(BaseModel):
+    query: LogQuery
+    reason: str = Field(min_length=10, max_length=1000)
+
+
+@router.post("/export/requests", status_code=201)
+def ask_for_export(
+    context: Annotated[Context, Depends(require("exports:read"))], data: ExportRequest
+) -> dict[str, Any]:
+    count, _ = context.services.logs.extent(data.query)
+    made = context.services.exports.ask(
+        data.query.query, data.query.range.start, data.query.range.end, count, data.reason,
+        context.user)  # fmt: skip
+    context.audit("export.ask", resource=str(made), records=count)
+    return {"id": made, "records": count}
 
 
 @router.get("/fields")
