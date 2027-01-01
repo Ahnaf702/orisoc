@@ -193,7 +193,7 @@ def _claims(c: Capability) -> list[str]:
 def unsupported(name: str, text: str) -> list[str]:
     """Sentences of a document that promise more than this record can show."""
     return [f"{name}: “{m[0]}”" for m in CLAIMS.finditer(text)
-            if not re.search(r"\b(?:not|no|nobody|never|whether|nothing)\b", text[max(0, m.start() - 60):m.end()])]  # fmt: skip
+            if not re.search(r"(?i)\b(?:not|no|nobody|never|whether|nothing)\b", text[max(0, m.start() - 60):m.end()])]  # fmt: skip
 
 
 def totals(register: Register) -> dict[str, int]:

@@ -40,9 +40,11 @@ GROUPS = {
     "desks": "Duty, tasks and tickets", "tickets": "Duty, tasks and tickets", "boards": "Boards and notebooks",
     "notebooks": "Boards and notebooks", "hunting": "Hunting", "sharing": "Sharing of indicators",
     "shared": "Sharing of indicators", "controls": _AUDIT, "assurance": _AUDIT, "third-parties": _AUDIT,
-    "service-levels": "Reports", "usage": "Use and service", "portal": "Use and service", "oversight": "Use and service",
-    "documents": "Knowledge", "messages": "Messages", "detection-proposals": "Detection rules", "auth-policy": "Sign-in",
-    "api-tokens": "Sign-in", "users": _ADMIN, "roles": _ADMIN, "tenants": _ADMIN, "audit": _ADMIN,
+    "service-levels": "Reports", "usage": "Use and service", "portal": "Use and service",
+    "oversight": "Use and service",
+    "documents": "Knowledge", "messages": "Messages", "detection-proposals": "Detection rules",
+    "auth-policy": "Sign-in", "api-tokens": "Sign-in", "users": _ADMIN, "roles": _ADMIN, "tenants": _ADMIN,
+    "audit": _ADMIN,
 }  # fmt: skip
 ANALYTICS = "Event analytics"
 
