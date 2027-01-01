@@ -189,38 +189,73 @@ def test_version_0_4_can_read_rules_that_use_nothing_new(services: Services) -> 
         assert not {"evaluation", "origin", "exceptions"} & set(json.loads(definition))
 
 
-def test_rules_can_be_made_readable_for_the_version_before(
+def test_the_way_back_to_the_version_before(
     client: TestClient, as_admin: Headers, services: Services
 ) -> None:
-    from app.cli.prepare_rollback import prepare
+    """What version 0.5 would read in another way is removed, and what it cannot enforce is turned off."""
+    from app.cli.prepare_rollback import prepare, turn_off_models, turn_off_people
 
     plain = {"type": "threshold", "query": "user:a", "threshold": 1}
-    exception = {"query": "user:b", "reason": "Test", "owner": "me@x.example",
-                 "expires": "2099-01-01"}  # fmt: skip
     made = {
-        "change": rule(client, as_admin, logic=plain),
-        "turn off": rule(client, as_admin, logic=plain, exceptions=[exception]),
-        "remove": rule(client, as_admin, logic={**plain, "query": "( user:a OR host:b )"}),
-        "keep": rule(client, as_admin, logic=plain, evaluation="scheduled"),
+        "expression": rule(client, as_admin, logic={**plain, "query": 'command_line=~"ab+c"'}),
+        "list": rule(client, as_admin, logic={**plain, "query": "( user:@leavers OR host:b )"}),
+        "number": rule(client, as_admin, logic={**plain, "query": "fields.amount_minor>=100"}),
+        "group": rule(client, as_admin, logic={**plain, "group_by": ["fields.account"]}),
+        "keep": rule(client, as_admin, logic={**plain, "query": "( user:a OR fields.tag:x )"}),
     }  # fmt: skip
     mine = {r["id"]: what for what, r in made.items()}
 
-    def found(*, really: bool) -> dict[str, str]:
-        return {mine[i["rule"]["id"]]: i["what"] for i in prepare(services.rules, really=really)
-                if i["rule"]["id"] in mine}  # fmt: skip
+    def found(*, really: bool) -> set[str]:
+        return {
+            mine[i["rule"]["id"]]
+            for i in prepare(services.rules, really=really)
+            if i["rule"]["id"] in mine
+        }
 
-    wanted = {"change": "change", "turn off": "turn off", "remove": "remove"}
+    wanted = {"expression", "list", "number", "group"}
     assert found(really=False) == wanted
     assert found(really=True) == wanted
-    assert found(really=True) == {}
-    left = {mine[str(r.id)]: r for r in services.rules.all() if str(r.id) in mine}
-    assert set(left) == {"change", "turn off", "keep"}
-    assert left["change"].is_enabled
-    assert not left["turn off"].is_enabled
-    rows = services.db.query(
-        f"SELECT definition FROM {services.db.app}.detection_rules FINAL WHERE is_deleted = false",
-        account="rw").rows  # fmt: skip
-    for (definition,) in rows:
-        assert not {"evaluation", "origin", "exceptions"} & set(json.loads(definition))
-    for r in left.values():
-        client.delete(f"{API}/detections/{r.id}", headers=as_admin)
+    assert found(really=True) == set()
+    left = {mine[str(r.id)] for r in services.rules.all() if str(r.id) in mine}
+    assert left == {"keep"}
+    client.delete(f"{API}/detections/{made['keep']['id']}", headers=as_admin)
+
+    add = client.post(f"{API}/ai/providers", headers=as_admin, json={
+        "name": "back", "kind": "openai_compatible", "base_url": "https://far.test/v1", "model": "m"})  # fmt: skip
+    assert add.status_code == 201
+    assert turn_off_models(services.pg, really=True) == ["back"]
+    assert turn_off_models(services.pg, really=False) == []
+    client.delete(f"{API}/ai/providers/{add.json()['id']}", headers=as_admin)
+
+    limit = client.post(f"{API}/access/scopes", headers=as_admin, json={
+        "name": "Back", "users": [], "roles": ["viewer"], "sources": ["one"], "hidden": []}).json()  # fmt: skip
+    users = services.users
+    assert turn_off_people(services.pg, users, "default", really=True) == ["viewer@example.com"]
+    viewer = users.by_email("viewer@example.com")
+    assert viewer
+    assert not viewer.is_active
+    client.patch(f"{API}/users/{viewer.id}", headers=as_admin, json={"is_active": True})
+    client.delete(f"{API}/access/scopes/{limit['id']}", headers=as_admin)
+
+
+def test_version_0_5_sees_no_case_of_a_compartment(
+    client: TestClient, as_admin: Headers, as_analyst: Headers, services: Services
+) -> None:
+    """It names no compartments, so the database hides all of them, and still gives free numbers."""
+    client.post(f"{API}/access/compartments", headers=as_admin, json={
+        "name": "Quiet", "members": ["admin@example.com"]})  # fmt: skip
+    case = client.post(f"{API}/cases", headers=as_admin, json={
+        "title": "Hidden", "description": "", "compartment": "Quiet"}).json()  # fmt: skip
+    import psycopg
+
+    from app.core.postgres import _parameters
+
+    with psycopg.connect(**_parameters(services.settings)) as old:
+        old.execute("SELECT set_config('app.tenant', 'default', true)")
+        seen = old.execute("SELECT count(*) FROM cases WHERE id = %s", [case["id"]]).fetchone()
+        assert seen == (0,)
+        row = old.execute("INSERT INTO cases (number, title, description, severity, assignee, created_by) "
+                          "SELECT coalesce(max(number), 0) + 1, 'Old', '', 'low', '', 'x' FROM cases RETURNING number").fetchone()  # fmt: skip
+        assert row
+        assert row[0] > case["number"]
+        old.rollback()

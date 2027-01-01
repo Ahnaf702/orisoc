@@ -508,10 +508,11 @@ END $$;
 -- Cases in a compartment --------------------------------------------------------------------------
 
 -- The application names the compartments that a person is not in. Nothing else of such a case shows
--- either: its alerts, notes, evidence, tasks and tickets follow the case.
+-- either: its alerts, notes, evidence, tasks and tickets follow the case. A program that names none
+-- at all, such as version 0.5 after a way back, sees no case in any compartment.
 CREATE FUNCTION is_visible(compartment text) RETURNS boolean LANGUAGE sql STABLE AS
-$$ SELECT compartment = '' OR NOT compartment = ANY (
-       string_to_array(coalesce(current_setting('app.hidden_compartments', true), ''), ',')) $$;
+$$ SELECT compartment = '' OR (current_setting('app.hidden_compartments', true) IS NOT NULL
+       AND NOT compartment = ANY (string_to_array(current_setting('app.hidden_compartments', true), ','))) $$;
 CREATE POLICY compartments ON cases AS RESTRICTIVE USING (is_visible(compartment));
 DO $$
 DECLARE name text;
@@ -526,6 +527,10 @@ END $$;
 CREATE FUNCTION next_case_number() RETURNS integer LANGUAGE sql SECURITY DEFINER
     SET app.hidden_compartments TO '' SET search_path TO public, pg_temp AS
 $$ SELECT coalesce(max(number), 0)::integer + 1 FROM cases WHERE tenant = current_tenant() $$;
+-- Version 0.5 counts only the cases that it sees, so the database gives the number.
+CREATE FUNCTION give_case_number() RETURNS trigger LANGUAGE plpgsql AS
+$$ BEGIN NEW.number := next_case_number(); RETURN NEW; END $$;
+CREATE TRIGGER give_case_number BEFORE INSERT ON cases FOR EACH ROW EXECUTE FUNCTION give_case_number();
 
 CREATE TRIGGER append_only BEFORE UPDATE OR DELETE ON custody_log
     FOR EACH ROW EXECUTE FUNCTION refuse_change();

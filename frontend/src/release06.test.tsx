@@ -163,6 +163,18 @@ describe("Alerts", () => {
   });
 });
 
+describe("Controls", () => {
+  it("keeps the details that the form does not show", async () => {
+    const control = { id: "c1", framework: "SOC 2", edition: "2017", control: "CC6.1", title: "Only known people", owner: "ana@example.com", in_scope: true, evidence: { sources: [], rules: [], searches: [] }, exceptions: "", review_days: 90, reviewed_at: null, reviewed_by: "", details: { objective: "Nobody unknown", risk: "", category: "access", nature: "both", frequency: "continuous", systems: ["OriSOC"], population: "accounts_created", outside: "" } };
+    show("/report?tab=controls", ["soc:read", "reports:read", "reports:write"], { "/controls": [control], "/controls/c1/evidence": { control, state: "mapped", from: "2027-01-01T00:00:00Z", to: "2027-01-02T00:00:00Z", gaps: [], next_review: null, sources: [], rules: [], searches: [] }, "PUT /controls/c1": control });
+    await userEvent.click(await screen.findByRole("button", { name: "CC6.1" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Change" }));
+    await userEvent.type(await screen.findByLabelText("Risk"), "Data is read");
+    await userEvent.click(screen.getByRole("button", { name: "Save control" }));
+    await waitFor(() => expect(sent("PUT", "/controls/c1")?.body).toMatchObject({ details: { ...control.details, risk: "Data is read" } }));
+  });
+});
+
 describe("An auditor", () => {
   it("sees only the evidence of the own period", async () => {
     show("/", ["audit:evidence"], {

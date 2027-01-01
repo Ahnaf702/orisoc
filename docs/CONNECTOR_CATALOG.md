@@ -42,6 +42,9 @@ Python. The words mean:
 | Microsoft Entra ID, Azure, Microsoft 365 and Defender XDR | Sign-ins, directory changes, activity log, unified audit log, alerts | Presets for the Graph API, HTTPS | Simulated server |
 | Google Cloud audit logs | All audit logs | HTTPS | Forwarder |
 | Okta System Log | Logons, account changes | Preset for its API, webhook, HTTPS | Simulated server |
+| Banking events (format of OriSOC) | Payments, beneficiaries, limits, customer records, batches, privileged sessions, databases and security modules of a bank. See the [banking guide](BANKING_GUIDE.md). | HTTPS, syslog, files, queues, SQL | Records |
+| Card switch messages (ISO 8583 data elements as JSON) | Requests, answers and reversals of cards and ATM | HTTPS, syslog, files | Records |
+| Payment messages (ISO 20022 XML) | Credit transfers, returns and status reports, with the number of payments in each | HTTPS, files, queues | Records |
 | Common Event Format (CEF) | Standard fields of CEF | Syslog | Records |
 | Log Event Extended Format (IBM QRadar) | Standard fields of LEEF | Syslog | Records |
 | JSON with common field names (ECS, or this platform's own names) | Fields with known names, also in XML | HTTPS, syslog, inputs | Tested |
@@ -115,6 +118,7 @@ and tokens are stored as [credentials](INTEGRATION_GUIDE.md#credentials), and th
 | Elasticsearch and OpenSearch | Documents of an index | Time and id of the last one | A simulated server |
 | Web API with JSON | Entries of a list, with [pages, sign-in and time windows](INTEGRATION_GUIDE.md#any-rest-api) | Time, page mark and ids | A simulated server |
 | Files in a folder, for example an NFS mount | New lines, also after rotation | Position in each file | Real files. Not on NFS or SMB. |
+| Object storage (S3 protocol) | New lines of objects, also compressed with gzip | The key and the time of each object, so a file that arrives late is not missed | SeaweedFS in a container |
 | FTP and FTPS | New lines of files | Position in each file | A real FTP server |
 | VMware vCenter and ESXi events | Events | Time and key of the last one | VMware's simulator (vcsim) |
 | SNMP polling (versions 2c and 3) | Changes of interfaces, restarts, load, own values | The values of the last round | net-snmp |
