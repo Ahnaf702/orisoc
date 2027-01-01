@@ -201,6 +201,8 @@ def test_the_way_back_to_the_version_before(
         "list": rule(client, as_admin, logic={**plain, "query": "( user:@leavers OR host:b )"}),
         "number": rule(client, as_admin, logic={**plain, "query": "fields.amount_minor>=100"}),
         "group": rule(client, as_admin, logic={**plain, "group_by": ["fields.account"]}),
+        "absence": rule(client, as_admin, logic={"type": "absence", "query": "user:a", "expected": "user:b",
+                                                 "by": "fields.transaction", "window_minutes": 60}),
         "keep": rule(client, as_admin, logic={**plain, "query": "( user:a OR fields.tag:x )"}),
     }  # fmt: skip
     mine = {r["id"]: what for what, r in made.items()}
@@ -212,7 +214,7 @@ def test_the_way_back_to_the_version_before(
             if i["rule"]["id"] in mine
         }
 
-    wanted = {"expression", "list", "number", "group"}
+    wanted = {"expression", "list", "number", "group", "absence"}
     assert found(really=False) == wanted
     assert found(really=True) == wanted
     assert found(really=True) == set()

@@ -416,21 +416,27 @@ CREATE TABLE oversight_grants (
 
 -- Language models -----------------------------------------------------------------------------------
 
-ALTER TABLE ai_providers
-    ADD COLUMN revision        text NOT NULL DEFAULT '',
-    ADD COLUMN region          text NOT NULL DEFAULT '',
-    ADD COLUMN data_class      text NOT NULL DEFAULT '',  -- the highest class it may see
-    ADD COLUMN purposes        text[] NOT NULL DEFAULT '{}',  -- empty: every purpose
-    ADD COLUMN context_tokens  integer NOT NULL DEFAULT 0,
-    ADD COLUMN concurrency     integer NOT NULL DEFAULT 4,
-    ADD COLUMN requests_per_minute integer NOT NULL DEFAULT 0,
-    ADD COLUMN price_in        numeric(12, 6) NOT NULL DEFAULT 0,   -- for a million tokens
-    ADD COLUMN price_out       numeric(12, 6) NOT NULL DEFAULT 0,
-    ADD COLUMN budget_month    numeric(12, 2) NOT NULL DEFAULT 0,   -- 0: no limit
-    ADD COLUMN terms           jsonb NOT NULL DEFAULT '{}',
-    ADD COLUMN approved_by     text NOT NULL DEFAULT '',
-    ADD COLUMN approved_at     timestamptz,
-    ADD COLUMN approved_until  timestamptz;
+-- In a table of its own: version 0.5 reads every column of ai_providers, and stops at one that it does
+-- not know. So a way back stays possible.
+CREATE TABLE ai_provider_rules (
+    provider_id     uuid PRIMARY KEY REFERENCES ai_providers ON DELETE CASCADE,
+    tenant          text NOT NULL DEFAULT current_tenant(),
+    revision        text NOT NULL DEFAULT '',
+    region          text NOT NULL DEFAULT '',
+    data_class      text NOT NULL DEFAULT '',             -- the highest class it may see
+    purposes        text[] NOT NULL DEFAULT '{}',         -- empty: every purpose
+    context_tokens  integer NOT NULL DEFAULT 0,
+    concurrency     integer NOT NULL DEFAULT 4,
+    requests_per_minute integer NOT NULL DEFAULT 0,
+    price_in        numeric(12, 6) NOT NULL DEFAULT 0,    -- for a million tokens
+    price_out       numeric(12, 6) NOT NULL DEFAULT 0,
+    budget_month    numeric(12, 2) NOT NULL DEFAULT 0,    -- 0: no limit
+    terms           jsonb NOT NULL DEFAULT '{}',
+    approved_by     text NOT NULL DEFAULT '',
+    approved_at     timestamptz,
+    approved_until  timestamptz,
+    approved_for    text NOT NULL DEFAULT ''              -- the model and address that somebody approved
+);
 ALTER TABLE ai_log
     ADD COLUMN revision       text NOT NULL DEFAULT '',
     ADD COLUMN prompt_version text NOT NULL DEFAULT '',
@@ -497,7 +503,8 @@ BEGIN
                                 'case_tasks', 'handovers', 'legal_holds', 'custody_log',
                                 'evidence_archives', 'signing_keys', 'source_claims',
                                 'reconciliations', 'geo_networks', 'shared_indicators', 'shared_reads',
-                                'usage_daily', 'oversight_grants', 'ai_drafts', 'control_tests'] LOOP
+                                'usage_daily', 'oversight_grants', 'ai_drafts', 'control_tests',
+                                'ai_provider_rules'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', name);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', name);
         EXECUTE format('CREATE POLICY own_tenant ON %I USING (tenant = current_tenant()) '

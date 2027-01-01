@@ -25,8 +25,9 @@ from app.siem.delivery import DeliveryService
 WATCHED = ("response_mode", "response_self_approval", "response_protected", "siem_retention_days",
            "mask_card_numbers", "detection_interval_seconds", "intel_internal_domains", "public_url")  # fmt: skip
 TABLES = {
-    "language models": "SELECT name, kind, base_url, model, revision, region, is_local, is_enabled, data_class, "
-                       "purposes, approved_until FROM ai_providers ORDER BY name",
+    "language models": "SELECT p.name, p.kind, p.base_url, p.model, p.is_local, p.is_enabled, r.revision, r.region, "
+                       "r.data_class, r.purposes, r.approved_until FROM ai_providers p LEFT JOIN "
+                       "ai_provider_rules r ON r.provider_id = p.id ORDER BY p.name",
     "policy for language models": "SELECT settings FROM ai_policy",
     "sign-in": "SELECT settings FROM auth_policy",
     "roles": "SELECT name, permissions FROM roles ORDER BY name",

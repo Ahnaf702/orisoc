@@ -39,16 +39,22 @@ def _queries(rule: Rule) -> list[str]:
     return [logic.query, logic.expected] if logic.type == "absence" else [logic.query]
 
 
-def _fields(rule: Rule) -> set[str]:
+def _fields(value: Any) -> set[str]:
     """The fields that a rule groups, joins or counts by."""
-    logic = rule.logic
-    names = {*getattr(logic, "group_by", []), getattr(logic, "field", "") or ""}
-    return names | {s.by or "" for s in getattr(logic, "steps", [])}
+    if isinstance(value, list):
+        return {name for item in value for name in _fields(item)}
+    if not isinstance(value, dict):
+        return set()
+    found = {name for item in value.values() for name in _fields(item)}
+    for key in ("group_by", "by", "field"):
+        names = value.get(key) or []
+        found |= {names} if isinstance(names, str) else set(names)
+    return found
 
 
 def judge(rule: Rule) -> str:
     """keep or remove"""
-    if any(is_source_field(f) for f in _fields(rule)):
+    if any(is_source_field(f) for f in _fields(rule.logic.model_dump())):
         return "remove"
     for query in _queries(rule):
         terms = parse_query(query)

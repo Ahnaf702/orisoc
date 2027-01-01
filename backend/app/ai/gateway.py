@@ -231,6 +231,31 @@ class Credentials(Protocol):
     def value(self, name: str) -> str | None: ...
 
 
+# Kept in ai_provider_rules, which version 0.5 does not read.
+_RULES = ("revision", "region", "context_tokens", "concurrency", "requests_per_minute", "price_in",
+          "price_out", "budget_month")  # fmt: skip
+_PROVIDERS = (
+    f"SELECT p.*, {', '.join(f'r.{n}' for n in _RULES)}, r.data_class, r.purposes, r.terms, r.approved_by, "
+    "r.approved_at, r.approved_until, r.approved_for FROM ai_providers p LEFT JOIN ai_provider_rules r "
+    "ON r.provider_id = p.id"
+)
+
+
+def _approved_for(p: ProviderInput) -> str:
+    """An approval is for one model at one address."""
+    parts = (p.kind, p.base_url, p.model, p.revision, p.region, p.is_local)
+    return sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def _provider(row: dict[str, Any]) -> ProviderInfo:
+    found = ProviderInfo(
+        **{k: v for k, v in row.items() if v is not None and k not in ("tenant", "approved_for")}
+    )
+    if found.approved_by and row["approved_for"] != _approved_for(found):
+        found.approved_by, found.approved_at, found.approved_until = "", None, None
+    return found
+
+
 @dataclass
 class _Health:
     until: float = 0  # time.monotonic() until which others are asked first
@@ -315,8 +340,14 @@ class AiGateway:
         return sorted(found, key=lambda c: c.priority)
 
     def _stored(self) -> list[ProviderInfo]:
-        rows = self.pg.all("SELECT * FROM ai_providers ORDER BY priority, lower(name)")
-        return [ProviderInfo(**{k: v for k, v in r.items() if k != "tenant"}) for r in rows]
+        rows = self.pg.all(f"{_PROVIDERS} ORDER BY p.priority, lower(p.name)")
+        return [_provider(r) for r in rows]
+
+    def _one(self, provider_id: UUID) -> ProviderInfo:
+        row = self.pg.one(f"{_PROVIDERS} WHERE p.id = %s", [provider_id])
+        if row is None:
+            raise NotFoundError("This provider does not exist.")
+        return _provider(row)
 
     def _from_server(self) -> ProviderInfo:
         """Whoever can write the settings of the server decided for this provider. What it may see
@@ -375,35 +406,29 @@ class AiGateway:
                                   "http://ollama:11434/v1.")  # fmt: skip
         check_address(data.base_url, is_local=data.is_local)
         values = {**data.model_dump(), "updated_by": actor}
-        names = list(values)
-        if provider_id:
-            # An approval is for one model at one address.
-            same = " AND ".join(
-                f"{n} = %({n})s"
-                for n in ("kind", "base_url", "model", "revision", "region", "is_local")
-            )
-            keeps = ", ".join(
-                f"{n} = CASE WHEN {same} THEN {n} ELSE {empty} END"
-                for n, empty in (
-                    ("approved_by", "''"),
-                    ("approved_at", "NULL"),
-                    ("approved_until", "NULL"),
-                )
-            )
-            row = self.pg.one(
-                f"UPDATE ai_providers SET {', '.join(f'{n} = %({n})s' for n in names)}, {keeps}, "
-                "updated_at = now() WHERE id = %(id)s RETURNING *", {**values, "id": provider_id},
+        names, rules = [n for n in values if n not in _RULES], [n for n in values if n in _RULES]
+        with self.pg.tx() as c:
+            if provider_id:
+                row = c.execute(
+                    f"UPDATE ai_providers SET {', '.join(f'{n} = %({n})s' for n in names)}, "
+                    "updated_at = now() WHERE id = %(id)s RETURNING id", {**values, "id": provider_id},
+                ).fetchone()  # fmt: skip
+            else:
+                row = c.execute(
+                    f"INSERT INTO ai_providers ({', '.join(names)}) "
+                    f"VALUES ({', '.join(f'%({n})s' for n in names)}) RETURNING id", values,
+                ).fetchone()  # fmt: skip
+            if row is None:
+                raise NotFoundError("This provider does not exist.")
+            # The approval stays, and counts only for the model and address that it was given for.
+            c.execute(
+                f"INSERT INTO ai_provider_rules (provider_id, {', '.join(rules)}) VALUES (%(id)s, "
+                f"{', '.join(f'%({n})s' for n in rules)}) ON CONFLICT (provider_id) DO UPDATE SET "
+                f"{', '.join(f'{n} = excluded.{n}' for n in rules)}", {**values, "id": row["id"]},
             )  # fmt: skip
-        else:
-            row = self.pg.one(
-                f"INSERT INTO ai_providers ({', '.join(names)}) "
-                f"VALUES ({', '.join(f'%({n})s' for n in names)}) RETURNING *", values,
-            )  # fmt: skip
-        if row is None:
-            raise NotFoundError("This provider does not exist.")
         self._health.pop(data.name, None)
         self.changed()
-        return ProviderInfo(**{k: v for k, v in row.items() if k != "tenant"})
+        return self._one(row["id"])
 
     def approve(self, provider_id: UUID, data: ApprovalInput, actor: str) -> ProviderInfo:
         now = datetime.now(UTC)
@@ -414,26 +439,28 @@ class AiGateway:
             raise BadRequestError(
                 "This provider trains with what it gets, so it can only be approved for questions."
             )
-        row = self.pg.one(
-            "UPDATE ai_providers SET data_class = %s, purposes = %s, terms = %s, approved_by = %s, "
-            "approved_at = now(), approved_until = %s WHERE id = %s RETURNING *",
-            [data.data_class, list(data.purposes), Json(data.terms.model_dump()), actor, until,
-             provider_id],
+        found = self._one(provider_id)
+        self.pg.run(
+            "INSERT INTO ai_provider_rules (provider_id, data_class, purposes, terms, approved_by, "
+            "approved_at, approved_until, approved_for) VALUES (%s, %s, %s, %s, %s, now(), %s, %s) "
+            "ON CONFLICT (provider_id) DO UPDATE SET data_class = excluded.data_class, "
+            "purposes = excluded.purposes, terms = excluded.terms, approved_by = excluded.approved_by, "
+            "approved_at = now(), approved_until = excluded.approved_until, "
+            "approved_for = excluded.approved_for",
+            [provider_id, data.data_class, list(data.purposes), Json(data.terms.model_dump()), actor,
+             until, _approved_for(found)],
         )  # fmt: skip
-        if row is None:
-            raise NotFoundError("This provider does not exist.")
         self.changed()
-        return ProviderInfo(**{k: v for k, v in row.items() if k != "tenant"})
+        return self._one(provider_id)
 
     def revoke(self, provider_id: UUID) -> str:
         """Counts for requests that wait for a second attempt too."""
-        row = self.pg.one(
-            "UPDATE ai_providers SET approved_by = '', approved_at = NULL, approved_until = NULL "
-            "WHERE id = %s RETURNING name", [provider_id])  # fmt: skip
-        if row is None:
-            raise NotFoundError("This provider does not exist.")
+        name = self._one(provider_id).name
+        self.pg.run(
+            "UPDATE ai_provider_rules SET approved_by = '', approved_at = NULL, approved_until = NULL, "
+            "approved_for = '' WHERE provider_id = %s", [provider_id])  # fmt: skip
         self.changed()
-        return str(row["name"])
+        return name
 
     def delete_provider(self, provider_id: UUID) -> str:
         row = self.pg.one("DELETE FROM ai_providers WHERE id = %s RETURNING name", [provider_id])

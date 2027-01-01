@@ -69,10 +69,16 @@ def test_a_hosted_model_waits_for_an_approval(
         "model": "m2",
     }
     assert client.put(path, headers=as_admin, json=changed).json()["approved_by"] == ""
+    services.pg.run("UPDATE ai_providers SET base_url = 'https://other.test/v1'")
+    client.post(f"{path}/approve", headers=as_admin, json=body)
+    services.pg.run("UPDATE ai_providers SET base_url = 'https://far.test/v1'")
+    services.ai.changed()
+    found = client.get(f"{API}/ai/providers", headers=as_admin).json()
+    assert [p["approved_by"] for p in found] == [""], "also when version 0.5 changed the address"
     with pytest.raises(AppError):
         ask(services)
     client.post(f"{path}/approve", headers=as_admin, json=body)
-    services.pg.run("UPDATE ai_providers SET approved_until = now() - interval '1 minute'")
+    services.pg.run("UPDATE ai_provider_rules SET approved_until = now() - interval '1 minute'")
     services.ai.changed()
     with pytest.raises(AppError):
         ask(services)
