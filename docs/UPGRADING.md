@@ -21,6 +21,40 @@ docker compose up -d --build --wait
 ./scripts/verify.sh
 ```
 
+## From 0.6
+
+The way above is all. The databases only get new tables and columns, and a second run changes nothing. Keep a backup anyway.
+
+| Change | What to do |
+|---|---|
+| **Boards** | Each one is there again as a copy of its author, which only the author sees. Share it again. The old ones stay under **Search boards of 0.6**. |
+| The look | Tell people where to change it: **Light theme** or **Dark theme** at the bottom of the menu. Browsers that used 0.6 stay dark. |
+| Your own roles | New rights for compliance, audits, reports, boards and MCP. Own roles do not get them. Look at the [templates](ADMIN_GUIDE.md#roles). |
+| `restricted:read` | Nobody has it, also not administrators. Give it to those who may read referrals about people. |
+| Controls | **Compliance → Controls → Measure by itself** begins the measuring. It opens findings, so name an owner first. |
+| The seal of the audit log | On. Set up the [independent copy](AUDITOR_GUIDE.md#an-independent-copy-of-the-audit-log). |
+| Programs that use the API | Nothing breaks. New fields and paths are in the [list](api/COMPATIBILITY.md). |
+| Your own checks of containers | `python -m app.siem.detector --check` still works. The new `python -m app.alive detector` is faster. |
+
+### Back to 0.6
+
+Version 0.6 starts with the databases of 0.7 and passes over the new tables. Only playbooks need work, because 0.6 refuses words that it does not know, and then starts none at all. So prepare it **while 0.7 still runs**:
+
+```sh
+./scripts/backup.sh
+docker compose exec backend python -m app.cli.prepare_rollback          # shows what would change
+docker compose exec -T backend python -m app.cli.prepare_rollback --yes > before-rollback.json
+```
+
+| | In 0.6 afterwards |
+|---|---|
+| Playbooks without anything new | Stay in use |
+| Playbooks with new steps or new starts | Out of use. They are in `before-rollback.json`. |
+| Their runs | Stopped. Actions that wait for a decision stay under Response. |
+| Obligations, controls, findings, audits, reports, boards, seals | Stay for the next upgrade. **Nobody measures, reminds or seals in between.** A deadline that passes in that time is noticed afterwards. |
+
+Then start the old release with the same `.env`. With Ansible, `playbooks/rollback.yml` does all of this.
+
 ## From 0.5
 
 The way above is all. The databases only get new tables and columns, and a second run changes nothing. Keep a backup anyway.
@@ -34,6 +68,8 @@ The way above is all. The databases only get new tables and columns, and a secon
 | Everything else | Off, or without effect, until you set it |
 
 ### Back to 0.5
+
+First go [back to 0.6](#back-to-06). The `prepare_rollback` of 0.6 then prepares the way to 0.5.
 
 Version 0.5 starts with the databases of 0.6 and passes over what it does not know. Some of that protected something, so prepare it **while 0.6 still runs**:
 

@@ -1,17 +1,17 @@
 ﻿"SOC manager, daily"
-Period,"31 Dec 2026, 16:36 UTC - 01 Jan 2027, 16:36 UTC"
+Period,"31 Dec 2026, 16:41 UTC - 01 Jan 2027, 16:41 UTC"
 Status,"draft, internal"
-Made,"01 Jan 2027, 16:36 UTC, by: admin@example.com"
-Snapshot,"01 Jan 2027, 16:36 UTC"
+Made,"01 Jan 2027, 16:41 UTC, by: admin@example.com"
+Snapshot,"01 Jan 2027, 16:41 UTC"
 Template,"soc-daily, 1, metrics 1"
-Run,"b7aa5263-54c5-40a6-ae6b-c1f3ee0e311b, Revision 1"
-SHA-256,09de8b0a760efe2c3e847718542d134a83f5a34423737ec445a791306b919dfe
+Run,"a3386773-08fb-439e-a9ef-aab0f593279e, Revision 1"
+SHA-256,1236993198bc61e7b31912b7699f2ddb8879ef339f3f2d4c41e8b7ba50207cfe
 Coverage of the sources,15 of 15 expected sources sent readable records. 0 problems of sources fall into this period.
 Not in this report,"Steps that came too late: Service levels are off, so nothing says what is late."
 
 Summary,
-Alerts raised: 68 (Before: 0). [P1]
-Open alerts: 63. [P1]
+Alerts raised: 69 (Before: 0). [P1]
+Open alerts: 64. [P1]
 Cases opened: 6 (Before: 0). [P1]
 Cases closed: 0 (Before: 0). [P1]
 Open cases: 6 (Before: 0). [P1]
@@ -26,8 +26,8 @@ Time until somebody looks at an alert: 0.0 minutes. [P16]
 
 Daily security summary,P1
 Figure,Value,Before,Not in it
-Alerts raised,68,0,
-Open alerts,63,,
+Alerts raised,69,0,
+Open alerts,64,,
 Cases opened,6,0,
 Cases closed,0,0,
 Open cases,6,0,
@@ -36,18 +36,18 @@ Events received,"585,804","1,549",
 
 Alerts per day,P3
 Day,Alerts,Critical and high
-2027-01-01,68,43
+2027-01-01,69,43
 
 Alert disposition,P4
 Figure,Value,Not in it
-Share of false alarms,0.0 % (0 / 5),not judged: 63
+Share of false alarms,0.0 % (0 / 5),not judged: 64
 
 What became of the alerts,P6
 Severity,Raised,Not looked at,In work,Confirmed,False alarm
 critical,18,14,4,0,0
 high,25,24,1,0,0
 medium,21,14,2,5,0
-low,4,4,0,0,0
+low,5,5,0,0,0
 
 Incident register,P7
 Case,Title,Severity,Status,Result,Opened,Closed
@@ -95,9 +95,9 @@ What,Name,Status,Result,Time
 
 Comparison with the previous day,P16
 Figure,Value,Before,Mean,95 of 100 within,Not in it
-Alerts raised,68,0,,,
+Alerts raised,69,0,,,
 Cases opened,6,0,,,
 Cases closed,0,0,,,
 Events received,"585,804","1,549",,,
-"Time from activity to detection, minutes",1.1,,128.5,300.4,
-"Time until somebody looks at an alert, minutes",0.0,,0.5,5.1,not looked at: 56
+"Time from activity to detection, minutes",1.1,,126.6,300.4,
+"Time until somebody looks at an alert, minutes",0.0,,0.5,5.1,not looked at: 57

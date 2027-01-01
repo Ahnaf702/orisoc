@@ -86,6 +86,23 @@ In the commands below, use `docker compose` instead of `sudo orisoc` if you inst
 | "Paused" next to a provider | It failed, and is asked again after a minute |
 | A local model answers after minutes | It runs on the processor. Use a smaller model or a graphics card, and raise the seconds of the provider. |
 
+## Boards, reports and controls
+
+| Symptom | Cause and fix |
+|---|---|
+| A widget says "You need the right … to see this" | The board gives no rights. Ask for the right that it names, or take the widget out of your copy. |
+| "Not known" instead of a number | There are no data for it, and the line below says which. It is not an error. |
+| A report lacks a part | Its maker had no right for it. The report says so at its beginning. |
+| "Somebody else reviews and approves it" | Nobody can approve the own report, board, playbook or exception |
+| A link to a report does not work any more | Its time or its uses are over, it was taken back, the reader lost a right, or the reader signed in with another account |
+| A schedule stopped | Its owner was turned off or lost the right. Open it with an account that has it, and save it. |
+| All controls are "Nobody tested it" | **Compliance → Controls → Measure by itself** |
+| A control says "The check could not run" | The database was busy or starting. It is tried again after 15 minutes. |
+| A playbook cannot be put into use | You wrote it. Another person has to. |
+| An MCP server is not asked any more | Its tool or its name changed. Look at it, and approve it again. |
+| The console is still dark after the upgrade | Your browser remembers the old choice. **Light theme** at the bottom of the menu. |
+| A container is "unhealthy" on a very slow server | Look at `docker logs`. Its sign of life is older than its limit. |
+
 ## Installation and start
 
 | Symptom | Cause and fix |

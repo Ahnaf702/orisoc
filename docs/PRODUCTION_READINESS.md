@@ -3,14 +3,14 @@
 **A fresh installation is a proof of concept.** It works, and it is not ready to protect a company. This page says what is
 missing, and how to check it.
 
-- [The decision for 0.6.0](#the-decision-for-060)
+- [The decision for 0.7.0](#the-decision-for-070)
 - [The difference](#the-difference)
 - [The stricter check](#the-stricter-check)
 - [What production needs](#what-production-needs)
 - [What one server cannot do](#what-one-server-cannot-do)
 - [Before you go live](#before-you-go-live)
 
-## The decision for 0.6.0
+## The decision for 0.7.0
 
 **Not released for production. Ready for a pilot with copies of events**, next to the systems that protect you today. 1 January 2027.
 
@@ -25,6 +25,10 @@ missing, and how to check it.
 | No connection to key services or security modules | The keys are in `.env` | Security architecture: accept it, encrypt the disk, or wait |
 | No penetration test | Everything above was tested by its builders | Somebody independent |
 | The amounts and times in the payment rules are ours | Too many alerts, or too few | Fraud team |
+| **No obligation is approved.** Only 2 of 65 texts were read at their publisher. | Retention, deadlines and messages to authorities would rest on our reading | Legal and compliance people of the bank. See [what waits for them](COMPLIANCE_GUIDE.md#what-waits-for-your-legal-people). |
+| The independent copy of the audit log goes nowhere yet | An administrator of the server could change history | Somebody outside of the team that runs OriSOC, with a [receiver](AUDITOR_GUIDE.md#an-independent-copy-of-the-audit-log) |
+| Nobody outside has looked at the controls, the reports or the samples | We checked our own work | An auditor |
+| The Bengali words of reports | A wrong word in a report to the board | A native speaker who knows the field |
 | Owners, policies and contracts | A tool has no responsibility | Management. See the [register](SOC2_REGISTER.md). |
 
 The technical gaps, one by one, are in the [capability matrix](CAPABILITY_MATRIX.md).

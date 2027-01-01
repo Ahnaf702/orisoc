@@ -143,6 +143,16 @@ curl -s "$SIEM/api/v1/response/audit" -H "Authorization: Bearer $ADMIN" | jq
 
 The second answer says whether the chain of response records is intact.
 
+## More demonstrations
+
+Each can run on the same demo, and can run again. All names, numbers and decisions in them are invented.
+
+| Command | Shows |
+|---|---|
+| `python3 scripts/bank_example.py` | Payments, a missing number, one person who entered and approved |
+| `python3 scripts/governance_example.py` | Obligations of a bank that does not exist, controls, an exception, an audit with a sample, a duty to an authority, boards, schedules and reports |
+| `python3 scripts/release_gate.py --syslog 127.0.0.1:5514` | The whole way: a new source and its sample, two systems in one case, a board that is shared and taken back, a simulated playbook that nobody can approve alone, a signed report, and a changed file that is found |
+
 ## Clean up
 
 ```sh

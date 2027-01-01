@@ -132,7 +132,7 @@ a rule there that denies what is on the list. Tested as a download, not with a r
 Each case shows five steps: taken by somebody, assessed, contained, recovered and closed. The first and the last three
 come from the work on the case, or from **Done now**. The first time counts, also when the case is opened again.
 
-**Reports → Service levels** holds the targets for each severity, the working hours with time zone and holidays, and the
+**Quick reports → Service levels** holds the targets for each severity, the working hours with time zone and holidays, and the
 severities that are worked on around the clock. Only working time counts for the others. **Pause the time** while a case
 waits for somebody outside. Time in which a case was closed does not count either. When a step is late, the route
 "Cases" gets one message. The figures are medians with the number of cases behind them. A step that nobody wrote down

@@ -99,6 +99,28 @@ Private addresses, names without a dot, and names under `INTEL_INTERNAL_DOMAINS`
 even to OpenCTI. Add your own domains there. VirusTotal can see which values you ask for, and URLs can
 hold secrets, so think before you look up a URL.
 
+## Servers that speak MCP
+
+A provider with a server for the Model Context Protocol can be added as one more source for lookups, after a second person approved its tool. See the [MCP guide](MCP_GUIDE.md).
+
+## What is known about a value
+
+![What is known about a value](images/intelligence.png)
+
+The page asks nobody outside. It shows each source with its own state, because these are different answers:
+
+| State | Means |
+|---|---|
+| Found | The source has it, with verdict, confidence, time, terms and markings |
+| No record | The source was asked and has nothing |
+| Too old | There is an answer, and its time is over |
+| Denied | The key was refused |
+| Limit reached | Ask again later |
+| Not reachable | The source did not answer |
+| Not sent | The value is internal, or nobody asked yet |
+
+Contradictions are shown and not resolved. **Nothing here means "harmless".**
+
 ## Notifications
 
 Mail, several receivers, routes and a history are on the page [Messages](ADMIN_GUIDE.md#messages). This older way still

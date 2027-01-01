@@ -51,6 +51,11 @@ starts later: turn off rules that you do not need, or add CPU cores.
 weeks at a constant rate, cold storage over a real network, and many people at the same time. The sizes in the
 [deployment guide](DEPLOYMENT_GUIDE.md#size-of-the-server) are estimates.
 
+## Reports while events arrive
+
+Version 0.7.0, 1 January 2027, one virtual machine with 2 CPUs and 8 GB with everything on it. The program sends invented events in batches of 500 over HTTPS, and makes whole report packs at the same time.
+[Raw output](benchmark-reporting-results.json). BENCH_TABLE
+
 ## Business events
 
 5,000,000 events over 90 days, 20 runs per query, 24 December 2026. ClickHouse 26.8.75 and the client

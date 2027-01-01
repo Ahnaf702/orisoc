@@ -1,11 +1,11 @@
 {
  "report": {
-  "run_id": "b7aa5263-54c5-40a6-ae6b-c1f3ee0e311b",
+  "run_id": "a3386773-08fb-439e-a9ef-aab0f593279e",
   "status": "draft",
   "revision": 1,
-  "sha256_of_snapshot": "09de8b0a760efe2c3e847718542d134a83f5a34423737ec445a791306b919dfe",
+  "sha256_of_snapshot": "1236993198bc61e7b31912b7699f2ddb8879ef339f3f2d4c41e8b7ba50207cfe",
   "made_by": "admin@example.com",
-  "made_at": "2027-01-01T16:36:55.228410+00:00",
+  "made_at": "2027-01-01T16:41:30.528315+00:00",
   "reviewed_by": "",
   "approved_by": "",
   "corrects": "",
@@ -18,13 +18,13 @@
    "rejected": [],
    "sentences": [
     {
-     "text": "Alerts raised: 68 (Before: 0).",
+     "text": "Alerts raised: 69 (Before: 0).",
      "cites": [
       "P1"
      ]
     },
     {
-     "text": "Open alerts: 63.",
+     "text": "Open alerts: 64.",
      "cites": [
       "P1"
      ]
@@ -100,9 +100,9 @@
   }
  },
  "snapshot": {
-  "to": "2027-01-01T16:36:54Z",
+  "to": "2027-01-01T16:41:29Z",
   "case": null,
-  "from": "2026-12-31T16:36:54Z",
+  "from": "2026-12-31T16:41:29Z",
   "brand": {
    "name": "",
    "color": "#0369a1",
@@ -122,7 +122,7 @@
       "mean": null,
       "note": "",
       "count": null,
-      "value": 68,
+      "value": 69,
       "before": 0,
       "beside": {},
       "median": null,
@@ -137,7 +137,7 @@
       "mean": null,
       "note": "",
       "count": null,
-      "value": 63.0,
+      "value": 64.0,
       "before": null,
       "beside": {},
       "median": null,
@@ -233,7 +233,7 @@
     "rows": [
      [
       "2027-01-01",
-      68,
+      69,
       43
      ]
     ],
@@ -256,7 +256,7 @@
     "rows": [
      [
       "2027-01-01",
-      68,
+      69,
       43
      ]
     ],
@@ -286,7 +286,7 @@
       "value": 0.0,
       "before": null,
       "beside": {
-       "not_judged": 63
+       "not_judged": 64
       },
       "median": null,
       "status": "ok",
@@ -328,8 +328,8 @@
      ],
      [
       "low",
-      4,
-      4,
+      5,
+      5,
       0,
       0,
       0
@@ -381,8 +381,8 @@
      ],
      [
       "low",
-      4,
-      4,
+      5,
+      5,
       0,
       0,
       0
@@ -760,7 +760,7 @@
       "mean": null,
       "note": "",
       "count": null,
-      "value": 68,
+      "value": 69,
       "before": 0,
       "beside": {},
       "median": null,
@@ -817,16 +817,16 @@
      {
       "id": "activity_to_detection",
       "p95": 300.4,
-      "mean": 128.508,
+      "mean": 126.649,
       "note": "",
-      "count": 68,
-      "value": 1.125,
+      "count": 69,
+      "value": 1.1,
       "before": null,
       "beside": {
        "without_time": 0,
        "from_the_future": 0
       },
-      "median": 1.125,
+      "median": 1.1,
       "status": "ok",
       "numerator": null,
       "denominator": null,
@@ -841,7 +841,7 @@
       "value": 0.042,
       "before": null,
       "beside": {
-       "not_looked_at": 56
+       "not_looked_at": 57
       },
       "median": 0.042,
       "status": "ok",
@@ -883,7 +883,7 @@
    "weaknesses_exploited": "count of weaknesses",
    "activity_to_detection": "alert.created_at - alert.first_seen"
   },
-  "snapshot_at": "2027-01-01T16:36:55Z",
+  "snapshot_at": "2027-01-01T16:41:30Z",
   "template_version": "1",
   "dictionary_version": "metrics 1"
  }

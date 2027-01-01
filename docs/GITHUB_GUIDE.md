@@ -46,7 +46,7 @@ commit of your own instead:**
 rm -rf .git
 git init -b main
 git add .
-git commit -m "OriSOC 0.6.0"
+git commit -m "OriSOC 0.7.0"
 ```
 
 On Windows, first run `git config --global core.autocrlf input`, or the shell scripts stop working on Linux.
@@ -133,12 +133,12 @@ addresses of your company or customers, and think about whether attackers should
 ## 7. Create a release
 
 ```sh
-git tag -a v0.6.0 -m "OriSOC 0.6.0"
-git push origin v0.6.0
-gh release create v0.6.0 --title "OriSOC 0.6.0" --notes-file CHANGELOG.md
+git tag -a v0.7.0 -m "OriSOC 0.7.0"
+git push origin v0.7.0
+gh release create v0.7.0 --title "OriSOC 0.7.0" --notes-file CHANGELOG.md
 ```
 
-A release gives your servers a fixed version: `git clone --branch v0.6.0 ...`.
+A release gives your servers a fixed version: `git clone --branch v0.7.0 ...`.
 
 ## Work on it later
 
