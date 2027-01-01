@@ -120,7 +120,7 @@ def step(page: Any, text: str) -> None:
     page.wait_for_timeout(700)
 
 
-def main() -> int:
+def main(token: str) -> int:
     from PIL import Image
     from playwright.sync_api import Error, sync_playwright
 
@@ -132,9 +132,8 @@ def main() -> int:
     )
     file = IMAGES / "manifest.json"
     known = {i["image"]: i for i in json.loads(file.read_text("utf-8"))["images"]} if only and file.exists() else {}  # fmt: skip
-    build = call("GET", "/api/v1/health/live")[1]
+    version = call("GET", "/api/v1/evidence/drift", None, token)[1]["version"]
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False, cwd=ROOT).stdout.strip()  # fmt: skip
-    version = build.get("version", "") if isinstance(build, dict) else ""
     barriers = 0
     with sync_playwright() as p:
         chrome = next((c for c in ("/usr/bin/google-chrome", "/usr/bin/chromium") if Path(c).exists()), None)  # fmt: skip
@@ -200,6 +199,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    if not sign_in("admin"):
-        sys.exit(1)
-    sys.exit(main())
+    admin = sign_in("admin")
+    sys.exit(main(admin) if admin else 1)

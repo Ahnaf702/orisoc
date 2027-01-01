@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
+from app import __version__
 from app.api.deps import Context, require
 from app.services.store import Record, RecordName
 from app.siem.holds import ArchiveTarget, Hold, HoldInput, Verdict
@@ -166,8 +167,9 @@ def drift(context: Reader) -> dict[str, Any]:
     """What differs from the settings that somebody accepted."""
     found = context.services.drift.store.named("current")
     if found is None:
-        return {"baseline": None, "differences": []}
-    return {"baseline": {"taken_at": found.data.taken_at, "by": found.updated_by, "note": found.data.note},
+        return {"version": __version__, "baseline": None, "differences": []}
+    return {"version": __version__,
+            "baseline": {"taken_at": found.data.taken_at, "by": found.updated_by, "note": found.data.note},
             "differences": context.services.drift.differences()}  # fmt: skip
 
 

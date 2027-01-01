@@ -4,7 +4,7 @@
 
 Four rounds against a running installation: events alone, reports alone, both at a planned load, and both
 at a peak. Each round measures how long a batch waits for its answer, how long until its last event can be
-searched, how long a report takes, and how long an urgent rule needs from the event to the alert. The results are
+searched, how long a report takes, and how long a rule that runs each minute needs from the event to the alert. The results are
 written to docs/benchmark-reporting-results.json. The events are invented, and stay in the demo.
 """
 
@@ -131,7 +131,7 @@ class Round:
 
     def _detection(self) -> float | None:
         """From the last event of a guessed password to its alert."""
-        address = f"203.0.113.{secrets.randbelow(250) + 2}"
+        address = f"198.18.{secrets.randbelow(256)}.{secrets.randbelow(250) + 2}"  # Of its own, so that it opens a new alert
         user = f"bench-{secrets.token_hex(3)}"
         begun = datetime.now(UTC)
         send(self.key, events(user, 8, category="authentication", action="logon", outcome="failure", user=user, src_ip=address))  # fmt: skip
@@ -180,10 +180,10 @@ def main() -> int:
     for name, rate, reporters in ROUNDS:
         results.append(Round(token, made["key"], name, rate, reporters).run())
         print(json.dumps(results[-1]), flush=True)
-    version = call("GET", "/api/v1/health/ready", None, token)[1]
+    version = call("GET", "/api/v1/evidence/drift", None, token)[1]["version"]
     (ROOT / "docs/benchmark-reporting-results.json").write_text(json.dumps({
         "measured_at": datetime.now(UTC).isoformat(timespec="seconds"), "computer": f"{platform.machine()}, {__import__('os').cpu_count()} processors, one virtual machine with everything on it",
-        "note": "Invented events, one tenant, demo data. No statement about other computers.", "ready": version, "rounds": results}, indent=2) + "\n")  # fmt: skip
+        "note": "Invented events, one tenant, demo data. No statement about other computers.", "version": version, "rounds": results}, indent=2) + "\n")  # fmt: skip
     return 0
 
 
