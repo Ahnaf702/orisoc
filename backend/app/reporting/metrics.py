@@ -360,8 +360,8 @@ _TIMES = "FROM {an}.security_events WHERE received_at >= :a AND received_at < :b
 
 @_metric("late_events", "sources:read")
 def _late(s: Any, p: Period) -> Value:
-    late, dated, none = _ask("ch", "SELECT countIf(toYear(timestamp) > 1971 AND received_at > timestamp + INTERVAL 1 HOUR), countIf(toYear(timestamp) > 1971), "
-                             f"countIf(toYear(timestamp) <= 1971) {_TIMES}", s, p)[0]  # fmt: skip
+    late, dated, none = _ask("ch", "SELECT countIf(received_at > timestamp + INTERVAL 1 HOUR), countIf(timestamp != received_at), "
+                             f"countIf(timestamp = received_at) {_TIMES}", s, p)[0]  # fmt: skip
     return share(late, dated, "No event was received.", without_time=none)
 
 
@@ -378,9 +378,13 @@ def _of_events(condition: str) -> Work:
 
 
 _metric("clock_anomalies", "sources:read")(
-    _of_events("timestamp > received_at + INTERVAL 2 MINUTE")
+    _of_events(
+        "timestamp > received_at + INTERVAL 2 MINUTE OR mapContains(fields, 'original_timestamp')"
+    )
 )
-_metric("events_without_time", "sources:read")(_of_events("toYear(timestamp) <= 1971"))
+_metric("events_without_time", "sources:read")(
+    _of_events("timestamp = received_at AND NOT mapContains(fields, 'original_timestamp')")
+)
 
 # --- rules ----------------------------------------------------------------------------------------
 

@@ -32,7 +32,7 @@ columns: |
   Tested=পরীক্ষিত;Text=লেখা;Ticket=টিকিট;Time=সময়;Times=কতবার;Title=শিরোনাম;To=প্রতি;To remove=সরাতে হবে;Tokens=টোকেন;Topic=বিষয়;Typical delay, s=সাধারণ বিলম্ব, সে.
   Typical score=সাধারণ স্কোর;Until=পর্যন্ত;Up to 1 day=১ দিন পর্যন্ত;Up to 30 days=৩০ দিন পর্যন্ত;Used by=ব্যবহারকারী;Used by attackers=আক্রমণকারীরা ব্যবহার করে;User=ব্যবহারকারী
   Users=ব্যবহারকারী;Value=মান;Version=সংস্করণ;Waiting=অপেক্ষমাণ;Waiting for=যার অপেক্ষায়;What=কী;What is asked=করণীয়;What is missing=কী অনুপস্থিত;What matters=গুরুত্বপূর্ণ বিষয়
-  What was found=যা পাওয়া গেছে;Who=কে;Why=কেন;Without a time=সময় নেই;Written by=লেখক
+  What was found=যা পাওয়া গেছে;Who=কে;Why=কেন;Without a time=সময় নেই;Written by=লেখক;Field=ক্ষেত্র;Filled=পূর্ণ;Missing=অনুপস্থিত;Unknown=অজানা;Not valid=অবৈধ;Made unreadable=ইচ্ছাকৃতভাবে আড়াল
 datasets:
   alert_queue: সতর্কতার লাইভ সারি
   urgent_unassigned: দায়িত্বহীন জরুরি সতর্কতা
@@ -71,6 +71,7 @@ datasets:
   source_outages: উৎসের বিভ্রাট ও সমস্যা
   source_coverage: প্রত্যাশিত ও প্রাপ্ত উৎস
   parser_quality: রেকর্ড কতটা পড়া যায়
+  field_states: মানগুলোর অবস্থা
   clock_skew: ঘড়ি ও বিলম্বিত ঘটনা
   ingestion_by_day: দিনওয়ারি ঘটনা
   service_state: OriSOC-এর সেবাসমূহ
@@ -188,7 +189,7 @@ metrics:
   delivery_share: শেষ পর্যন্ত পৌঁছানো পরীক্ষামূলক ঘটনা
   payment_loss: অনুপস্থিত পরিশোধ রেকর্ড
   late_events: এক ঘণ্টার বেশি বিলম্বিত ঘটনা
-  clock_anomalies: ভবিষ্যতের সময়যুক্ত ঘটনা
+  clock_anomalies: অসম্ভব সময়যুক্ত ঘটনা
   events_without_time: সময়বিহীন ঘটনা
   events_received: প্রাপ্ত ঘটনা
   rules_mapped: ATT&CK কৌশলযুক্ত নিয়ম

@@ -234,9 +234,15 @@ _add("ch", "source_coverage", "Expected and received sources", "Source|Kind|Even
 _add("ch", "parser_quality", "How well records are read", "Source|Records|Not read|Share read, %", "sources:read", "Events",
      "SELECT source_name, sum(events) AS e, sum(unparsed) AS u, round(100 * (e - u) / e, 2) AS p FROM {an}.source_activity WHERE hour >= :a AND hour < :b "
      "GROUP BY source_name HAVING e > 0 ORDER BY p, e DESC", exists=_RECEIVED, missing=_NOTHING_CAME, chart="bar")  # fmt: skip
+_add("ch", "field_states", "State of the values", "Source|Events|Field|Filled|Missing|Unknown|Not valid|Made unreadable", "sources:read", "Events",
+     "SELECT source_name, count(), x.1, countIf(x.2 = 'filled'), countIf(x.2 = 'missing'), countIf(x.2 = 'unknown'), countIf(x.2 = 'invalid'), countIf(x.2 = 'redacted') FROM (SELECT source_name, "
+     "arrayJoin(arrayMap((n, v) -> (n, multiIf(v = '', 'missing', lower(v) IN ('-', 'unknown', 'n/a', 'null', 'none', 'undefined', '?'), 'unknown', match(v, '(?i)([*]{3,}|[[](redacted|masked|hidden))'), 'redacted', "
+     "n LIKE '%_ip' AND NOT (isIPv4String(v) OR isIPv6String(v)), 'invalid', 'filled')), ['host', 'user', 'src_ip', 'dst_ip'], [host, user, src_ip, dst_ip])) AS x FROM {an}.security_events "
+     "WHERE received_at >= :a AND received_at < :b) GROUP BY source_name, x.1 ORDER BY source_name, x.1", exists=_RECEIVED, missing=_NOTHING_CAME,
+     limits="Missing, unknown, not valid and made unreadable are four different things. Only the last one is on purpose.")  # fmt: skip
 _add("ch", "clock_skew", "Clocks and late events", "Source|Events|Typical delay, s|From the future|Without a time|Later than 1 hour", "sources:read", "Events",
-     f"SELECT source_name, count(), quantileExact(0.5)(dateDiff('second', timestamp, received_at)), countIf(timestamp > received_at + INTERVAL 2 MINUTE), "
-     f"countIf(timestamp < toDateTime64('1971-01-01', 3)), countIf(received_at > timestamp + INTERVAL 1 HOUR) FROM {_EV} WHERE received_at >= :a AND received_at < :b "
+     f"SELECT source_name, count(), quantileExact(0.5)(dateDiff('second', timestamp, received_at)), countIf(timestamp > received_at + INTERVAL 2 MINUTE OR mapContains(fields, 'original_timestamp')), "
+     f"countIf(timestamp = received_at AND NOT mapContains(fields, 'original_timestamp')), countIf(received_at > timestamp + INTERVAL 1 HOUR) FROM {_EV} WHERE received_at >= :a AND received_at < :b "
      "GROUP BY source_name ORDER BY source_name", exists=_RECEIVED, missing=_NOTHING_CAME)  # fmt: skip
 _add("ch", "ingestion_by_day", "Events per day", "Day|Events|Not read", "sources:read", "Events",
      "SELECT toDate(hour) AS d, sum(events), sum(unparsed) FROM {an}.source_activity WHERE hour >= :a AND hour < :b GROUP BY d ORDER BY d",

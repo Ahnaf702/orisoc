@@ -136,7 +136,7 @@ def required_fields(m: "Measured", scope: Scope, now: datetime) -> Answer:
 def clocks(m: "Measured", scope: Scope, now: datetime) -> Answer:
     rows = m.db.query(
         "SELECT source_name, count(), quantileExact(0.5)(dateDiff('second', timestamp, received_at)), "
-        "countIf(timestamp > received_at + INTERVAL 2 MINUTE), countIf(timestamp <= toDateTime64('1971-01-01', 3)) "
+        "countIf(timestamp > received_at + INTERVAL 2 MINUTE OR mapContains(fields, 'original_timestamp')), countIf(timestamp = received_at) "
         f"FROM {m.db.analytics}.security_events WHERE timestamp > {{a:DateTime}} AND received_at > {{a:DateTime}} "
         "GROUP BY source_name", {"a": now - timedelta(days=1)}, account="rw").rows  # fmt: skip
     rows = [r for r in rows if scope.has(r[0])]

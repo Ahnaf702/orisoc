@@ -44,6 +44,7 @@ from app.api import (
     intel,
     logs,
     mcp,
+    onboarding,
     proposals,
     reporting,
     reports,
@@ -177,7 +178,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         soc, logs, alerts, detections, intel, sources,
         cases, assets, behavior, response, hunting, reports, collection, integrations, chains, ai,
         documents, delivery, proposals, governance, banking, access, evidence, compliance,
-        reporting, console_boards, mcp,
+        reporting, console_boards, mcp, onboarding,
     ):  # fmt: skip
         api.include_router(module.router)
     api.include_router(logs.hooks_router)

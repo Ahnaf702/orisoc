@@ -180,7 +180,7 @@ audiences:
       collector-availability: {title: Collector availability, bn: সংগ্রাহকের প্রাপ্যতা, m: [delivery_share], d: [service_state]}
       ingestion-throughput: {title: Ingestion throughput, bn: তথ্য গ্রহণের হার, m: [events_received], d: [ingestion_by_day]}
       dropped-events: {title: Dropped events, bn: হারানো ঘটনা, m: [delivery_share, payment_loss], d: [delivery_checks]}
-      parser-quality: {title: Parser quality, bn: পার্সারের মান, m: [records_readable], d: [parser_quality]}
+      parser-quality: {title: Parser quality, bn: পার্সারের মান, m: [records_readable], d: [parser_quality, field_states]}
       source-silence: {title: Source silence, bn: নীরব উৎস, m: [source_coverage], d: [source_coverage, source_outages]}
       clock-skew: {title: Clock skew, bn: ঘড়ির পার্থক্য, m: [clock_anomalies, events_without_time, late_events], d: [clock_skew]}
       queue-lag: {title: Queue lag, bn: সারির বিলম্ব, d: [queue_lag, latency]}

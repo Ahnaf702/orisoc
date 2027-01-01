@@ -32,6 +32,7 @@ from app.core.tenants import DEFAULT, TenantService, scoped
 from app.reporting.setup import scheduler
 from app.services.access import AccessService
 from app.services.credentials import CredentialService
+from app.services.jobs import JobService
 from app.services.signing import SigningService
 from app.services.users import people_of
 from app.siem.alerts import Alert, AlertService
@@ -199,6 +200,7 @@ class Worker:
             self._cve_at = now
             self._try("vulnerability_lists", self.vulnerabilities.refresh)
         self._try("escalation", self._escalate)
+        self._try("old_jobs", JobService(self.pg).clean)
         self._try("playbook_starts", self.playbooks.on_time)
         self._try("playbook_steps", self.playbooks.tick)
         self._try("audit_checkpoint", self.seal.make)
