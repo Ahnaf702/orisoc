@@ -24,7 +24,13 @@ export function SampleResult({ result }: { result: OnboardingResult }) {
       <p>{result.is_ready ? <Status kind="good">Everything that you expect is there</Status> : <Status kind="warn">Something is missing</Status>} {formatNumber(result.read)} of {formatNumber(result.records)} records could be read. {Object.entries(result.formats).map(([f, n]) => `${n} ${f}`).join(", ")}.</p>
       {result.problems.length > 0 && <ul className="bullets">{result.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       <Rows label="Fields of the sample" head={["Field", ...FILL.map((f) => FILL_WORDS[f])]} numeric={[1, 2, 3, 4, 5]} empty="No field." rows={fields.map(([name, counts]) => ({ key: name, cells: [<code key="n">{name}</code>, ...FILL.map((f) => counts[f] ?? 0)] }))} />
-      <p className="hint">{formatNumber(result.detections.work_count)} rules can work with these fields. {formatNumber(result.detections.lack_count)} rules lack {result.detections.lack_fields.map((f) => f.field ?? JSON.stringify(f)).join(", ") || "nothing"}.</p>
+      <p className="hint">{formatNumber(result.detections.work_count)} rules can work with these fields. {formatNumber(result.detections.lack_count)} rules read this source but lack a field.</p>
+      {result.detections.lack_fields.length > 0 && (
+        <details>
+          <summary>Rules that lack a field</summary>
+          <ul className="plain">{result.detections.lack_fields.map((f) => <li key={f.rule}><code>{f.rule}</code> {f.name}: no {f.missing.join(", ")}</li>)}</ul>
+        </details>
+      )}
     </div>
   );
 }

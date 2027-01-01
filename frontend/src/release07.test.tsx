@@ -325,13 +325,14 @@ describe("the picture of a playbook", () => {
 // --- sources, MCP and intelligence -------------------------------------------------------------------------
 
 describe("new sources", () => {
-  const result = { records: 4, read: 4, is_ready: false, formats: { JSON: 4 }, problems: ["user is filled in 0 of 4 records (4 unknown)."], fields: { user: { unknown: 4 }, host: { filled: 4 } }, times: { future: 0, without: 0, timezone: "UTC" }, detections: { work_count: 3, lack_count: 1, work: [], lack_fields: [{ field: "user" }] } };
+  const result = { records: 4, read: 4, is_ready: false, formats: { JSON: 4 }, problems: ["user is filled in 0 of 4 records (4 unknown)."], fields: { user: { unknown: 4 }, host: { filled: 4 } }, times: { future: 0, without: 0, timezone: "UTC" }, detections: { work_count: 3, lack_count: 1, work: [], lack_fields: [{ rule: "ORI-X-1", name: "Many failed logons", missing: ["user"] }] } };
   const item = stored("Branch firewall", { settings: { name: "Branch firewall", parser: "json", transport: "http", timezone: "UTC", retention_days: 90 }, expected: ["user"], result, checked_at: null, accepted: "", source_id: null, promoted_at: null, promoted_by: "" }, { status: "checked" });
   it("needs a reason when something is missing, and shows the key once", async () => {
     show("/onboarding", ["sources:read", "sources:write"], { "/onboarding": { items: [item], fields: [] }, "/onboarding/Branch firewall": { record: item, events: 0, problems: [] }, "/parsers": [{ name: "json" }], "POST /onboarding/Branch firewall/promote": { record: item, key: "orl_once" } });
     await userEvent.click(await button("Branch firewall"));
     const row = within((await screen.findByText("user")).closest("tr") as HTMLElement);
     expect(row.getAllByRole("cell").map((c) => c.textContent)).toEqual(["user", "0", "0", "4", "0", "0"]);
+    expect(screen.getByText(/Many failed logons: no user/)).toBeInTheDocument();
     const use = screen.getByRole("button", { name: "Put it into use" });
     expect(use).toBeDisabled();
     await userEvent.type(screen.getByLabelText(/Why it may go on/), "The firewall knows no users");

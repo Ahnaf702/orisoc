@@ -860,12 +860,15 @@ def audits_done(m: "Measured", scope: Scope, now: datetime) -> Answer:
                   f"{count} audits were closed in the last year.")  # fmt: skip
 
 
+NOT_RUN = "The check could not run"
+
+
 def run(name: str, m: "Measured", scope: Scope, now: datetime | None = None) -> Answer:
     """A check that fails to run is an unknown state, and never stops the others."""
     try:
         return CHECKS[name](m, scope, now or datetime.now(UTC))
     except AppError as exc:
-        return _missing(f"The check could not run: {exc.message}")
+        return _missing(f"{NOT_RUN}: {exc.message}")
 
 
 __all__ = ["CHECKS", "Answer", "Scope", "run"]

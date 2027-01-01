@@ -159,6 +159,9 @@ class Measured:
         return min((i["value"] for i in self.obligations.numbers("review_hours")), default=24)
 
 
+RETRY = timedelta(minutes=15)  # After a check that could not run, for example during a restart
+
+
 class ComplianceService:
     def __init__(
         self, pg: Postgres, measured: Measured, findings: FindingService,
@@ -233,12 +236,15 @@ class ComplianceService:
         """Each automated control when its time has come. A change that matters asks for one earlier."""
         if not self.is_on:
             return 0
-        last = {r["control"]: r["at"] for r in self.pg.all(
-            "SELECT control, max(measured_at) AS at FROM control_results WHERE method = 'automated' GROUP BY control")}  # fmt: skip
+        last = {r["control"]: r for r in self.pg.all(
+            "SELECT DISTINCT ON (control) control, measured_at AS at, summary FROM control_results "
+            "WHERE method = 'automated' ORDER BY control, measured_at DESC, id DESC")}  # fmt: skip
         now, count = self._clock(), 0
         for control in controls().values():
-            due = control.id not in last or now - last[control.id] >= timedelta(
-                hours=control.every_hours
+            due = control.id not in last or now - last[control.id]["at"] >= (
+                RETRY
+                if last[control.id]["summary"].startswith(checks.NOT_RUN)
+                else timedelta(hours=control.every_hours)
             )
             if control.check and due and self.applies(control.id):
                 self.measure(control.id, "schedule")

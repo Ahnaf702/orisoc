@@ -24,7 +24,7 @@ from app.compliance.measure import score
 from app.compliance.packs import controls
 from app.compliance.populations import POPULATIONS, read
 from app.core.config import REPO_ROOT
-from app.core.errors import ForbiddenError, QueryFailedError
+from app.core.errors import DatabaseUnavailableError, ForbiddenError, QueryFailedError
 from app.services.credentials import CredentialInput
 from app.siem.sources import SourceInput
 from tests.integration.conftest import PASSWORD, _headers
@@ -211,6 +211,34 @@ def test_old_evidence_never_passes(services: Services) -> None:
     assert old["CHG-01"] == "stale"
     assert later["score"]["states"].get("passed", 0) == 0
     assert later["score"]["applicable"] == len(later["controls"])
+
+
+def test_a_check_that_could_not_run_is_tried_again_soon(
+    services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = services.compliance
+    service.turn("test", on=True)
+
+    def down(*_: object) -> None:
+        raise DatabaseUnavailableError("The database is not reachable.")
+
+    name = controls()["CHG-01"].check
+    with monkeypatch.context() as broken:
+        broken.setitem(CHECKS, name, down)
+        assert service.measure("CHG-01")[0]["state"] == "unknown"
+    for other in controls().values():
+        if other.check and other.id != "CHG-01" and service.applies(other.id):
+            service.measure(other.id)
+    assert service.tick() == 0
+    later = type(service)(
+        service.pg,
+        service.measured,
+        service.findings,
+        clock=lambda: datetime.now(UTC) + timedelta(minutes=16),
+    )
+    hourly = sum(c.every_hours * 60 <= 16 for c in controls().values())
+    assert later.tick() == 1 + hourly
+    service.turn("test", on=False)
 
 
 def test_what_nobody_looked_at_lowers_the_score() -> None:
