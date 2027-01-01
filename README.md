@@ -52,6 +52,12 @@ or device was available.
 | **Log search** | **Hunting**: groups of similar events |
 | ![Behavior](docs/images/behavior.png) | ![Light theme](docs/images/overview-light.png) |
 | **Behavior analysis** | **Light theme** |
+| ![Payments](docs/images/payments.png) | ![Assurance](docs/images/assurance.png) |
+| **Payments**: number 45 is missing in the logs of this day | **Assurance**: a control, and what is missing for it |
+| ![Draft](docs/images/draft.png) | ![Playbook](docs/images/playbook.png) |
+| **Drafts** with facts, possible explanations and evidence | **Playbook** that waits for an answer |
+| ![Boards](docs/images/boards.png) | ![Holds](docs/images/holds.png) |
+| **Boards** of your own | **Holds** that outlive the retention |
 | ![Sign-in](docs/images/sign-in.png) | ![Policy for language models](docs/images/ai-policy.png) |
 | **Second factor and single sign-on** | **What may leave for a language model** |
 
