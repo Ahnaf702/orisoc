@@ -81,6 +81,7 @@ ignore = ["S608", "B008", "RUF012"]  # S608: SQL is built from allowlisted ident
 "app/siem/console_boards.py" = ["E501"]
 "app/siem/playbooks.py" = ["E501"]
 "app/api/work.py" = ["E501"]
+"app/cli/prepare_rollback.py" = ["E501"]
 "app/siem/playbook_library.py" = ["E501"]
 "app/api/deps.py" = ["E501"]
 "app/siem/detector.py" = ["E501"]

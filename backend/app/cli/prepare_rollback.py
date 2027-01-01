@@ -1,109 +1,103 @@
-"""Makes the databases ready for version 0.5 again, before a way back to it.
+"""Makes the databases ready for version 0.6 again, before a way back to it.
 
 Usage: python -m app.cli.prepare_rollback          show what would change
        python -m app.cli.prepare_rollback --yes    change it, and write the originals to stdout
 
-Version 0.5 starts with the databases of 0.6 and passes over what it does not know. Some of that
-protected something, so it is replaced by something that 0.5 understands, which is stricter:
+Version 0.6 starts with the databases of 0.7 and passes over the new tables. Only playbooks need
+work, because 0.6 refuses a playbook with a word that it does not know, and then starts none at all:
 
-- A rule that compares a field of a source, uses an expression or a list, or counts a field of a
-  source is removed. 0.5 would read it in another way.
-- Hosted language models are turned off. 0.5 knows no approvals.
-- Accounts that see only some log sources or fields, and auditors, are turned off. 0.5 would show
-  them everything, or nothing that makes sense.
-- Cases in a compartment stay, and nobody sees them in 0.5: the database hides them.
+- A playbook that uses nothing new loses the empty new settings and stays in use.
+- A playbook that does things at the same time, repeats, calls another, waits for a window or looks
+  into the logs, or that starts by itself in a new way, is taken out of use.
+- Runs of such playbooks are stopped. Actions that wait for a decision stay under Response.
 
-Holds, lists, playbooks, tasks, tests of controls and the rest stay for the next upgrade. Nobody
-enforces them in between: retention in 0.5 does not delete the copies of a hold.
+Obligations, findings, audits, reports, boards and the seal of the audit log stay for the next
+upgrade. Nobody measures, delivers, reminds or seals in between: a deadline that passes while 0.6
+runs is noticed after the next upgrade.
 """
 
 import json
 import sys
-from datetime import UTC, datetime
 from typing import Any
+
+from psycopg.types.json import Jsonb
 
 from app.core.clickhouse import Database
 from app.core.config import get_settings
-from app.core.errors import ConflictError
 from app.core.postgres import Postgres, open_pool
-from app.core.tenants import TenantService, scoped
-from app.services.users import UserService, UserUpdate
-from app.siem.detections import ROLLBACK, Rule, RuleService
-from app.siem.query import is_source_field, lists_of, parse_query, simple_terms
+from app.core.tenants import TenantService
+
+NEW_STEPS = {"parallel", "loop", "subflow", "window", "check"}
+NEW_TRIGGER = {
+    "exclude": [],
+    "once_per": "",
+    "once_minutes": 0,
+    "cases_from": "",
+    "timetable": None,
+    "webhook": [],
+}
+# What only describes a playbook can go. What changes what it does cannot.
+WORDS = ("owner", "evidence", "approval", "connectors", "manual_recovery", "max_hours")
 
 
-def _queries(rule: Rule) -> list[str]:
-    logic = rule.logic
-    if logic.type == "sequence":
-        return [s.query for s in logic.steps]
-    return [logic.query, logic.expected] if logic.type == "absence" else [logic.query]
-
-
-def _fields(value: Any) -> set[str]:
-    """The fields that a rule groups, joins or counts by."""
-    if isinstance(value, list):
-        return {name for item in value for name in _fields(item)}
-    if not isinstance(value, dict):
-        return set()
-    found = {name for item in value.values() for name in _fields(item)}
-    for key in ("group_by", "by", "field"):
-        names = value.get(key) or []
-        found |= {names} if isinstance(names, str) else set(names)
-    return found
-
-
-def judge(rule: Rule) -> str:
-    """keep or remove"""
-    if any(is_source_field(f) for f in _fields(rule.logic.model_dump())):
-        return "remove"
-    for query in _queries(rule):
-        terms = parse_query(query)
-        if lists_of(terms) or any(
-            t.op == "=~" or (t.op != ":" and is_source_field(t.field)) for t in simple_terms(terms)
-        ):
-            return "remove"
-    return "keep"
-
-
-def prepare(rules: RuleService, *, really: bool) -> list[dict[str, Any]]:
-    found = []
-    for rule in rules.all():
-        if judge(rule) == "keep":
-            continue
-        found.append({"what": "remove", "rule": rule.model_dump(mode="json")})
-        if really:
-            plain = rule.model_copy(
-                update={"updated_by": ROLLBACK, "updated_at": datetime.now(UTC)}
-            )
-            rules._insert([plain], deleted=True)
-    return found
-
-
-def turn_off_models(pg: Postgres, *, really: bool) -> list[str]:
-    names = [r["name"] for r in pg.all(
-        "SELECT name FROM ai_providers WHERE NOT is_local AND is_enabled ORDER BY name")]  # fmt: skip
-    if really:
-        pg.run("UPDATE ai_providers SET is_enabled = false WHERE NOT is_local")
-    return names
-
-
-def turn_off_people(
-    pg: Postgres, users: UserService, tenant: str, *, really: bool
-) -> list[str]:  # fmt: skip
-    """Those whose limits nobody would enforce."""
-    people, roles = set[str](), {"auditor"}
-    for row in pg.all(
-        "SELECT data FROM config_records WHERE kind = 'scope' AND status <> 'deleted'"
+def older(definition: dict[str, Any]) -> dict[str, Any] | None:
+    """The same playbook for version 0.6, or nothing when it would do something else there."""
+    trigger = dict(definition.get("trigger") or {})
+    if any(s.get("type") in NEW_STEPS for s in definition["steps"].values()):
+        return None
+    if any(trigger.get(k, empty) != empty for k, empty in NEW_TRIGGER.items()) or definition.get(
+        "evidence"
     ):
-        people |= {u.lower() for u in row["data"].get("users", [])}
-        roles |= set(row["data"].get("roles", []))
-    found = [u for u in users.all(tenant) if u.is_active and (u.email in people or u.role in roles)]
-    for user in found if really else []:
-        try:
-            users.update(user.id, UserUpdate(is_active=False), tenant)
-        except ConflictError as exc:
-            print(f"{tenant}: {user.email} is still on. {exc.message}", file=sys.stderr)
-    return sorted(u.email for u in found)
+        return None
+    return {
+        **{k: v for k, v in definition.items() if k not in WORDS},
+        "trigger": {k: v for k, v in trigger.items() if k not in NEW_TRIGGER},
+    }
+
+
+def prepare(pg: Postgres, *, really: bool) -> dict[str, list[Any]]:
+    found: dict[str, list[Any]] = {"taken out of use": [], "runs stopped": []}
+    plain = 0
+    for row in pg.all(
+        "SELECT id, name, status, version, data FROM config_records WHERE kind = 'playbook' AND status <> 'deleted' ORDER BY name"
+    ):
+        data = older(row["data"])
+        if data is None:
+            found["taken out of use"].append(
+                {"name": row["name"], "status": row["status"], "playbook": row["data"]}
+            )
+            if really:
+                with pg.tx() as c:
+                    c.execute(
+                        "UPDATE config_records SET status = 'deleted', version = version + 1, updated_by = 'rollback', updated_at = now() WHERE id = %s",
+                        [row["id"]],
+                    )
+                    c.execute("INSERT INTO config_history (record_id, kind, name, version, status, data, change, actor) VALUES (%s, 'playbook', %s, %s, 'deleted', %s, 'deleted', 'rollback')",
+                              [row["id"], row["name"], row["version"] + 1, Jsonb(row["data"])])  # fmt: skip
+        elif data != row["data"]:
+            plain += 1
+            if really:
+                pg.run(
+                    "UPDATE config_records SET data = %s WHERE id = %s", [Jsonb(data), row["id"]]
+                )
+    for run in pg.all(
+        "SELECT id, name, parent_id, definition FROM playbook_runs WHERE status IN ('running', 'waiting')"
+    ):
+        data = None if run["parent_id"] else older(run["definition"])
+        if data is None:
+            found["runs stopped"].append({"id": str(run["id"]), "name": run["name"]})
+        if not really:
+            continue
+        if data is None:
+            pg.run(
+                "UPDATE playbook_runs SET status = 'stopped', result = 'Stopped for a way back to version 0.6.', finished_at = now(), wake_at = NULL WHERE id = %s",
+                [run["id"]],
+            )
+        else:
+            pg.run(
+                "UPDATE playbook_runs SET definition = %s WHERE id = %s", [Jsonb(data), run["id"]]
+            )
+    return {**found, "made plain": [plain]}
 
 
 def main(argv: list[str]) -> int:
@@ -112,26 +106,20 @@ def main(argv: list[str]) -> int:
         return 2
     settings, really = get_settings(), bool(argv)
     control, pool = Database(settings), open_pool(settings, size=2)
-    users, originals = UserService(control, settings), dict[str, Any]()
+    originals: dict[str, Any] = {}
     try:
         for tenant in TenantService(control).active():
-            db, pg = Database(scoped(settings, tenant.slug)), Postgres(pool, tenant.slug)
-            found: dict[str, list[Any]] = {
-                "rules": prepare(RuleService(db), really=really),
-                "language models": turn_off_models(pg, really=really),
-                "accounts": turn_off_people(pg, users, tenant.slug, really=really),
-            }
-            hidden = pg.one("SELECT count(*) AS n FROM cases WHERE compartment <> ''")
-            db.close()
-            originals[tenant.slug] = found
-            for item in found["rules"]:
-                print(f"{tenant.slug}: remove the rule {item['rule']['name']}", file=sys.stderr)
-            for kind in ("language models", "accounts"):
-                for name in found[kind]:
-                    print(f"{tenant.slug}: turn off {name}", file=sys.stderr)
-            print(f"{tenant.slug}: {len(found['rules'])} rules, {len(found['language models'])} hosted "
-                  f"models, {len(found['accounts'])} accounts. {hidden['n'] if hidden else 0} cases in "
-                  "compartments will not be visible.", file=sys.stderr)  # fmt: skip
+            found = originals[tenant.slug] = prepare(Postgres(pool, tenant.slug), really=really)
+            for item in found["taken out of use"]:
+                print(
+                    f"{tenant.slug}: take the playbook {item['name']} out of use", file=sys.stderr
+                )
+            for item in found["runs stopped"]:
+                print(f"{tenant.slug}: stop a run of {item['name']}", file=sys.stderr)
+            print(
+                f"{tenant.slug}: {len(found['taken out of use'])} playbooks out of use, {found['made plain'][0]} made plain, {len(found['runs stopped'])} runs stopped.",
+                file=sys.stderr,
+            )
     finally:
         control.close()
         pool.close()

@@ -449,3 +449,36 @@ def test_every_ready_playbook_runs_as_a_simulation(
     }
     assert modes <= {"simulation"}
     assert services.response.verify().is_intact
+
+
+def test_the_way_back_to_the_version_before(services: Services) -> None:
+    """0.6 refuses words that it does not know, so nothing with a new word is left in use."""
+    from app.cli.prepare_rollback import NEW_STEPS, prepare
+
+    use(services, {"a": ASK}, name="Plain", owner="x@example.com", max_hours=4)
+    new = use(
+        services,
+        {"a": {"type": "loop", "title": "L", "body": "b", "times": 2}, "b": ASK},
+        name="New",
+    )
+    timed = use(services, {"a": NOTE}, name="Timed", trigger={"timetable": {"every": "day"}})
+    runs = [begin(services, p) for p in (services.playbooks.store.named("Plain"), new)]
+    seen = prepare(services.pg, really=False)
+    assert {i["name"] for i in seen["taken out of use"]} == {"New", "Timed"}
+    assert services.playbooks.store.get(new.id).status == "active"
+    done = prepare(services.pg, really=True)
+    assert done == seen
+    assert len(done["runs stopped"]) == 2  # the loop and the part inside of it
+    left = services.pg.all(
+        "SELECT name, data FROM config_records WHERE kind = 'playbook' AND status <> 'deleted'"
+    )
+    assert [r["name"] for r in left] == ["Plain"]
+    assert set(left[0]["data"]) == {"description", "trigger", "start", "steps"}
+    assert set(left[0]["data"]["trigger"]) == {"rules", "min_severity", "open_case"}
+    going = services.pg.all(
+        "SELECT definition FROM playbook_runs WHERE status IN ('running', 'waiting')"
+    )
+    assert len(going) == 1
+    assert not {s["type"] for r in going for s in r["definition"]["steps"].values()} & NEW_STEPS
+    assert services.playbooks.get(runs[0].id).status == "waiting"
+    assert services.playbooks.store.history(timed.id)[0].actor == "rollback"
