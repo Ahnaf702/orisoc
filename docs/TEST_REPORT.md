@@ -21,8 +21,8 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 
 | Check | 0.6.0 | 0.7.0 |
 |---|---|---|
-| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 2,162 passed, 9 skipped | @@BACKEND@@ |
-| Coverage of the backend | 91 % | @@COVER@@ |
+| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 2,162 passed, 9 skipped | 2,568 passed, 10 skipped |
+| Coverage of the backend | 91 % | 90 % |
 | Frontend: tests | 73 passed | 100 passed |
 | Types, lint and build of both | No findings | No findings |
 | Detection rules, in Python and as queries | 337 rules, 725 cases | 337 rules, 725 cases |
@@ -113,8 +113,8 @@ decision of a person, and all 400 were there. In the same test of 0.6.0, one of 
 
 ## Skipped tests
 
-Nine in the full run, because their servers were not started. Six passed afterwards in a run of their own, with Kafka, NATS, MariaDB,
-CockroachDB, Firebird and VMware's simulator. The one with net-snmp cannot be built in our environment. It runs on GitHub with each pull request. Two
+Ten in the full run with coverage, because their servers or Node were not there. Six passed afterwards in a run of their own, with Kafka, NATS, MariaDB,
+CockroachDB, Firebird and VMware's simulator. The JavaScript example passed in an earlier full run with Node. The one with net-snmp cannot be built in our environment. It runs on GitHub with each pull request. Two
 need SQL Server and Oracle, and never ran.
 
 ## What was tested against what
