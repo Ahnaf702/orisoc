@@ -1,0 +1,890 @@
+{
+ "report": {
+  "run_id": "ff8c0238-9dad-45de-b475-325372372724",
+  "status": "draft",
+  "revision": 1,
+  "sha256_of_snapshot": "306c9391b97134d64d581589aa9d47eb40193dc9dce80745d652fe357f14bf7f",
+  "made_by": "admin@example.com",
+  "made_at": "2027-01-01T16:34:52.144487+00:00",
+  "reviewed_by": "",
+  "approved_by": "",
+  "corrects": "",
+  "why": "",
+  "narrative": {
+   "by": "OriSOC",
+   "note": "",
+   "model": "",
+   "language": "en",
+   "rejected": [],
+   "sentences": [
+    {
+     "text": "Alerts raised: 68 (Before: 0).",
+     "cites": [
+      "P1"
+     ]
+    },
+    {
+     "text": "Open alerts: 63.",
+     "cites": [
+      "P1"
+     ]
+    },
+    {
+     "text": "Cases opened: 6 (Before: 0).",
+     "cites": [
+      "P1"
+     ]
+    },
+    {
+     "text": "Cases closed: 0 (Before: 0).",
+     "cites": [
+      "P1"
+     ]
+    },
+    {
+     "text": "Open cases: 6 (Before: 0).",
+     "cites": [
+      "P1"
+     ]
+    },
+    {
+     "text": "Sources that were received: 100.0 % (Before: 46.7 %).",
+     "cites": [
+      "P1"
+     ]
+    },
+    {
+     "text": "Events received: 585,804 (Before: 1,549).",
+     "cites": [
+      "P1"
+     ]
+    },
+    {
+     "text": "Share of false alarms: 0.0 %.",
+     "cites": [
+      "P4"
+     ]
+    },
+    {
+     "text": "Open weaknesses that attackers use: 2.",
+     "cites": [
+      "P8"
+     ]
+    },
+    {
+     "text": "Steps within their service level: unknown. Service levels are off.",
+     "cites": [
+      "P11"
+     ]
+    },
+    {
+     "text": "Actions that the target confirmed: unknown. No real action ended in this period.",
+     "cites": [
+      "P14"
+     ]
+    },
+    {
+     "text": "Time from activity to detection: 1.1 minutes.",
+     "cites": [
+      "P16"
+     ]
+    },
+    {
+     "text": "Time until somebody looks at an alert: 0.0 minutes.",
+     "cites": [
+      "P16"
+     ]
+    }
+   ],
+   "checked_by": ""
+  }
+ },
+ "snapshot": {
+  "to": "2027-01-01T16:34:52Z",
+  "case": null,
+  "from": "2026-12-31T16:34:52Z",
+  "brand": {
+   "name": "",
+   "color": "#0369a1",
+   "footer": ""
+  },
+  "class": "internal",
+  "label": "Synthetic example data",
+  "parts": [
+   {
+    "ref": "P1",
+    "kind": "metrics",
+    "title": "Daily security summary",
+    "values": [
+     {
+      "id": "alerts_raised",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 68,
+      "before": 0,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "alerts_open",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 63.0,
+      "before": null,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "cases_opened",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 6.0,
+      "before": 0.0,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "cases_closed",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 0.0,
+      "before": 0.0,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "cases_open",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 6.0,
+      "before": 0.0,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "source_coverage",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 100.0,
+      "before": 46.667,
+      "beside": {
+       "not_expected": 11
+      },
+      "median": null,
+      "status": "ok",
+      "numerator": 15,
+      "denominator": 15,
+      "business_median": null
+     },
+     {
+      "id": "events_received",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 585804,
+      "before": 1549,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     }
+    ],
+    "title_bn": "দৈনিক নিরাপত্তা সারাংশ"
+   },
+   {
+    "ref": "P2",
+    "kind": "chart",
+    "note": "",
+    "rows": [
+     [
+      "2027-01-01",
+      68,
+      43
+     ]
+    ],
+    "title": "Alerts per day",
+    "total": 1,
+    "source": "Alerts",
+    "status": "ok",
+    "columns": [
+     "Day",
+     "Alerts",
+     "Critical and high"
+    ],
+    "dataset": "alerts_by_day",
+    "title_bn": ""
+   },
+   {
+    "ref": "P3",
+    "kind": "table",
+    "note": "",
+    "rows": [
+     [
+      "2027-01-01",
+      68,
+      43
+     ]
+    ],
+    "title": "Alerts per day",
+    "total": 1,
+    "source": "Alerts",
+    "status": "ok",
+    "columns": [
+     "Day",
+     "Alerts",
+     "Critical and high"
+    ],
+    "dataset": "alerts_by_day",
+    "title_bn": ""
+   },
+   {
+    "ref": "P4",
+    "kind": "metrics",
+    "title": "Alert disposition",
+    "values": [
+     {
+      "id": "false_alarm_share",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 0.0,
+      "before": null,
+      "beside": {
+       "not_judged": 63
+      },
+      "median": null,
+      "status": "ok",
+      "numerator": 0,
+      "denominator": 5,
+      "business_median": null
+     }
+    ],
+    "title_bn": "সতর্কতার নিষ্পত্তি"
+   },
+   {
+    "ref": "P5",
+    "kind": "chart",
+    "note": "",
+    "rows": [
+     [
+      "critical",
+      18,
+      14,
+      4,
+      0,
+      0
+     ],
+     [
+      "high",
+      25,
+      24,
+      1,
+      0,
+      0
+     ],
+     [
+      "medium",
+      21,
+      14,
+      2,
+      5,
+      0
+     ],
+     [
+      "low",
+      4,
+      4,
+      0,
+      0,
+      0
+     ]
+    ],
+    "title": "What became of the alerts",
+    "total": 4,
+    "source": "Alerts",
+    "status": "ok",
+    "columns": [
+     "Severity",
+     "Raised",
+     "Not looked at",
+     "In work",
+     "Confirmed",
+     "False alarm"
+    ],
+    "dataset": "alert_disposition",
+    "title_bn": ""
+   },
+   {
+    "ref": "P6",
+    "kind": "table",
+    "note": "",
+    "rows": [
+     [
+      "critical",
+      18,
+      14,
+      4,
+      0,
+      0
+     ],
+     [
+      "high",
+      25,
+      24,
+      1,
+      0,
+      0
+     ],
+     [
+      "medium",
+      21,
+      14,
+      2,
+      5,
+      0
+     ],
+     [
+      "low",
+      4,
+      4,
+      0,
+      0,
+      0
+     ]
+    ],
+    "title": "What became of the alerts",
+    "total": 4,
+    "source": "Alerts",
+    "status": "ok",
+    "columns": [
+     "Severity",
+     "Raised",
+     "Not looked at",
+     "In work",
+     "Confirmed",
+     "False alarm"
+    ],
+    "dataset": "alert_disposition",
+    "title_bn": ""
+   },
+   {
+    "ref": "P7",
+    "kind": "table",
+    "note": "",
+    "rows": [
+     [
+      "#6",
+      "Guessed password of gate.a1d75c (release gate)",
+      "critical",
+      "open",
+      "",
+      "2027-01-01T15:45:04Z",
+      null
+     ],
+     [
+      "#5",
+      "Guessed password of gate.cb78fd (release gate)",
+      "critical",
+      "open",
+      "",
+      "2027-01-01T15:44:06Z",
+      null
+     ],
+     [
+      "#4",
+      "Payment T-0099 entered and approved by one person",
+      "critical",
+      "open",
+      "",
+      "2027-01-01T15:36:28Z",
+      null
+     ],
+     [
+      "#3",
+      "Smoke test",
+      "critical",
+      "open",
+      "",
+      "2027-01-01T15:36:01Z",
+      null
+     ],
+     [
+      "#1",
+      "Break-in on demo-d2a0df",
+      "critical",
+      "open",
+      "",
+      "2027-01-01T15:31:55Z",
+      null
+     ],
+     [
+      "#2",
+      "Payment approved by the person who entered it",
+      "high",
+      "open",
+      "",
+      "2027-01-01T15:32:49Z",
+      null
+     ]
+    ],
+    "title": "Incident register",
+    "total": 6,
+    "source": "Cases",
+    "status": "ok",
+    "columns": [
+     "Case",
+     "Title",
+     "Severity",
+     "Status",
+     "Result",
+     "Opened",
+     "Closed"
+    ],
+    "dataset": "incident_register",
+    "title_bn": "ঘটনা নিবন্ধন"
+   },
+   {
+    "ref": "P8",
+    "kind": "metrics",
+    "title": "Critical asset exposure",
+    "values": [
+     {
+      "id": "weaknesses_exploited",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 2,
+      "before": null,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     }
+    ],
+    "title_bn": "গুরুত্বপূর্ণ সম্পদের ঝুঁকি"
+   },
+   {
+    "ref": "P9",
+    "kind": "chart",
+    "note": "",
+    "rows": [
+     [
+      "dc01",
+      4,
+      "Infrastructure",
+      1,
+      1,
+      10.0
+     ],
+     [
+      "web01",
+      3,
+      "Web team",
+      1,
+      1,
+      7.5
+     ],
+     [
+      "db01",
+      4,
+      "Database team",
+      1,
+      0,
+      8.8
+     ]
+    ],
+    "title": "Important systems with open weaknesses",
+    "total": 3,
+    "source": "Weaknesses of assets",
+    "status": "ok",
+    "columns": [
+     "Asset",
+     "Importance",
+     "Owner",
+     "Open",
+     "Used by attackers",
+     "Highest CVSS"
+    ],
+    "dataset": "critical_asset_exposure",
+    "title_bn": ""
+   },
+   {
+    "ref": "P10",
+    "kind": "table",
+    "note": "",
+    "rows": [
+     [
+      "dc01",
+      4,
+      "Infrastructure",
+      1,
+      1,
+      10.0
+     ],
+     [
+      "web01",
+      3,
+      "Web team",
+      1,
+      1,
+      7.5
+     ],
+     [
+      "db01",
+      4,
+      "Database team",
+      1,
+      0,
+      8.8
+     ]
+    ],
+    "title": "Important systems with open weaknesses",
+    "total": 3,
+    "source": "Weaknesses of assets",
+    "status": "ok",
+    "columns": [
+     "Asset",
+     "Importance",
+     "Owner",
+     "Open",
+     "Used by attackers",
+     "Highest CVSS"
+    ],
+    "dataset": "critical_asset_exposure",
+    "title_bn": ""
+   },
+   {
+    "ref": "P11",
+    "kind": "metrics",
+    "title": "SLA breaches",
+    "values": [
+     {
+      "id": "service_level_share",
+      "p95": null,
+      "mean": null,
+      "note": "Service levels are off.",
+      "count": null,
+      "value": null,
+      "before": null,
+      "beside": {},
+      "median": null,
+      "status": "unknown",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     }
+    ],
+    "title_bn": "সেবা-সময় লঙ্ঘন"
+   },
+   {
+    "ref": "P12",
+    "kind": "table",
+    "note": "Service levels are off, so nothing says what is late.",
+    "rows": [],
+    "title": "Steps that came too late",
+    "total": 0,
+    "source": "Service levels",
+    "status": "unknown",
+    "columns": [
+     "Case",
+     "Title",
+     "Severity",
+     "Step",
+     "Target, minutes",
+     "Counted, minutes",
+     "Assigned to"
+    ],
+    "dataset": "sla_breaches",
+    "title_bn": ""
+   },
+   {
+    "ref": "P13",
+    "kind": "table",
+    "note": "",
+    "rows": [
+     [
+      "#1",
+      "Break-in on demo-d2a0df",
+      "critical",
+      1,
+      "analyst@example.com",
+      "2027-01-01T15:31:55Z"
+     ],
+     [
+      "#2",
+      "Payment approved by the person who entered it",
+      "high",
+      1,
+      "analyst@example.com",
+      "2027-01-01T15:32:49Z"
+     ],
+     [
+      "#3",
+      "Smoke test",
+      "critical",
+      1,
+      "",
+      "2027-01-01T15:36:01Z"
+     ],
+     [
+      "#4",
+      "Payment T-0099 entered and approved by one person",
+      "critical",
+      1,
+      "",
+      "2027-01-01T15:36:28Z"
+     ],
+     [
+      "#5",
+      "Guessed password of gate.cb78fd (release gate)",
+      "critical",
+      1,
+      "",
+      "2027-01-01T15:44:06Z"
+     ],
+     [
+      "#6",
+      "Guessed password of gate.a1d75c (release gate)",
+      "critical",
+      1,
+      "",
+      "2027-01-01T15:45:04Z"
+     ]
+    ],
+    "title": "Unresolved escalations",
+    "total": 6,
+    "source": "Cases",
+    "status": "ok",
+    "columns": [
+     "Case",
+     "Title",
+     "Severity",
+     "Level",
+     "Assigned to",
+     "Opened"
+    ],
+    "dataset": "unresolved_escalations",
+    "title_bn": "অমীমাংসিত উচ্চতর প্রেরণ"
+   },
+   {
+    "ref": "P14",
+    "kind": "metrics",
+    "title": "Failed automation",
+    "values": [
+     {
+      "id": "automation_confirmed",
+      "p95": null,
+      "mean": null,
+      "note": "No real action ended in this period.",
+      "count": null,
+      "value": null,
+      "before": null,
+      "beside": {
+       "simulated": 8
+      },
+      "median": null,
+      "status": "unknown",
+      "numerator": 0,
+      "denominator": 0,
+      "business_median": null
+     }
+    ],
+    "title_bn": "ব্যর্থ স্বয়ংক্রিয় কাজ"
+   },
+   {
+    "ref": "P15",
+    "kind": "table",
+    "note": "Nothing in this period.",
+    "rows": [],
+    "title": "Automation that failed",
+    "total": 0,
+    "source": "Response actions and playbooks",
+    "status": "nothing",
+    "columns": [
+     "What",
+     "Name",
+     "Status",
+     "Result",
+     "Time"
+    ],
+    "dataset": "failed_automation",
+    "title_bn": ""
+   },
+   {
+    "ref": "P16",
+    "kind": "metrics",
+    "title": "Comparison with the previous day",
+    "values": [
+     {
+      "id": "alerts_raised",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 68,
+      "before": 0,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "cases_opened",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 6.0,
+      "before": 0.0,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "cases_closed",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 0.0,
+      "before": 0.0,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "events_received",
+      "p95": null,
+      "mean": null,
+      "note": "",
+      "count": null,
+      "value": 585804,
+      "before": 1549,
+      "beside": {},
+      "median": null,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "activity_to_detection",
+      "p95": 300.4,
+      "mean": 128.508,
+      "note": "",
+      "count": 68,
+      "value": 1.125,
+      "before": null,
+      "beside": {
+       "without_time": 0,
+       "from_the_future": 0
+      },
+      "median": 1.125,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     },
+     {
+      "id": "alert_acknowledgment",
+      "p95": 5.083,
+      "mean": 0.522,
+      "note": "",
+      "count": 12,
+      "value": 0.042,
+      "before": null,
+      "beside": {
+       "not_looked_at": 56
+      },
+      "median": 0.042,
+      "status": "ok",
+      "numerator": null,
+      "denominator": null,
+      "business_median": null
+     }
+    ],
+    "title_bn": "আগের দিনের সঙ্গে তুলনা"
+   }
+  ],
+  "title": "SOC manager, daily",
+  "format": "orisoc-report-1",
+  "tenant": "default",
+  "audience": "soc-daily",
+  "coverage": {
+   "text": "15 of 15 expected sources sent readable records. 0 problems of sources fall into this period.",
+   "expected": 15,
+   "problems": 0,
+   "received": 15
+  },
+  "excluded": [
+   "Steps that came too late: Service levels are off, so nothing says what is late."
+  ],
+  "template": "soc-daily",
+  "title_bn": "এসওসি ব্যবস্থাপক, দৈনিক",
+  "definitions": {
+   "cases_open": "count of cases",
+   "alerts_open": "count of alerts that are new or in work",
+   "cases_closed": "count of cases",
+   "cases_opened": "count of cases",
+   "alerts_raised": "count of alerts",
+   "events_received": "count of events",
+   "source_coverage": "sources with readable records / expected sources",
+   "false_alarm_share": "false alarms / judged alerts",
+   "service_level_share": "steps in time / steps in time and late",
+   "alert_acknowledgment": "alert.acknowledged_at - alert.created_at",
+   "automation_confirmed": "confirmed actions / finished real actions",
+   "weaknesses_exploited": "count of weaknesses",
+   "activity_to_detection": "alert.created_at - alert.first_seen"
+  },
+  "snapshot_at": "2027-01-01T16:34:52Z",
+  "template_version": "1",
+  "dictionary_version": "metrics 1"
+ }
+}

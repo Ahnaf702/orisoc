@@ -11,7 +11,7 @@ Everything that is not allowed here is refused, by the server and not only by th
 | Field | A scope hides fields in searches, exports, samples and answers | `backend/app/services/access.py` | `test_access.py` |
 | Case | A group for a case: others do not learn that it exists, also not in a count or a report | `backend/app/core/postgres.py` | `test_a_case_of_a_closed_group_is_in_no_report_of_others` |
 | Board | Look, change, share and take out are separate. Data come with the rights of the person who looks | `backend/app/siem/console_boards.py` | `test_a_shared_board_gives_no_rights_to_data` |
-| Action | A list of protected targets, and a second person for everything that is not a simulation | `backend/app/siem/response.py` | `test_response.py` |
+| Action | A list of protected targets, and a second person for everything that is not a simulation | `backend/app/siem/response.py` | `test_operations.py` |
 | Time | Rights for a time end by themselves. A change of rights counts at once | `backend/app/services/access.py` | `test_access.py` |
 | Programs | A token never has: `ai:manage`, `boards:publish`, `compliance:approve`, `reports:approve`, `response:approve`, `restricted:read`, `tenants:manage`, `users:manage` | `backend/app/services/sign_in.py` | `test_sign_in.py` |
 

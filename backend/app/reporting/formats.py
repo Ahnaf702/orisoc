@@ -216,8 +216,8 @@ class _Pdf(FPDF):
         self.brand = tuple(int(doc["brand"]["color"][i : i + 2], 16) for i in (1, 3, 5))
 
     def header(self) -> None:
-        self.set_fill_color(*self.brand)
-        self.rect(0, 0, self.w, 11, style="F")
+        with self.local_context(fill_color=self.brand):
+            self.rect(0, 0, self.w, 11, style="F")
         self.set_xy(16, 2.6)
         self.set_font(self.face, "B", 8.5)
         self.set_text_color(255)
@@ -251,14 +251,28 @@ class _Pdf(FPDF):
         self.set_font(self.face, style, size)
         self.multi_cell(0, height, text, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
+    def _widths(self, rows: list[list[str]]) -> tuple[float, ...]:
+        """Every column holds its longest word, and long texts share what is left."""
+        words, whole = [], []
+        for column in zip(*rows, strict=True):
+            self.set_font(self.face, "B", 7.5)
+            head = [self.get_string_width(w) for w in column[0].split()] or [0.0]
+            self.set_font(self.face, "", 7.5)
+            size = {w: self.get_string_width(w) for text in column[1:] for w in text[:700].split()}
+            words.append(min(34.0, max([*head, *size.values()])) + 2.6)
+            lines = [sum(size[w] + 0.8 for w in text[:700].split()) for text in column[1:]]
+            whole.append(max([sum(head), *(min(n, 90.0) for n in lines)]) + 2.6)
+        free = self.epw - sum(words)
+        if free <= 0:  # more than a page holds: every column gets its share, and long words break
+            return tuple(w * self.epw / sum(words) for w in words)
+        more = [max(0.0, n - w) for n, w in zip(whole, words, strict=True)]
+        share = min(1.0, free / sum(more)) if sum(more) else 0.0
+        rest = (free - share * sum(more)) / len(words)
+        return tuple(w + share * m + rest for w, m in zip(words, more, strict=True))
+
     def grid(self, header: list[str], rows: list[list[str]]) -> None:
         self.set_font(self.face, "", 7.5)
-        # Wide columns for long texts, and none so narrow that its words break.
-        longest = [
-            max([len(header[i]), *(min(len(r[i]), 60) for r in rows[:200])])
-            for i in range(len(header))
-        ]
-        widths = tuple(max(13 if self.face == "bengali" else 9, min(44, n)) for n in longest)
+        widths = self._widths([header, *rows[:200]])
         with self.table(
             col_widths=widths,
             line_height=4.2,
@@ -280,8 +294,9 @@ class _Pdf(FPDF):
         for name, value in list(zip(names, values, strict=True))[:30]:
             y = self.get_y()
             self.cell(48, 4.6, name[:34])
-            self.set_fill_color(*self.brand)
-            self.rect(66, y + 0.8, max(0.4, 100 * value / top), 3, style="F")
+            # Only for this bar: a table below takes the color that it finds for its cells.
+            with self.local_context(fill_color=self.brand):
+                self.rect(66, y + 0.8, max(0.4, 100 * value / top), 3, style="F")
             self.set_xy(168, y)
             self.cell(0, 4.6, f"{value:,.0f}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         self.ln(1)

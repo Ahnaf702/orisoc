@@ -1,0 +1,103 @@
+﻿"SOC manager, daily"
+Period,"31 Dec 2026, 16:34 UTC - 01 Jan 2027, 16:34 UTC"
+Status,"draft, internal"
+Made,"01 Jan 2027, 16:34 UTC, by: admin@example.com"
+Snapshot,"01 Jan 2027, 16:34 UTC"
+Template,"soc-daily, 1, metrics 1"
+Run,"ff8c0238-9dad-45de-b475-325372372724, Revision 1"
+SHA-256,306c9391b97134d64d581589aa9d47eb40193dc9dce80745d652fe357f14bf7f
+Coverage of the sources,15 of 15 expected sources sent readable records. 0 problems of sources fall into this period.
+Not in this report,"Steps that came too late: Service levels are off, so nothing says what is late."
+
+Summary,
+Alerts raised: 68 (Before: 0). [P1]
+Open alerts: 63. [P1]
+Cases opened: 6 (Before: 0). [P1]
+Cases closed: 0 (Before: 0). [P1]
+Open cases: 6 (Before: 0). [P1]
+Sources that were received: 100.0 % (Before: 46.7 %). [P1]
+"Events received: 585,804 (Before: 1,549). [P1]"
+Share of false alarms: 0.0 %. [P4]
+Open weaknesses that attackers use: 2. [P8]
+Steps within their service level: unknown. Service levels are off. [P11]
+Actions that the target confirmed: unknown. No real action ended in this period. [P14]
+Time from activity to detection: 1.1 minutes. [P16]
+Time until somebody looks at an alert: 0.0 minutes. [P16]
+
+Daily security summary,P1
+Figure,Value,Before,Not in it
+Alerts raised,68,0,
+Open alerts,63,,
+Cases opened,6,0,
+Cases closed,0,0,
+Open cases,6,0,
+Sources that were received,100.0 % (15 / 15),46.7 %,not expected: 11
+Events received,"585,804","1,549",
+
+Alerts per day,P3
+Day,Alerts,Critical and high
+2027-01-01,68,43
+
+Alert disposition,P4
+Figure,Value,Not in it
+Share of false alarms,0.0 % (0 / 5),not judged: 63
+
+What became of the alerts,P6
+Severity,Raised,Not looked at,In work,Confirmed,False alarm
+critical,18,14,4,0,0
+high,25,24,1,0,0
+medium,21,14,2,5,0
+low,4,4,0,0,0
+
+Incident register,P7
+Case,Title,Severity,Status,Result,Opened,Closed
+#6,Guessed password of gate.a1d75c (release gate),critical,open,,2027-01-01T15:45:04Z,
+#5,Guessed password of gate.cb78fd (release gate),critical,open,,2027-01-01T15:44:06Z,
+#4,Payment T-0099 entered and approved by one person,critical,open,,2027-01-01T15:36:28Z,
+#3,Smoke test,critical,open,,2027-01-01T15:36:01Z,
+#1,Break-in on demo-d2a0df,critical,open,,2027-01-01T15:31:55Z,
+#2,Payment approved by the person who entered it,high,open,,2027-01-01T15:32:49Z,
+
+Critical asset exposure,P8
+Figure,Value
+Open weaknesses that attackers use,2
+
+Important systems with open weaknesses,P10
+Asset,Importance,Owner,Open,Used by attackers,Highest CVSS
+dc01,4,Infrastructure,1,1,10.0
+web01,3,Web team,1,1,7.5
+db01,4,Database team,1,0,8.8
+
+SLA breaches,P11
+Figure,Value,Not in it
+Steps within their service level,unknown,Service levels are off.
+
+Steps that came too late,P12
+"Service levels are off, so nothing says what is late."
+Case,Title,Severity,Step,"Target, minutes","Counted, minutes",Assigned to
+
+Unresolved escalations,P13
+Case,Title,Severity,Level,Assigned to,Opened
+#1,Break-in on demo-d2a0df,critical,1,analyst@example.com,2027-01-01T15:31:55Z
+#2,Payment approved by the person who entered it,high,1,analyst@example.com,2027-01-01T15:32:49Z
+#3,Smoke test,critical,1,,2027-01-01T15:36:01Z
+#4,Payment T-0099 entered and approved by one person,critical,1,,2027-01-01T15:36:28Z
+#5,Guessed password of gate.cb78fd (release gate),critical,1,,2027-01-01T15:44:06Z
+#6,Guessed password of gate.a1d75c (release gate),critical,1,,2027-01-01T15:45:04Z
+
+Failed automation,P14
+Figure,Value,Not in it
+Actions that the target confirmed,unknown,No real action ended in this period. simulated: 8
+
+Automation that failed,P15
+Nothing in this period.
+What,Name,Status,Result,Time
+
+Comparison with the previous day,P16
+Figure,Value,Before,Mean,95 of 100 within,Not in it
+Alerts raised,68,0,,,
+Cases opened,6,0,,,
+Cases closed,0,0,,,
+Events received,"585,804","1,549",,,
+"Time from activity to detection, minutes",1.1,,128.5,300.4,
+"Time until somebody looks at an alert, minutes",0.0,,0.5,5.1,not looked at: 56

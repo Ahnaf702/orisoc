@@ -1736,12 +1736,13 @@ capabilities:
     missing: "No page with rates"
   - id: "15.10"
     name: "Executive trends"
-    implementation: partial
+    implementation: implemented
     verification: tests
     activation: active
     since: "0.4.0"
-    what: "Executive report"
-    missing: "No corrective actions"
+    changed: "0.7.0"
+    what: "Packs for the executive and the board with trends, risks and decisions. The list of findings has the repair, its owner and its date"
+    tests: [backend/tests/integration/test_reporting.py::test_every_named_report_can_be_made]
   - id: "16.01"
     name: "Authentication"
     implementation: implemented
@@ -1867,13 +1868,12 @@ capabilities:
     migrations: [postgres/migrations/0004_version_0_6.sql]
   - id: "17.05"
     name: "Provider console"
-    implementation: partial
+    implementation: implemented
     verification: tests
     activation: active
     since: "0.4.0"
-    changed: "0.6.0"
-    what: "Switch of the tenant. A tenant can ask for a grant with a reason and an end before each visit."
-    missing: "No view across tenants"
+    changed: "0.7.0"
+    what: "A board with alerts, cases and sources of each customer, for people of the provider only. Switch of the tenant. A tenant can ask for a grant with a reason and an end before each visit."
     needs: ["17.04"]
     sources: [backend/app/siem/usage.py]
     tests: ["backend/tests/integration/test_tenants.py::test_the_provider_asks_before_a_visit"]

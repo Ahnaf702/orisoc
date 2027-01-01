@@ -7,8 +7,8 @@ Evidence of 2027-01-01: One virtual machine with 8 processors, ClickHouse 26.8, 
 | Total | Entries |
 |---|---|
 | Capabilities | 303 |
-| Implemented | 232 |
-| Partial | 63 |
+| Implemented | 234 |
+| Partial | 61 |
 | Not built | 7 |
 | Not applicable | 1 |
 | Only with simulators | 30 |
@@ -378,7 +378,7 @@ Owner: Governance. Way back: Delete the report, schedule or control.
 | 15.07 | Evidence packs | Implemented | Own tests | Yes | Evidence package | For cases. Reports are kept as files. |  |
 | 15.08 | Service metrics | Implemented | Own tests | Yes | Report of service levels with counts and missing times |  |  |
 | 15.09 | Detection quality | Partial | Own tests | Yes | Rule states, harmless and confirmed alerts in proposals | No page with rates |  |
-| 15.10 | Executive trends | Partial | Own tests | Yes | Executive report | No corrective actions |  |
+| 15.10 | Executive trends **(0.6)** | Implemented | Own tests | Yes | Packs for the executive and the board with trends, risks and decisions. The list of findings has the repair, its owner and its date |  | [test_every_named_report_can_be_made](../backend/tests/integration/test_reporting.py) |
 
 ## 16 Platform security and data privacy
 
@@ -407,7 +407,7 @@ Owner: Platform. Way back: Suspend the tenant. Its data stays.
 | 17.02 | Source assignment | Implemented | Own tests | Yes | By key and sender | Unknown senders go to the first tenant |  |
 | 17.03 | Overlapping data | Implemented | Own tests | Yes | Own databases per tenant |  |  |
 | 17.04 | Delegated roles | Implemented | Own tests | Yes | Administrators per tenant, and grants for people of the provider | No delegation of a part of a tenant | [usage.py](../backend/app/siem/usage.py), [test_the_provider_asks_before_a_visit](../backend/tests/integration/test_tenants.py) |
-| 17.05 | Provider console | Partial | Own tests | Yes | Switch of the tenant. A tenant can ask for a grant with a reason and an end before each visit. | No view across tenants | [usage.py](../backend/app/siem/usage.py), [test_the_provider_asks_before_a_visit](../backend/tests/integration/test_tenants.py) |
+| 17.05 | Provider console **(0.6)** | Implemented | Own tests | Yes | A board with alerts, cases and sources of each customer, for people of the provider only. Switch of the tenant. A tenant can ask for a grant with a reason and an end before each visit. |  | [usage.py](../backend/app/siem/usage.py), [test_the_provider_asks_before_a_visit](../backend/tests/integration/test_tenants.py) |
 | 17.06 | Shared content | Partial | Own tests | Yes | One library, own changes stay | Only what is named here exists |  |
 | 17.07 | Service quotas | Partial | Own tests | Yes | Events per second | No storage quota |  |
 | 17.08 | Customer portal | Partial | Own tests | Yes | A page with figures, service and visits of the provider, for the role viewer | No address and no look of its own | [insight.py](../backend/app/api/insight.py), [test_usage_counts_once](../backend/tests/integration/test_insight.py) |
