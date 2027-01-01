@@ -14,6 +14,9 @@ COPY postgres/migrations /srv/postgres/migrations
 COPY rules /srv/rules
 COPY normalizers /srv/normalizers
 COPY integrations /srv/integrations
+COPY compliance /srv/compliance
+COPY reporting /srv/reporting
+COPY playbooks /srv/playbooks
 COPY backend/app ./app
 
 RUN groupadd --gid 10001 app \

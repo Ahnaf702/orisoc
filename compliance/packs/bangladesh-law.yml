@@ -1,0 +1,63 @@
+id: bangladesh-law
+title: Bangladesh law and financial intelligence
+version: "2027.1"
+jurisdictions: [BD]
+asks:
+  - Did an authority name systems of yours as critical information infrastructure?
+  - Does personal data leave Bangladesh?
+  - Who is your chief anti-money-laundering compliance officer?
+instruments:
+  - id: bd-csa-2026
+    name: Cyber Security Act
+    edition: "Act No. 81 of 2026"
+    issuer: Parliament of Bangladesh
+    url: http://bdlaws.minlaw.gov.bd/
+    published: 2026-04-10
+    effective: 2025-05-21
+    supersedes: Cyber Security Ordinance, 2025
+    authority: law
+    services: [All, more for critical information infrastructure]
+    checked: secondary
+    checked_at: 2027-01-01
+    note: "Other pages report the number, the date and amendments in June and late 2026. The text in Bengali has to be read by your lawyers."
+    clauses:
+      - {id: "9(4)", title: Incidents are reported to the national response team at once, force: mandatory, controls: [INC-04], note: "Reported by one page only. Confirm the section and who it binds.",
+         duty: {recipient: National CERT, clock: aware, severity: critical, stages: {initial: 24}}, unconfirmed: [duty]}
+  - id: bd-pdpa-2026
+    name: Personal Data Protection Act
+    edition: "Act No. 63 of 2026"
+    issuer: Parliament of Bangladesh
+    url: http://bdlaws.minlaw.gov.bd/
+    published: 2026-04-10
+    effective: 2025-11-06
+    supersedes: Personal Data Protection Ordinance, 2025 (No. 61) and its amendment of 2026 (No. 23)
+    transition: "Section 23 and sections 31 to 35 begin on a date that the government names, after 18 months."
+    authority: law
+    services: [All processing of personal data]
+    checked: secondary
+    checked_at: 2027-01-01
+    clauses:
+      - {id: "section 1", title: Scope and beginning of the act, force: information, controls: []}
+      - {id: "section 23", title: A chief data officer. Not in force yet., force: information, controls: []}
+  - id: bd-ndma-2026
+    name: National Data Management Act
+    edition: "2026"
+    issuer: Parliament of Bangladesh
+    url: http://bdlaws.minlaw.gov.bd/
+    published: 2026-04-10
+    authority: law
+    services: [To be assessed]
+    checked: secondary
+    checked_at: 2027-01-01
+    clauses: []
+  - id: bfiu
+    name: Instructions of the Bangladesh Financial Intelligence Unit on money laundering and the financing of terrorism
+    edition: Present circular to be confirmed
+    issuer: Bangladesh Financial Intelligence Unit
+    url: https://www.bb.org.bd/bfiu/
+    authority: regulation
+    services: [Customers and transactions]
+    checked: none
+    note: "Only authorized compliance people decide about a report of a suspicious transaction. OriSOC keeps the evidence of a referral and sends nothing."
+    clauses:
+      - {id: referral, title: Suspicious activity reaches the compliance officer with its evidence, force: mandatory, controls: [PAY-05], note: "Enter the clause of the circular that is in force."}

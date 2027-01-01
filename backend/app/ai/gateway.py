@@ -256,6 +256,12 @@ def _provider(row: dict[str, Any]) -> ProviderInfo:
     return found
 
 
+def stored_providers(pg: Postgres) -> list[ProviderInfo]:
+    """The providers of a tenant with their approvals. One from .env is not among them."""
+    rows = pg.all(f"{_PROVIDERS} ORDER BY p.priority, lower(p.name)")
+    return [_provider(r) for r in rows]
+
+
 @dataclass
 class _Health:
     until: float = 0  # time.monotonic() until which others are asked first
@@ -340,8 +346,7 @@ class AiGateway:
         return sorted(found, key=lambda c: c.priority)
 
     def _stored(self) -> list[ProviderInfo]:
-        rows = self.pg.all(f"{_PROVIDERS} ORDER BY p.priority, lower(p.name)")
-        return [_provider(r) for r in rows]
+        return stored_providers(self.pg)
 
     def _one(self, provider_id: UUID) -> ProviderInfo:
         row = self.pg.one(f"{_PROVIDERS} WHERE p.id = %s", [provider_id])

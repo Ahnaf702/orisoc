@@ -1,0 +1,77 @@
+id: assurance-and-management
+title: Assurance and security management
+version: "2027.1"
+jurisdictions: ["*"]
+asks:
+  - Which services are in the scope of a certificate or a SOC 2 report, and for which period?
+instruments:
+  - id: soc2
+    name: SOC 2 Trust Services Criteria
+    edition: "2017 criteria, 2022 points of focus"
+    issuer: AICPA
+    url: https://www.aicpa-cima.com/
+    authority: assurance
+    services: [Services in the scope of the report]
+    checked: none
+    licensed: true
+    note: "More criteria with owners and tests are under Assurance. This list joins them with the shared controls."
+    clauses:
+      - {id: CC4.1, title: Somebody checks regularly whether the controls work, force: mandatory, controls: [GOV-02]}
+      - {id: CC6.1, title: Only known people and programs reach systems and data, force: mandatory, controls: [IAM-01, IAM-02]}
+      - {id: CC6.2, title: "Accounts are made after an approval, and removed when they are not needed", force: mandatory, controls: [IAM-06, IAM-02]}
+      - {id: CC6.3, title: Rights follow the work of a person, force: mandatory, controls: [IAM-03, IAM-05]}
+      - {id: CC7.1, title: New weak points and changes of the configuration are found, force: mandatory, controls: [VUL-01, CHG-02]}
+      - {id: CC7.2, title: "Systems are watched for attacks, failures and mistakes", force: mandatory, controls: [LOG-01, LOG-04, DET-01, OPS-01]}
+      - {id: CC7.3, title: Events are judged, force: mandatory, controls: [LOG-07, INC-01]}
+      - {id: CC7.4, title: Incidents are answered in the agreed way, force: mandatory, controls: [INC-01, AUT-01]}
+      - {id: CC7.5, title: The service is restored and the cause is treated, force: mandatory, controls: [INC-05, RES-01]}
+      - {id: CC8.1, title: "Changes are asked for, tested, approved and written down", force: mandatory, controls: [CHG-01, CHG-03]}
+      - {id: CC9.2, title: "Suppliers are known, judged and watched", force: mandatory, controls: [SUP-01]}
+      - {id: A1.3, title: The recovery plan is tested, force: mandatory, controls: [RES-01, RES-02]}
+      - {id: C1.2, title: Confidential information is destroyed when its time is over, force: mandatory, controls: [PRV-01]}
+  - id: iso-27001
+    name: ISO/IEC 27001
+    edition: "2022"
+    issuer: ISO and IEC
+    url: https://www.iso.org/standard/27001
+    published: 2022-10-01
+    authority: assurance
+    services: [Scope of the management system]
+    checked: secondary
+    checked_at: 2027-01-01
+    licensed: true
+    clauses:
+      - {id: "9.1", title: What is done is watched and measured, force: mandatory, controls: [GOV-02]}
+      - {id: "9.3", title: The management looks at the system, force: mandatory, controls: [GOV-03]}
+      - {id: A.5.7, title: Information about threats is collected and used, force: recommended, controls: [DET-04]}
+      - {id: A.5.18, title: "Rights are given, reviewed and removed", force: recommended, controls: [IAM-03, IAM-06]}
+      - {id: A.5.19, title: Risks of suppliers are managed, force: recommended, controls: [SUP-01]}
+      - {id: A.5.24, title: The handling of incidents is planned, force: recommended, controls: [INC-06]}
+      - {id: A.5.25, title: It is decided which events are incidents, force: recommended, controls: [INC-01]}
+      - {id: A.5.28, title: Evidence is collected and kept, force: recommended, controls: [EVD-01, EVD-02]}
+      - {id: A.5.34, title: Personal data is protected, force: recommended, controls: [PRV-02]}
+      - {id: A.8.2, title: Privileged rights are limited and watched, force: recommended, controls: [IAM-04]}
+      - {id: A.8.8, title: Technical vulnerabilities are treated, force: recommended, controls: [VUL-01]}
+      - {id: A.8.10, title: Information is deleted when it is not needed, force: recommended, controls: [PRV-01]}
+      - {id: A.8.13, title: Backups are made and tested, force: recommended, controls: [RES-01]}
+      - {id: A.8.15, title: "Logs are made, kept, protected and analyzed", force: recommended, controls: [LOG-01, LOG-05, LOG-07, LOG-08]}
+      - {id: A.8.16, title: Systems are watched for unusual behavior, force: recommended, controls: [DET-01, DET-02]}
+      - {id: A.8.17, title: Clocks are synchronized, force: recommended, controls: [LOG-03]}
+      - {id: A.8.32, title: Changes are managed, force: recommended, controls: [CHG-01, CHG-02]}
+  - {id: iso-27002, name: ISO/IEC 27002, edition: "2022", issuer: ISO and IEC, url: "https://www.iso.org/standard/75652.html", authority: guidance, services: [Guidance for ISO/IEC 27001], checked: none, licensed: true, clauses: []}
+  - {id: iso-27004, name: ISO/IEC 27004, edition: "2016", issuer: ISO and IEC, url: "https://www.iso.org/standard/64120.html", authority: guidance, services: [Measurement], checked: none, licensed: true, clauses: []}
+  - {id: iso-27005, name: ISO/IEC 27005, edition: "2022", issuer: ISO and IEC, url: "https://www.iso.org/standard/80585.html", authority: guidance, services: [Risk], checked: none, licensed: true, clauses: []}
+  - {id: iso-31000, name: ISO 31000, edition: "2018", issuer: ISO, url: "https://www.iso.org/standard/65694.html", authority: guidance, services: [Risk], checked: none, licensed: true, clauses: []}
+  - {id: cobit, name: COBIT, edition: "2019", issuer: ISACA, url: "https://www.isaca.org/resources/cobit", authority: guidance, services: [Governance of IT], checked: none, licensed: true, clauses: []}
+  - id: internal
+    name: Internal security and audit policy
+    edition: Yours
+    issuer: Your organization
+    url: ""
+    authority: policy
+    services: [All]
+    checked: none
+    note: Enter the clauses of your own policies. They are often stricter than the law.
+    clauses:
+      - {id: retention, title: Logs are kept as long as the policy says, force: mandatory, controls: [LOG-05], note: "Enter the number of days."}
+      - {id: review, title: Important alerts are looked at in the time that the policy says, force: mandatory, controls: [LOG-07]}

@@ -70,6 +70,14 @@ ignore = ["S608", "B008", "RUF012"]  # S608: SQL is built from allowlisted ident
 "app/services/sample_data.py" = ["S311"]
 "app/siem/demo.py" = ["E501", "S311"]
 "../scripts/*" = ["E501", "S603", "S607"]
+"app/compliance/*" = ["E501"]  # queries and sentences that read better in one piece
+"app/reporting/*" = ["E501"]
+"app/api/compliance.py" = ["E501"]
+"app/api/deps.py" = ["E501"]
+"app/siem/detector.py" = ["E501"]
+"app/services/roles.py" = ["E501"]
+"app/services/audit.py" = ["E501"]
+"app/services/users.py" = ["E501"]
 "app/siem/parsers/*" = ["E501"]  # log patterns and sample lines
 
 [tool.mypy]

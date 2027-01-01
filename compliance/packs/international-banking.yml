@@ -1,0 +1,65 @@
+id: international-banking
+title: International banking
+version: "2027.1"
+jurisdictions: [EU, UK, US, SG, IN]
+asks:
+  - In which countries do you have branches, or customers under their rules?
+  - Are you a service provider of a bank that has to follow these rules?
+instruments:
+  - id: dora
+    name: Digital Operational Resilience Act
+    edition: "Regulation (EU) 2022/2554"
+    issuer: European Union
+    url: https://eur-lex.europa.eu/eli/reg/2022/2554/oj
+    published: 2022-12-27
+    effective: 2025-01-17
+    authority: law
+    services: [Financial entities in the EU and critical providers]
+    checked: none
+    clauses:
+      - {id: "Article 10", title: Unusual activity is detected, force: mandatory, controls: [DET-01, LOG-01]}
+      - {id: "Article 11", title: The continuity of ICT is tested every year, force: mandatory, controls: [RES-02], conditions: {valid_days: 365}}
+      - {id: "Article 12", title: Backups and recovery are tested, force: mandatory, controls: [RES-01]}
+      - {id: "Article 17", title: Incidents are handled and recorded, force: mandatory, controls: [INC-01]}
+      - {id: "Article 19", title: Major incidents are reported in three steps, force: mandatory, controls: [INC-04],
+         note: "The times come from the delegated regulation. The first report is due 4 hours after the classification, and within 24 hours after the entity knew.",
+         duty: {recipient: Competent authority, clock: classified, severity: critical, stages: {initial: 4, intermediate: 76, final: 796}}, unconfirmed: [duty]}
+      - {id: "Article 28", title: Risks of ICT providers are managed, force: mandatory, controls: [SUP-01]}
+  - id: nis2
+    name: NIS 2 Directive
+    edition: "Directive (EU) 2022/2555"
+    issuer: European Union
+    url: https://eur-lex.europa.eu/eli/dir/2022/2555/oj
+    published: 2022-12-27
+    effective: 2024-10-18
+    authority: law
+    services: [Essential and important entities, as national law says]
+    checked: none
+    note: National law decides. Banks follow DORA first.
+    clauses:
+      - {id: "Article 23", title: "Significant incidents: a warning in 24 hours, a notification in 72 hours, a report in a month", force: mandatory, controls: [INC-04],
+         duty: {recipient: CSIRT or competent authority, clock: aware, severity: high, stages: {initial: 24, intermediate: 72, final: 792}}}
+  - {id: uk-resilience, name: UK rules for operational resilience, edition: "SS1/21 and PS21/3", issuer: PRA and FCA, url: "https://www.bankofengland.co.uk/prudential-regulation/publication/2021/march/operational-resilience-ss", authority: regulation, services: [Important business services], checked: none, clauses: [
+      {id: tolerances, title: Important services stay within their tolerances, force: mandatory, controls: [RES-02]}]}
+  - {id: glba, name: GLBA Safeguards Rule, edition: "16 CFR Part 314", issuer: United States Federal Trade Commission, url: "https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-314", authority: law, services: [Financial institutions under the FTC], checked: none, clauses: [
+      {id: "314.4(c)(8)", title: The activity of people is watched and logged, force: mandatory, controls: [LOG-01, DET-01]}]}
+  - {id: ffiec, name: FFIEC IT Examination Handbook, edition: Several booklets, issuer: FFIEC, url: "https://ithandbook.ffiec.gov/", authority: guidance, services: [Banks in the United States], checked: none, clauses: []}
+  - id: nydfs-500
+    name: NYDFS Cybersecurity Regulation
+    edition: "23 NYCRR Part 500, as amended in 2023"
+    issuer: New York State Department of Financial Services
+    url: https://www.dfs.ny.gov/industry_guidance/cybersecurity
+    authority: regulation
+    services: [Entities under NYDFS]
+    checked: none
+    clauses:
+      - {id: "500.6", title: "Audit trails for security events are kept for three years, and those for financial transactions for five", force: mandatory, controls: [LOG-05], conditions: {retention_days: 1095}}
+      - {id: "500.7", title: Rights are reviewed every year, force: mandatory, controls: [IAM-03], conditions: {valid_days: 365}}
+      - {id: "500.17(a)", title: Incidents are reported within 72 hours, force: mandatory, controls: [INC-04],
+         duty: {recipient: NYDFS, clock: aware, severity: high, stages: {initial: 72}}}
+  - {id: mas-trm, name: MAS Technology Risk Management Guidelines and notices, edition: "2021 and later notices", issuer: Monetary Authority of Singapore, url: "https://www.mas.gov.sg/regulation/guidelines/technology-risk-management-guidelines", authority: regulation, services: [Financial institutions in Singapore], checked: none, clauses: [
+      {id: notice, title: "Relevant incidents are reported within 1 hour, and the cause within 14 days", force: mandatory, controls: [INC-04], note: "From the notices on technology risk management.",
+       duty: {recipient: Monetary Authority of Singapore, clock: aware, severity: critical, stages: {initial: 1, final: 336}}, unconfirmed: [duty]}]}
+  - {id: rbi, name: RBI directions on IT governance and cyber security, edition: "2023 and later", issuer: Reserve Bank of India, url: "https://www.rbi.org.in/", authority: regulation, services: [Banks in India], checked: none, clauses: [
+      {id: report, title: Unusual incidents are reported within 2 to 6 hours, force: mandatory, controls: [INC-04], note: "Confirm the circular that applies.",
+       duty: {recipient: Reserve Bank of India, clock: aware, severity: high, stages: {initial: 6}}, unconfirmed: [duty]}]}

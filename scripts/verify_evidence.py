@@ -86,6 +86,12 @@ def is_signed(public: bytes, message: bytes, signature: bytes) -> bool:
         left[1] * right[2] - right[1] * left[2]) % P == 0  # fmt: skip
 
 
+def read_key(given: str) -> bytes:
+    """A key in base64, or a file that holds it."""
+    value = Path(given).read_text() if len(given) < 4000 and Path(given).is_file() else given
+    return base64.b64decode(value.strip(), validate=True)
+
+
 def check(path: Path, public: bytes) -> list[str]:
     """What is wrong. An empty list means that the package is as it was signed."""
     with zipfile.ZipFile(path) as package:
@@ -127,8 +133,7 @@ def main() -> int:
     parser.add_argument("--key", required=True, help="the public key in base64, or a file with it")
     options = parser.parse_args()
     try:
-        value = Path(options.key).read_text() if Path(options.key).is_file() else options.key
-        public = base64.b64decode(value.strip(), validate=True)
+        public = read_key(options.key)
         wrong = check(options.package, public)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
         print(f"This cannot be checked: {exc}", file=sys.stderr)

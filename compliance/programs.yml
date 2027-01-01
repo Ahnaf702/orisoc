@@ -1,0 +1,117 @@
+# What an audit of each domain tests at least. An audit takes the steps of its programs as its first papers.
+# population is a name of backend/app/compliance/populations.py. Without one, the evidence comes from elsewhere.
+programs:
+  - id: identity
+    title: Identity and privileged access
+    steps:
+      - {title: "People who joined, moved and left", procedure: "Compare the list of the personnel department with the changes of accounts. Look for the day, the approval and the rights.", population: accounts_changed, controls: [IAM-06]}
+      - {title: Accounts without use or owner, procedure: "List accounts without a sign-in for 90 days, and tokens without an owner.", population: accounts, controls: [IAM-02, KEY-01]}
+      - {title: Second factor and identity provider, procedure: "For each privileged account, look for the second factor. Try one sign-in without it.", population: accounts, controls: [IAM-01]}
+      - {title: Changes of roles and pairs of rights, procedure: Look for the approval of each change and for rights that do not belong together., population: roles_changed, controls: [IAM-05]}
+      - {title: Emergency access, procedure: "For each right for a time: does the ticket exist, was it needed, and did somebody look at what was done?", population: elevations, controls: [IAM-04]}
+      - {title: Privileged sessions, procedure: "Draw sessions of administrators, and compare what was done with a ticket.", population: sign_ins, controls: [IAM-04]}
+      - {title: Keys of programs, procedure: "Look for purpose, owner, end and last use of each.", population: tokens, controls: [KEY-01]}
+      - {title: Regular reviews, procedure: Repeat a few decisions of the last review., population: access_reviews, controls: [IAM-03]}
+  - id: platform
+    title: Platform administration
+    steps:
+      - {title: Changes of the configuration, procedure: Look for the ticket and the approval of each., population: settings_changed, controls: [CHG-02]}
+      - {title: Exceptions from policies, procedure: "Look for who approved it, until when, and what makes up for it.", population: control_exceptions, controls: [GOV-02]}
+      - {title: Access of the supplier and of the provider, procedure: "Look for the reason, the grant and what was done.", population: provider_visits, controls: [IAM-04, SUP-01]}
+      - {title: Operations that failed or were refused, procedure: Look for patterns that nobody explained., population: refused, controls: [LOG-08]}
+      - {title: Identities of services, procedure: "Look for an owner, the smallest rights and the last change of the key.", population: tokens, controls: [KEY-01]}
+      - {title: Changes of tenants and delegated rights, procedure: Look for the request of the customer., population: tenants_changed, controls: [IAM-05]}
+      - {title: Exports by administrators, procedure: "Look for the reason and the second person.", population: exports, controls: [PRV-02]}
+  - id: telemetry
+    title: Telemetry and data quality
+    steps:
+      - {title: Completeness of the sources, procedure: Compare the inventory of systems of the organization with the log sources. Count what arrived at a system and in OriSOC for one hour., population: log_sources, controls: [LOG-01]}
+      - {title: Missing numbers and silence, procedure: "For each open or closed problem: how long, why, and were events sent again?", population: source_problems, controls: [LOG-04]}
+      - {title: Clocks, procedure: Compare the time of a few events with a clock that is known to be right., population: log_sources, controls: [LOG-03]}
+      - {title: Reading and original records, procedure: "For a few events, compare each field with the original record.", population: log_sources, controls: [LOG-02]}
+      - {title: Duplicates and filters, procedure: "Look at each rule that drops or combines events, and who agreed.", population: routing_changed, controls: [LOG-04]}
+      - {title: Outages of the collection, procedure: "Take one outage, and compare what the source kept with what arrived later.", population: source_problems, controls: [LOG-04, RES-03]}
+  - id: storage
+    title: Storage and privacy
+    steps:
+      - {title: Retention, procedure: "For each source, compare the days of the obligation, of the setting, and the oldest event that can be found.", population: log_sources, controls: [LOG-05, PRV-01]}
+      - {title: Holds, procedure: "For each hold: order, scope, a count of events today, and the release by two people.", population: holds, controls: [EVD-01]}
+      - {title: Encryption and keys, procedure: "Look at the disk, the backups and the day of the last change of each key.", controls: [KEY-01]}
+      - {title: Copies that cannot be changed, procedure: "Read an archive back, compare its sum, and try to delete it.", population: archives, controls: [LOG-06]}
+      - {title: Restore, procedure: "Watch a restore on another computer, and compare numbers.", controls: [RES-01]}
+      - {title: Masking and sensitive fields, procedure: Look for card numbers and names in a sample of events., controls: [PAY-01]}
+      - {title: Requests of people about their data, procedure: "Look for the answer and its time.", controls: [PRV-03]}
+      - {title: Transfers and deletions, procedure: "For each export and deletion: reason, approval, place and proof.", population: exports, controls: [PRV-02, PRV-01]}
+  - id: soc
+    title: SOC operations
+    steps:
+      - {title: Handovers, procedure: "Look for open work that is missing in the handover, and for its acceptance.", population: handovers, controls: [INC-07]}
+      - {title: People on duty, procedure: Compare the roster with the sign-ins of each shift., population: sign_ins, controls: [INC-07]}
+      - {title: Quality of the triage, procedure: "Draw closed alerts and judge them again without looking at the first decision.", population: alerts_closed, controls: [LOG-07]}
+      - {title: Pauses and late steps, procedure: "For each pause: was there a reason, and who agreed?", population: case_pauses, controls: [INC-01]}
+      - {title: Escalations that did not happen, procedure: Look for serious alerts that waited too long without a message., population: alerts_serious, controls: [LOG-07]}
+      - {title: Quality of the closure, procedure: "Look for cause, evidence and result of each.", population: cases_closed, controls: [INC-02]}
+      - {title: Cases that were opened again, procedure: Ask why the first closure was wrong., population: cases_reopened, controls: [INC-02]}
+  - id: detection
+    title: Detection and hunting
+    steps:
+      - {title: Origin and review of rules, procedure: "For each change: reason, test, trial and the second person.", population: rules_changed, controls: [CHG-01]}
+      - {title: Rules that are off and exceptions, procedure: "Look for reason, owner and end of each.", population: rules_off, controls: [DET-01, DET-03]}
+      - {title: Attacks that were missed, procedure: "Run a harmless attack that should raise an alert, and look whether it does.", controls: [DET-01]}
+      - {title: Dependencies of the coverage, procedure: "For a few techniques: which source, which field, and when did the rule run last?", controls: [DET-02]}
+      - {title: Hunts, procedure: "Look for question, searches, results and what became of them.", population: notebooks, controls: [DET-02]}
+  - id: incidents
+    title: Incident response and forensics
+    steps:
+      - {title: Times of the declaration, procedure: Compare the first event with the time at which the incident was declared., population: cases_serious, controls: [INC-01]}
+      - {title: Custody of evidence, procedure: "Follow one piece of evidence from its collection to today, and count its sum again.", population: custody, controls: [EVD-02]}
+      - {title: Decisions and containment, procedure: "For each action: who asked, who approved, and what happened.", population: live_actions, controls: [AUT-01]}
+      - {title: Messages to authorities, procedure: "For each duty: the clock, the decision, the receipt.", population: duties, controls: [INC-04]}
+      - {title: Lessons, procedure: "Look for the meeting, the actions and whether they were done.", population: cases_serious, controls: [INC-05]}
+  - id: automation
+    title: Automation
+    steps:
+      - {title: Protected targets and two people, procedure: "Ask for an action against a protected system, and try to approve it yourself.", population: live_actions, controls: [AUT-01]}
+      - {title: Simulation and reality, procedure: Compare the mode of each action with what the other system shows., population: actions, controls: [AUT-01]}
+      - {title: Repetition and way back, procedure: "Send the same trigger and the same answer twice. Undo one action and look at the result.", population: playbook_runs, controls: [AUT-01]}
+      - {title: Emergency stop, procedure: Stop all playbooks and see whether anything goes on., population: playbook_runs, controls: [AUT-01]}
+  - id: banking
+    title: Banking applications
+    steps:
+      - {title: Core banking and treasury, procedure: "Draw changes of limits and master data, and look for the ticket.", population: payment_changes, controls: [PAY-03]}
+      - {title: ATM and payment switch, procedure: "Compare the numbers of a day with the records of the switch.", population: reconciliations, controls: [PAY-02]}
+      - {title: SWIFT, procedure: "Look at the attestation, the operators and messages outside of working hours.", population: payment_changes, controls: [PAY-04]}
+      - {title: Changes in databases, procedure: Look for the ticket of each direct change., population: payment_changes, controls: [PAY-03]}
+      - {title: Maker and checker, procedure: "For each alert about one person in both roles: the exception, or the consequence.", population: maker_checker, controls: [PAY-03]}
+      - {title: Suspicious transactions, procedure: "Only for auditors who may see them: time until the decision, and who knew.", population: referrals, controls: [PAY-05]}
+  - id: infrastructure
+    title: Infrastructure and resilience
+    steps:
+      - {title: "Health of network, endpoints, databases, cloud, containers and industrial systems", procedure: "For each kind, draw a system and look for its logs and its sensor.", population: assets, controls: [AST-01, LOG-01]}
+      - {title: Patches and configuration, procedure: Look for how long each serious vulnerability is open., population: vulnerabilities, controls: [VUL-01, CHG-04]}
+      - {title: "Backup, recovery and failover", procedure: "Watch an exercise, and write down time and loss.", controls: [RES-01, RES-02, RES-03]}
+      - {title: Capacity, procedure: Compare the forecast with the plan., controls: [OPS-03]}
+  - id: suppliers
+    title: Development and suppliers
+    steps:
+      - {title: Changes and emergency releases, procedure: "For each release: review, test, approval, and the later look at emergencies.", controls: [CHG-03]}
+      - {title: Parts and signatures, procedure: "Check the signature of the installed release, and compare its list of parts with known vulnerabilities.", controls: [DEV-01, DEV-02]}
+      - {title: Access and contracts of suppliers, procedure: "For each company: contract, report, access, and the plan for an end.", population: suppliers, controls: [SUP-01]}
+      - {title: Outages of suppliers, procedure: "Look for what happened, and whether the contract was kept.", controls: [SUP-01]}
+  - id: ai
+    title: AI operations
+    steps:
+      - {title: Approved models and prompts, procedure: "Compare the model that answers with the one that was approved.", population: ai_requests, controls: [AI-01]}
+      - {title: What leaves, procedure: "For a few requests: which class of data, which purpose, and what was replaced.", population: ai_requests, controls: [AI-02]}
+      - {title: Rights in the search, procedure: Ask as a person with few rights for something that he may not see., controls: [AI-02]}
+      - {title: Claims and hidden orders, procedure: "Run the questions of the evaluation, with orders hidden in log lines.", controls: [AI-04]}
+      - {title: Decisions of people, procedure: "For a few drafts: who decided, and what was changed?", population: ai_drafts, controls: [AI-03]}
+      - {title: Cost and outage, procedure: Turn the model off and see whether the SOC still works., population: ai_requests, controls: [AI-02]}
+  - id: audit-system
+    title: Integrity of the audit system
+    steps:
+      - {title: Monitoring that was turned off, procedure: "Look for each time, and who was told.", population: protection_changed, controls: [LOG-08, OPS-01]}
+      - {title: Changed evidence and reports, procedure: "Run scripts/verify_audit_log.py and scripts/verify_evidence.py on your own computer.", population: checkpoints, controls: [LOG-08, EVD-02]}
+      - {title: What readers of the audit did, procedure: Look at who read and downloaded what., population: report_access, controls: [LOG-08]}
+      - {title: Attempts to delete, procedure: "Look for refused deletions, and ask who tried.", population: refused, controls: [LOG-08]}
+      - {title: Receipt by somebody independent, procedure: Compare the checkpoints here with those at the independent receiver., population: checkpoints, controls: [LOG-08]}

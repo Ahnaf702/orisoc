@@ -8,7 +8,7 @@ from app.api.deps import Context, require
 from app.core.errors import NotFoundError
 from app.core.tenants import Tenant, TenantInput, TenantUpdate
 from app.services.audit import AuditPage
-from app.services.roles import CustomRole, RoleInfo, RoleInput
+from app.services.roles import TEMPLATES, CustomRole, RoleInfo, RoleInput
 from app.services.sign_in import ApiToken, AuthPolicy, AuthPolicyInput, TokenInput
 from app.services.users import User, UserCreate, UserUpdate
 
@@ -41,6 +41,13 @@ def update_user(context: UserChange, user_id: UUID, data: UserUpdate) -> User:
 @router.get("/roles")
 def list_roles(context: UserAdmin) -> list[RoleInfo]:
     return context.services.roles.all()
+
+
+@router.get("/roles/templates")
+def role_templates(context: UserAdmin) -> list[dict[str, Any]]:
+    """Ready sets of rights to begin a role with. They are copied, so a later change is yours."""
+    return [{"name": name, "description": text, "permissions": sorted(rights)}
+            for name, (text, rights) in TEMPLATES.items()]  # fmt: skip
 
 
 @router.put("/roles/{name}")

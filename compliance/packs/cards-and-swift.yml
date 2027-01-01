@@ -1,0 +1,86 @@
+id: cards-and-swift
+title: Card payments and financial messaging
+version: "2027.1"
+jurisdictions: ["*"]
+asks:
+  - Which systems store, process or send card data, or can affect its security?
+  - Which architecture type does your SWIFT environment have?
+instruments:
+  - id: pci-dss-401
+    name: PCI DSS
+    edition: "4.0.1"
+    issuer: PCI Security Standards Council
+    url: https://www.pcisecuritystandards.org/document_library/
+    published: 2024-06-01
+    supersedes: "4.0"
+    authority: contract
+    services: [Systems with card data]
+    checked: secondary
+    checked_at: 2027-01-01
+    licensed: true
+    note: The council asked for comments in June and July 2026. There is no date for the next version.
+    clauses:
+      - {id: "3.3.1", title: Sensitive authentication data is not kept after the authorization, force: mandatory, controls: [PAY-01]}
+      - {id: "3.4.1", title: The card number is masked when it is shown, force: mandatory, controls: [PAY-01]}
+      - {id: "7.2.4", title: Accounts and their rights are reviewed every six months, force: mandatory, controls: [IAM-03], conditions: {valid_days: 184}}
+      - {id: "8.2.6", title: Accounts that nobody uses are turned off within 90 days, force: mandatory, controls: [IAM-02], conditions: {idle_days: 90}}
+      - {id: "8.3.4", title: Accounts are locked after repeated failed sign-ins, force: mandatory, controls: [IAM-07]}
+      - {id: "8.4.2", title: All access to card data uses more than one factor, force: mandatory, controls: [IAM-01]}
+      - {id: "10.2.1", title: Audit logs are on for all parts with card data, force: mandatory, controls: [LOG-01, LOG-02]}
+      - {id: "10.3.3", title: Audit logs are copied at once to a place where they are hard to change, force: mandatory, controls: [LOG-08]}
+      - {id: "10.4.1", title: Security events are looked at every day, force: mandatory, controls: [LOG-07], conditions: {review_hours: 24}}
+      - {id: "10.5.1", title: "Audit logs are kept for 12 months, and three of them at hand", force: mandatory, controls: [LOG-05], conditions: {retention_days: 365}}
+      - {id: "10.6.1", title: Clocks are synchronized, force: mandatory, controls: [LOG-03]}
+      - {id: "10.7.2", title: Somebody hears of it when a security system fails, force: mandatory, controls: [OPS-01, LOG-04]}
+      - {id: "11.3.1", title: Vulnerabilities inside are looked for every three months, force: mandatory, controls: [VUL-01]}
+      - {id: "11.4.2", title: Penetration is tested every year, force: mandatory, controls: [VUL-02], conditions: {valid_days: 365}}
+      - {id: "12.8.4", title: The state of service providers is checked every year, force: mandatory, controls: [SUP-01], conditions: {valid_days: 365}}
+      - {id: "12.10.2", title: The plan for incidents is looked at and tested every year, force: mandatory, controls: [INC-06], conditions: {valid_days: 365}}
+      - {id: "12.10.5", title: Alerts of the monitoring are part of the plan for incidents, force: mandatory, controls: [INC-01]}
+  - id: pci-pin
+    name: PCI PIN Security
+    edition: Present edition to be confirmed
+    issuer: PCI Security Standards Council
+    url: https://www.pcisecuritystandards.org/document_library/
+    authority: contract
+    services: [ATM, PIN entry]
+    checked: none
+    licensed: true
+    clauses: []
+  - id: swift-cscf-2026
+    name: SWIFT Customer Security Controls Framework
+    edition: v2026
+    issuer: Swift
+    url: https://www.swift.com/myswift/customer-security-programme-csp
+    published: 2025-07-01
+    transition: Attestations until 31 December 2026 use this edition.
+    authority: contract
+    services: [SWIFT environment]
+    checked: secondary
+    checked_at: 2027-01-01
+    licensed: true
+    clauses: []
+  - id: swift-cscf-2027
+    name: SWIFT Customer Security Controls Framework
+    edition: v2027
+    issuer: Swift
+    url: https://www.swift.com/myswift/customer-security-programme-csp
+    published: 2026-07-10
+    supersedes: v2026
+    transition: "For attestations from July to December 2027. Vaults for secrets and keys come into scope."
+    authority: contract
+    services: [SWIFT environment]
+    checked: secondary
+    checked_at: 2027-01-01
+    licensed: true
+    clauses:
+      - {id: "1.2", title: Accounts of operating systems with many rights are limited, force: mandatory, controls: [IAM-04]}
+      - {id: "2.2", title: Security updates are installed in time, force: mandatory, controls: [VUL-01]}
+      - {id: "2.4", title: The flow of data to and from the back office is protected, force: mandatory, controls: [PAY-04]}
+      - {id: "4.2", title: More than one factor is needed, force: mandatory, controls: [IAM-01]}
+      - {id: "5.1", title: Access is logical and as small as possible, force: mandatory, controls: [IAM-03, IAM-05]}
+      - {id: "6.2", title: The software keeps its integrity, force: mandatory, controls: [PAY-04]}
+      - {id: "6.3", title: The database keeps its integrity, force: mandatory, controls: [PAY-04]}
+      - {id: "6.4", title: Events are logged and watched, force: mandatory, controls: [LOG-01, LOG-07, DET-01]}
+      - {id: "7.1", title: There is a plan for incidents, force: mandatory, controls: [INC-06]}
+      - {id: "7.2", title: People are trained, force: mandatory, controls: [GOV-04]}

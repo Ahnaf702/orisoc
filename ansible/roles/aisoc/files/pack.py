@@ -14,7 +14,8 @@ import tempfile
 from pathlib import Path
 
 # Documents are not part of it: a changed text would otherwise restart every service.
-PARTS = ("backend", "clickhouse", "postgres", "rules", "normalizers", "integrations", "frontend",
+PARTS = ("backend", "clickhouse", "postgres", "rules", "normalizers", "integrations", "compliance", "reporting",
+         "playbooks", "frontend",
          "scripts", "monitoring", "high-availability", "docker-compose.cluster.yml",
          "docker-compose.yml", "docker-compose.tls.yml", "docker-compose.cold-s3.yml",
          "docker-compose.cold-local.yml", "docker-compose.remote.yml",

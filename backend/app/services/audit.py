@@ -1,10 +1,19 @@
-"""Audit records of who did what. The application can add to the log but not change it."""
+"""Audit records of who did what. The application can add to the log but not change it.
 
+Each process gives its records a number, so that one that never arrived shows: see
+app/compliance/seal.py. A record that the database did not take is kept and written with the next one.
+"""
+
+import itertools
 import json
 import logging
-from datetime import datetime
+import socket
+import threading
+from collections import deque
+from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel
 
@@ -15,6 +24,43 @@ from app.core.logging import request_id_var
 logger = logging.getLogger("audit")
 
 Outcome = Literal["success", "denied", "failure"]
+# One sequence for each database that this process writes to.
+WRITER = f"{socket.gethostname()[:40]}-{uuid4().hex[:12]}"
+_numbers: dict[str, Callable[[], int]] = {}
+_waiting: dict[str, deque[dict[str, Any]]] = {}
+_lock = threading.Lock()
+# Never written down, whatever somebody passes on.
+SECRET = (
+    "password",
+    "secret",
+    "token",
+    "code",
+    "private_key",
+    "authorization",
+    "cookie",
+    "pin",
+    "cvv",
+)
+
+
+def _clean(value: Any, name: str = "") -> Any:
+    if isinstance(value, dict):
+        return {k: _clean(v, str(k).lower()) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clean(v, name) for v in value]
+    if (
+        isinstance(value, str)
+        and value
+        and any(name == s or name.endswith(f"_{s}") for s in SECRET)
+    ):
+        return "***"
+    return value
+
+
+def next_number(table: str) -> int:
+    if table not in _numbers:
+        _numbers[table] = itertools.count(1).__next__
+    return _numbers[table]()
 
 
 class AuditEntry(BaseModel):
@@ -53,17 +99,35 @@ class AuditService:
         resource: str = "",
         ip: str = "",
         details: dict[str, Any] | None = None,
+        session: str = "",
+        reason: str = "",
+        policy: str = "",
     ) -> None:
+        with _lock:
+            number = next_number(self.table)
         entry = {
             "actor_id": actor_id, "actor_email": actor_email, "actor_role": actor_role,
             "action": action, "resource": resource, "outcome": outcome, "ip": ip,
-            "request_id": request_id_var.get(), "details": json.dumps(details or {}, default=str),
+            "request_id": request_id_var.get(), "details": json.dumps(_clean(details or {}), default=str),
+            "happened_at": datetime.now(UTC), "writer": WRITER, "number": number, "session": session, "reason": reason,
+            "policy": policy,
         }  # fmt: skip
+        with _lock:
+            queue = _waiting.setdefault(self.table, deque(maxlen=10_000))
+            batch = [*queue, entry]
+            queue.clear()
         try:
-            self.db.insert(self.table, [list(entry.values())], list(entry), batch_small_writes=True)
+            self.db.insert(
+                self.table, [list(e.values()) for e in batch], list(entry), batch_small_writes=True
+            )
         except AppError:
-            # The action already happened, so keep the full record in the application log.
-            logger.error("audit_write_failed", extra={"audit": entry})
+            # The action already happened. The record waits for the next one, and the application log has it too.
+            with _lock:
+                _waiting[self.table].extend(batch)
+            logger.error(
+                "audit_write_failed",
+                extra={"audit": {k: str(v) for k, v in entry.items()}, "waiting": len(batch)},
+            )
 
     def count_recent(
         self, action: str, seconds: int, *, actor_email: str, outcome: Outcome | None = None,
