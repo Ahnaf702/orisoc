@@ -22,14 +22,19 @@ from typing import Any
 import psycopg
 
 from app.ai.gateway import clean_up
+from app.compliance.setup import build_compliance
 from app.core.clickhouse import Database
 from app.core.config import IntelSettings
 from app.core.errors import AppError, DatabaseUnavailableError
 from app.core.logging import configure_logging
 from app.core.postgres import Postgres, connect, open_pool
 from app.core.tenants import DEFAULT, TenantService, scoped
+from app.reporting.setup import scheduler
 from app.services.access import AccessService
 from app.services.credentials import CredentialService
+from app.services.jobs import JobService
+from app.services.signing import SigningService
+from app.services.users import people_of
 from app.siem.alerts import Alert, AlertService
 from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
@@ -41,6 +46,7 @@ from app.siem.delivery import DeliveryService
 from app.siem.desks import DeskService
 from app.siem.drift import DriftService
 from app.siem.engine import Engine
+from app.siem.health import HealthService
 from app.siem.holds import HoldService
 from app.siem.intel import IntelError, IntelService
 from app.siem.lists import ListService
@@ -54,6 +60,7 @@ from app.siem.response import ResponseService
 from app.siem.retro import match_history
 from app.siem.self_watch import watch
 from app.siem.service_levels import ServiceLevelService
+from app.siem.sources import SourceService
 from app.siem.travel import TravelService
 from app.siem.usage import UsageService
 from app.siem.vulnerabilities import VulnerabilityService
@@ -122,6 +129,19 @@ class Worker:
         self._usage_at = 0.0
         self.holds = HoldService(pg, db, LogSearchService(db))
         self._cve_at = self._complete_at = self._holds_at = 0.0
+        credentials = CredentialService(pg, settings.credentials_key)
+        governed = build_compliance(
+            pg, db, sources=SourceService(db, pg.tenant), quality=self.quality, health=HealthService(pg, db, settings, self.quality),
+            service_levels=self.service_levels, response=response, drift=self.drift,
+            usage=self.usage, people=lambda: people_of(db, pg.tenant), signing=SigningService(pg, credentials),
+            credentials=credentials, delivery=self.delivery,
+        )  # fmt: skip
+        self.compliance, self.duties, self.seal = (
+            governed.compliance,
+            governed.duties,
+            governed.seal,
+        )
+        self.report_schedules = scheduler(settings, pg, db)
         self.proposals = ProposalService(pg, db, self.engine, self.engine.alerts)
         self._trial_at = self._quality_at = self._hourly_at = self._sync_at = self._retro_at = (
             self._clean_at
@@ -170,6 +190,7 @@ class Worker:
             self._retro_at = now
             self._try("retro_match", lambda: self._follow_up(match_history(self.db)))
         self._try("reports", self.reports.run_due)
+        self._try("report_schedules", self.report_schedules.run_due)
         s = self.settings
         if (
             self.pg.tenant == DEFAULT
@@ -179,7 +200,13 @@ class Worker:
             self._cve_at = now
             self._try("vulnerability_lists", self.vulnerabilities.refresh)
         self._try("escalation", self._escalate)
+        self._try("old_jobs", JobService(self.pg).clean)
+        self._try("playbook_starts", self.playbooks.on_time)
         self._try("playbook_steps", self.playbooks.tick)
+        self._try("audit_checkpoint", self.seal.make)
+        self._try("audit_copy", self.seal.send)
+        self._try("controls", self.compliance.tick)
+        self._try("duties", self.duties.follow)
         self._try("service_desks", self.desks.sync)
         self._try("late_cases", self.service_levels.tell_overdue)
         self._try("self_watch", lambda: self._follow_up(watch(self.db, self.engine.alerts)))

@@ -25,8 +25,7 @@ Locked out? Create another administrator on the server:
 sudo orisoc run --rm -it backend python -m app.cli.create_admin you@company.example "Your Name"
 ```
 
-There is no single sign-on and no second factor. Restrict who can reach the web app with
-`orisoc_web_networks`, or put a proxy with single sign-on in front of it.
+Anybody who can reach the page can try passwords. Restrict that with `orisoc_web_networks`, and ask for a [second factor](#sign-in).
 
 ## Sign-in
 
@@ -87,17 +86,15 @@ two factors. An administrator can remove the keys of somebody who lost a device.
 
 ## Roles
 
-Admin, Roles shows the three built-in roles, and roles of your own. Useful examples:
+![A new role from a template](images/roles.png)
 
-| Role | Permissions |
-|---|---|
-| Approver | The rights of an analyst and `response:approve` |
-| Auditor | `soc:read`, `reports:read`, `audit:read` |
-| Rule author | `logs:read`, `alerts:read`, `detections:read`, `detections:write` |
-| Script that opens tickets | `alerts:read` |
-| Data protection officer | `ai:manage`, `audit:read` |
+**Admin → Roles** shows the built-in roles `viewer`, `analyst`, `admin` and `auditor`, and roles of your own. **New role** begins with one of 17 templates: administrators of the platform and of a tenant, manager, analysts of level 1 to 3, hunter, rule author,
+responder, approver, auditor, compliance officer and approver, fraud team, management, customer, and programs. Change the rights, and save it under your name for it.
 
-You cannot create a role with more rights than your own.
+- You cannot give more rights than you have.
+- The [access matrix](ACCESS_MATRIX.md) shows every right of every role, what limits it further, and the test that proves it.
+- Some rights do not go together in one person, such as writing rules and approving them. OriSOC refuses the own approval in any case, and the control IAM-05 counts such people.
+- Programs get a [token](#sign-in) and no role. A token can never approve, manage people or read referrals.
 
 ## Tenants
 
@@ -199,6 +196,10 @@ It asks language models, archives, service desks, Fleet and the directory. Needs
 
 **People of the provider.** An administrator of the first tenant can open every tenant. A tenant can change that: **Ask for a grant each time**. From then on, a visit needs a grant with a reason and an end, given by somebody of the tenant.
 
+## New sources
+
+**New sources** leads a source from a sample to its use, and back: see [Onboard a log source](LOG_SOURCE_ONBOARDING.md#with-the-guided-way).
+
 ## Log sources
 
 The page shows the state of each source, the events of the last 24 hours, and how many could not be
@@ -255,9 +256,11 @@ example by requesting `https://siem.company.example/`.
 
 ## Audit log
 
-Under Admin: sign-ins, denied access, questions, exports, opened events, look-ups, response actions, and
+**Admin → Audit log**: sign-ins, denied access, questions, exports, opened events, look-ups, response actions, reports and who opened them, questions by MCP, and
 every change to alerts, cases, assets, rules, sources, inputs, users, roles and tenants. It is kept for 365 days. The application can add
-records but not change them.
+records but not change them, and it writes no password, key or whole question to a model there.
+
+Every few minutes it is [sealed](AUDITOR_GUIDE.md#an-independent-copy-of-the-audit-log). Send the copy to a computer that other people run. Without it, the seal protects against mistakes and not against administrators.
 
 ## Regular tasks
 
@@ -266,4 +269,5 @@ records but not change them.
 | Day | Look at silent sources, failing inputs and rules, and actions that wait for approval |
 | Week | Check that the backup ran: `systemctl status orisoc-backup` |
 | Month | `sudo apt upgrade`, and [upgrade](UPGRADING.md) OriSOC. Review accounts. |
+| Month | **Evidence → Changed settings**: what differs from the settings that somebody accepted? It shows the version of OriSOC too. |
 | Three months | Look at the log of AI requests, if a hosted model is used. Restore a backup on a test machine. Review the rules with the analysts. |

@@ -1,7 +1,7 @@
 # Guide for analysts
 
-All times are in UTC. Times that you type in the period fields are UTC too. The button at the top right
-switches between the dark and the light look.
+All times are in UTC. Times that you type in the period fields are UTC too. **Dark theme** at the bottom of the menu
+changes the colors, and is remembered on this computer.
 
 | Page | Answers |
 |---|---|
@@ -20,7 +20,9 @@ switches between the dark and the light look.
 | Threat intelligence | Is this value known? |
 | Response | What was done, and what waits for approval? |
 | Assets | What do we have, how important is it, what is wrong with it? |
-| Reports | What do I show to others? |
+| [Boards](#boards-and-notebooks) | What do I want to see each morning? |
+| [Playbooks](#playbooks) | What does the team do about this kind of alert? |
+| [Reporting](#report) | What do I show to others? |
 
 ## Start of a shift
 
@@ -117,6 +119,7 @@ or build a search from fields. Then look at the same events in different ways:
 | Similar events | Groups by the pattern of their text, unusual ones first |
 | One subject | Everything about one account, computer, address or indicator, as an analysis |
 | Text of a report | The indicators in a pasted text, and whether you have seen them |
+| Long time | Counts the matches of each day over months. It goes on when you leave the page, and can be stopped. |
 
 The [threat hunting guide](THREAT_HUNTING_GUIDE.md) has a method and five hunts to begin with. Your last 200 searches are under Recent. Save the good ones, and share them with your colleagues.
 
@@ -138,6 +141,9 @@ protocols that do not belong there, and who talks to whom. Select an address to 
 Under **Threat intelligence**, or with Look up next to a value in an event. You see your own indicator
 lists, and OpenCTI and VirusTotal if they are set up. Addresses and names inside your network are never
 sent out.
+
+**What is known about a value** asks nobody outside and says for each source how it stands: found, no record, too old, denied, limit reached, not reachable, or not sent. When sources contradict each other, all of them are shown.
+**None of these answers means that a value is harmless.**
 
 A result is one opinion. An address that is harmless today can have been bad last week, and shared hosting
 serves both.
@@ -165,7 +171,29 @@ alert stays. Without a model, fixed rules write the draft.
 
 ## Boards and notebooks
 
-**Boards** show searches that your team looks at every day: one number, a course over time, or the most frequent values. Everybody sees the figures with their own rights.
+![The board of an analyst](images/board-analyst.png)
+
+**Boards → New board** begins empty or with one of seven templates: analyst, manager, management, compliance, platform, banking, and customers of a provider. The board is yours, and only you see it until you share it.
+
+| To | Do |
+|---|---|
+| Change it | **Change**. Drag a widget at its handle, or choose the handle and use the arrow keys. With Shift they change the size. **Settings**, **Copy** and **Remove** are on each widget. |
+| Go back a step | **Undo**, **Redo**. What you did is kept as a draft, also when you close the page. |
+| Keep it | **Save**. Each save is a version, and **Versions** goes back to one. |
+| Look at one time everywhere | Choose the time at the top, or drag over a chart. **Hold this time** stops it from moving on. |
+| Filter | The field at the top narrows all widgets that read logs. Each widget can have a search of its own too. |
+| See the events behind it | Select a value or **Open the search** |
+| Share | **Share** with a person, `role:analyst` or `everyone`, apart for looking, changing, sharing and taking out. For everyone, a second person approves. |
+| Begin with it | **Begin with it** in the list |
+| Show it on a wall | **Wall view** |
+| Take it elsewhere | **Take it out** makes a file with the questions and without any data. **Take in a file** reads one. |
+
+There are 14 kinds of widgets: one metric, a course over time, stacked columns, a table, the most frequent values, hours and days, connections, countries, ATT&CK, the case queue, times of service levels, health of sources, customers, and text. Countries come from your
+own list of networks. Nothing is asked outside.
+
+**A board gives no right to data.** Everybody sees what the own rights allow. A board of an administrator shows a viewer nothing that the viewer could not see anyway.
+
+Boards of version 0.6 are there as copies, and as they were under **Search boards of 0.6**.
 
 **Notebooks** keep a hunt: the question, the period, notes, searches with their results, and a conclusion. Each result has its time, its person and a sum. **Run again** replaces it. Others can
 repeat what you did.
@@ -188,9 +216,9 @@ Searches also understand expressions: `command_line=~"(?i)-enc\\s"`. They use RE
 
 ## Playbooks
 
-A playbook is a plan with steps: an action, a question to a person, a branch, a wait, a note, or a report from another system. **Playbooks** lists them with their runs.
+A playbook is a plan with steps: an action, a question to a person, a branch, a wait, a note, and more. **Playbooks** lists them with their runs, and twelve ready ones in the library. The [playbook guide](PLAYBOOK_GUIDE.md) explains how to write one.
 
-- Somebody writes one, and **another person** puts it into use. A change makes it a draft again.
+- Questions for you stand in the run, and in the case. Nothing goes on without the answer, or the way for no answer.
 - Actions follow the same rules as always: simulation unless set up otherwise, and a second person for a real one.
 - **Stop and undo** asks to take back what this run did.
 - **Stop all playbooks** holds everything, until somebody turns it on again.
@@ -212,9 +240,9 @@ when it does not understand.
 
 ## Report
 
-**Reports** shows a period: number of alerts, response times, false positives, rules, hosts, users and
-techniques. Create a report as PDF and CSV from it, or let one be made every day,
-week or month. The kinds are in the [incident response guide](INCIDENT_RESPONSE_GUIDE.md#reports). Response times count from the moment the alert
+**Reporting** has 168 reports for 20 kinds of readers, in English and Bengali, for a shift, a day, a month or one case. Choose one, look at it, make it. Another person reviews and approves it. See the [reporting guide](REPORTING_GUIDE.md).
+
+**Quick reports** is the older page: one period with its alerts, response times, rules, hosts and users, and its PDF and CSV. Response times count from the moment the alert
 was raised to the first change of its status.
 
 ## What your role allows

@@ -4,16 +4,19 @@ from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Header, Request
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import Context, ServicesDep, require
-from app.core.errors import AppError, BadRequestError
+from app.core.errors import AppError, BadRequestError, NotFoundError
 from app.services.store import Change, Record, RecordName
 from app.siem.alerts import AlertUpdate
 from app.siem.casework import Roster, TaskInput, TaskUpdate
 from app.siem.desks import Desk
 from app.siem.endpoints import QUESTIONS, AskInput, EndpointConnection
+from app.siem.playbook_library import DryRun, Example, dry_run
+from app.siem.playbook_library import load as load_library
 from app.siem.playbooks import Playbook, Run
 
 router = APIRouter(tags=["work"])
@@ -60,6 +63,64 @@ def update_playbook(context: Requester, record_id: UUID, data: PlaybookInput) ->
 def delete_playbook(context: Approver, record_id: UUID) -> None:
     context.audit("playbook.delete", resource=context.services.playbooks.store.delete(
         record_id, context.user.email))  # fmt: skip
+
+
+@router.get("/playbooks/library")
+def playbook_library(context: ResponseReader) -> list[dict[str, Any]]:
+    """Ready playbooks with their examples. Each of them was followed with its examples in a test."""
+    known = {r.name.lower(): str(r.id) for r in context.services.playbooks.store.all()}
+    return [
+        {**item.model_dump(mode="json"), "installed": known.get(item.title.lower())}
+        for item in load_library().values()
+    ]
+
+
+@router.post("/playbooks/library/{name}", status_code=201)
+def take_playbook(context: Requester, name: str) -> Record[Playbook]:
+    """A copy as a draft. A second person puts it into use, and its actions are simulations."""
+    item = load_library().get(name)
+    if item is None:
+        raise NotFoundError("There is no ready playbook with this name.")
+    made = context.services.playbooks.save(item.title, item.playbook, context.user.email)
+    context.audit("playbook.create", resource=item.title, library=name)
+    return made
+
+
+class DryRunInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    playbook: Playbook
+    example: Example
+
+
+@router.post("/playbooks/dry-run")
+def try_playbook(context: ResponseReader, data: DryRunInput) -> DryRun:
+    """Where the playbook goes with these values and answers. Nothing is done."""
+    return dry_run(data.playbook, data.example)
+
+
+@router.get("/playbooks/{record_id}/webhook")
+def playbook_webhook(context: Approver, record_id: UUID) -> dict[str, Any]:
+    """How an outside system starts this playbook. The key signs, and is never sent."""
+    service = context.services.playbooks
+    found = service.store.get(record_id)
+    context.audit("playbook.webhook_key", resource=found.name)
+    return {"url": f"{context.services.settings.public_url.rstrip('/')}/api/v1/hooks/playbooks/{context.tenant}/{record_id}", "values": found.data.trigger.webhook,
+            "key": service.hook_key(record_id), "signature": "hex(HMAC-SHA256(key, timestamp + '.' + body))",
+            "headers": ["X-OriSOC-Timestamp", "X-OriSOC-Signature"]}  # fmt: skip
+
+
+@router.post("/hooks/playbooks/{tenant}/{record_id}", status_code=202)
+async def playbook_hook(request: Request, control: ServicesDep, tenant: str, record_id: UUID, x_orisoc_timestamp: Annotated[str, Header(max_length=20)],
+                        x_orisoc_signature: Annotated[str, Header(max_length=128)]) -> dict[str, Any]:  # fmt: skip
+    """Without a session: the signature says who it is, and it is good for five minutes and once."""
+    body = await request.body()
+    if len(body) > 20_000:
+        raise BadRequestError("The content is too large.")
+    services = await run_in_threadpool(control.platform.services, tenant)
+    found: dict[str, Any] = await run_in_threadpool(
+        services.playbooks.on_hook, record_id, body, x_orisoc_timestamp, x_orisoc_signature
+    )
+    return found
 
 
 @router.get("/playbooks/{record_id}/history")

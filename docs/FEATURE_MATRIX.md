@@ -1,7 +1,7 @@
 # Feature matrix
 
-What works, what works partly, and what is planned. Version 0.6.0. The [capability matrix](CAPABILITY_MATRIX.md) is the complete
-record, with the evidence for each of its 253 entries. This page is the short form. How this differs from the version before is in the
+What works, what works partly, and what is planned. Version 0.7.0. The [capability matrix](CAPABILITY_MATRIX.md) is the complete
+record, with the evidence for each of its 303 entries. This page is the short form. How this differs from the version before is in the
 [implementation inventory](IMPLEMENTATION_INVENTORY.md), and what was run in the [test report](TEST_REPORT.md).
 
 | Status | Meaning |
@@ -11,6 +11,23 @@ record, with the evidence for each of its 253 entries. This page is the short fo
 | **Planned** | Not built |
 
 "Simulated" means that a stand-in written for the tests answered, and not the real product.
+
+## New in 0.7.0
+
+| Feature | Status | Remark |
+|---|---|---|
+| Obligations with decisions, versions and contradictions | Partial | 65 texts, of which 2 were read at their publisher. 37 have no clauses yet. **No bank has approved one.** |
+| 62 controls for all obligations, findings, exceptions | Implemented | 44 measured by OriSOC, 18 by people |
+| Duties to authorities, restricted referrals | Implemented | Nothing is ever sent |
+| Audits, samples, working papers, outside auditors | Implemented | Nobody has been audited with it. 13 of 75 steps have no list in OriSOC. |
+| Seal of the audit log and its checker | Implemented | The receiver ran on the same machine in our tests |
+| 168 reports, designer, schedules, seven formats, two languages | Implemented | 10 are filled in part. The Bengali words were not reviewed by a native speaker. |
+| Sentences of a model in reports | Implemented | **Simulated model only** |
+| Boards with 14 kinds of widgets | Implemented | |
+| Playbooks with a visual editor, twelve ready ones | Implemented | Actions against simulated systems only |
+| MCP client and server | Implemented | The official library is real. **No provider was connected.** OAuth is not built. |
+| Guided sources, templates for roles, contract of the API, long searches | Implemented | |
+| Libraries for other languages made from the contract | Planned | The commands are documented and were not tried |
 
 ## New in 0.6.0
 
@@ -22,7 +39,7 @@ record, with the evidence for each of its 253 entries. This page is the short fo
 | Holds, chain of custody, signed packages, archives with a lock | Implemented | SeaweedFS is real. WebHDFS was simulated. |
 | Tests of controls, starts for SOC 2, role for auditors | Implemented | Nobody has been audited with it |
 | Approval, limits and budgets for language models, eight workflows | Implemented | No real model was graded |
-| Playbooks, tasks, duty, handovers | Implemented | |
+| Playbooks, tasks, duty, handovers | Implemented | Extended in 0.7.0 |
 | Jira, ServiceNow, Fleet | Implemented | **Simulators only.** Off until you turn them on. |
 | Boards, notebooks, joins, lists, impossible travel, sharing | Implemented | |
 | Use and forecast | Partial | The forecast is for storage only |

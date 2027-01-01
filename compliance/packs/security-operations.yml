@@ -1,0 +1,64 @@
+id: security-operations
+title: Security operations
+version: "2027.1"
+jurisdictions: ["*"]
+asks:
+  - Which systems of the benchmarks do you use?
+instruments:
+  - id: nist-csf
+    name: NIST Cybersecurity Framework
+    edition: "2.0"
+    issuer: NIST
+    url: https://www.nist.gov/cyberframework
+    published: 2024-02-26
+    authority: standard
+    services: [All]
+    checked: none
+    clauses:
+      - {id: GV.OV-01, title: The results of the strategy are looked at, force: recommended, controls: [GOV-03]}
+      - {id: GV.SC-07, title: Risks of suppliers are watched, force: recommended, controls: [SUP-01]}
+      - {id: ID.AM-01, title: Hardware is known, force: recommended, controls: [AST-01]}
+      - {id: ID.RA-01, title: Vulnerabilities are found and written down, force: recommended, controls: [VUL-01]}
+      - {id: PR.AA-05, title: Rights are as small as possible and duties are separated, force: recommended, controls: [IAM-03, IAM-05]}
+      - {id: PR.DS-11, title: Backups are made and tested, force: recommended, controls: [RES-01]}
+      - {id: PR.PS-04, title: Logs are made and available, force: recommended, controls: [LOG-01, LOG-02]}
+      - {id: DE.CM-01, title: Networks are watched, force: recommended, controls: [DET-01]}
+      - {id: DE.CM-03, title: The activity of people is watched, force: recommended, controls: [DET-01]}
+      - {id: DE.AE-03, title: Information of several sources is joined, force: recommended, controls: [DET-01]}
+      - {id: DE.AE-07, title: Information about threats is used in the analysis, force: recommended, controls: [DET-04]}
+      - {id: RS.MA-01, title: The plan is carried out once an incident is declared, force: recommended, controls: [INC-01]}
+      - {id: RS.AN-06, title: What investigators do is recorded and its integrity is kept, force: recommended, controls: [EVD-02]}
+      - {id: RC.RP-03, title: The integrity of backups is checked before they are used, force: recommended, controls: [RES-01]}
+  - id: nist-800-53
+    name: NIST SP 800-53 and 800-53A
+    edition: "Revision 5"
+    issuer: NIST
+    url: https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
+    authority: standard
+    services: [Where a contract asks for it]
+    checked: none
+    clauses:
+      - {id: AU-2, title: It is decided which events are logged, force: recommended, controls: [LOG-01]}
+      - {id: AU-3, title: Records have the needed content, force: recommended, controls: [LOG-02]}
+      - {id: AU-5, title: Somebody hears of it when logging fails, force: recommended, controls: [LOG-04, OPS-01]}
+      - {id: AU-6, title: Records are looked at and analyzed, force: recommended, controls: [LOG-07]}
+      - {id: AU-8, title: Records have a right time, force: recommended, controls: [LOG-03]}
+      - {id: AU-9, title: Records are protected, force: recommended, controls: [LOG-08]}
+      - {id: AU-11, title: Records are kept, force: recommended, controls: [LOG-05]}
+      - {id: AC-2, title: Accounts are managed, force: recommended, controls: [IAM-02, IAM-06]}
+      - {id: AC-5, title: Duties are separated, force: recommended, controls: [IAM-05]}
+      - {id: CA-7, title: Controls are watched continuously, force: recommended, controls: [GOV-02]}
+      - {id: CM-3, title: Changes are controlled, force: recommended, controls: [CHG-01, CHG-02]}
+      - {id: CP-9, title: Backups are made, force: recommended, controls: [RES-01]}
+      - {id: IR-4, title: Incidents are handled, force: recommended, controls: [INC-01]}
+      - {id: RA-5, title: Vulnerabilities are looked for, force: recommended, controls: [VUL-01]}
+  - {id: cis-controls, name: CIS Controls, edition: "8.1", issuer: Center for Internet Security, url: "https://www.cisecurity.org/controls", authority: standard, services: [All], checked: none, licensed: true, clauses: [
+      {id: "5.3", title: Accounts that nobody uses are turned off after 45 days, force: recommended, controls: [IAM-02], conditions: {idle_days: 45}},
+      {id: "8.2", title: Audit logs are collected, force: recommended, controls: [LOG-01]},
+      {id: "8.4", title: Clocks are synchronized, force: recommended, controls: [LOG-03]},
+      {id: "8.10", title: Audit logs are kept for at least 90 days, force: recommended, controls: [LOG-05], conditions: {retention_days: 90}},
+      {id: "8.11", title: Audit logs are looked at every week or more often, force: recommended, controls: [LOG-07], conditions: {review_hours: 168}}]}
+  - {id: cis-benchmarks, name: CIS Benchmarks, edition: One for each product, issuer: Center for Internet Security, url: "https://www.cisecurity.org/cis-benchmarks", authority: guidance, services: [Configuration], checked: none, licensed: true, clauses: [
+      {id: hardening, title: Systems are configured as the benchmark says, force: recommended, controls: [CHG-04]}]}
+  - {id: mitre-attack, name: MITRE ATT&CK, edition: The one that the rules name, issuer: MITRE, url: "https://attack.mitre.org/", authority: guidance, services: [Detection], checked: none, clauses: [
+      {id: coverage, title: It is known which techniques can be detected with the logs of today, force: recommended, controls: [DET-02]}]}

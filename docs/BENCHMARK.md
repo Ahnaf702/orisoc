@@ -51,6 +51,26 @@ starts later: turn off rules that you do not need, or add CPU cores.
 weeks at a constant rate, cold storage over a real network, and many people at the same time. The sizes in the
 [deployment guide](DEPLOYMENT_GUIDE.md#size-of-the-server) are estimates.
 
+## Reports while events arrive
+
+Version 0.7.0, 1 January 2027, one virtual machine with 2 CPUs and 8 GB with everything on it. The program sends invented events in batches of 500 over HTTPS, and makes whole report packs at the same time.
+[Raw output](benchmark-reporting-results.json).
+
+| | Events alone | Reports alone | Planned load | Peak |
+|---|---|---|---|---|
+| Events asked for, a second | 1,000 | 0 | 1,000 | 5,000 |
+| **Events taken, a second** | 1,000 | | 842 | 1,061 |
+| Events lost or refused | 0 | | 0 | 0 |
+| Answer to a batch, median and 95 of 100 | 0.30 s, 0.47 s | | 0.53 s, 0.94 s | 1.2 s, 2.2 s |
+| Until the last event can be searched | 0.24 s, 0.57 s | 0.32 s, 0.61 s | 0.50 s, 0.73 s | 1.6 s, 2.1 s |
+| Reports at once | 0 | 4 | 4 | 8 |
+| Time for a report | | 1.3 s, 3.8 s | 2.5 s, 8.5 s | 7.0 s, 45 s |
+| Reports that failed | | 0 | 0 | 0 |
+| From an event to its alert, by a rule that runs each minute | 24 s | 51 s | 58 s | 56 s |
+
+**Reading it.** Two processors hold databases, service, rules and reports, and the program that sends the events. At the planned load with four reports at once, the machine is full: it takes 842 events a second instead of 1,000, and the sender
+waits. Nothing is lost, and alerts stay within a minute, because that is how often this rule runs. At the peak, one report in twenty takes 45 seconds. **Size a real server with your own rate, and put large reports outside of the busy hours.**
+
 ## Business events
 
 5,000,000 events over 90 days, 20 runs per query, 24 December 2026. ClickHouse 26.8.75 and the client

@@ -1,0 +1,36 @@
+id: ai-governance
+title: AI governance
+version: "2027.1"
+jurisdictions: ["*", EU]
+asks:
+  - Which language models may see which data?
+  - Is the assistant used for anything that a law names as high risk?
+instruments:
+  - {id: iso-42001, name: ISO/IEC 42001, edition: "2023", issuer: ISO and IEC, url: "https://www.iso.org/standard/81230.html", authority: assurance, services: [Use of AI], checked: none, licensed: true, clauses: [
+      {id: inventory, title: AI systems and their purposes are known and assessed, force: mandatory, controls: [AI-01]},
+      {id: oversight, title: People oversee the use, force: mandatory, controls: [AI-03]}]}
+  - {id: iso-23894, name: ISO/IEC 23894, edition: "2023", issuer: ISO and IEC, url: "https://www.iso.org/standard/77304.html", authority: guidance, services: [Risk of AI], checked: none, licensed: true, clauses: []}
+  - {id: nist-ai-rmf, name: NIST AI Risk Management Framework, edition: "1.0, with the Generative AI Profile of 2024", issuer: NIST, url: "https://www.nist.gov/itl/ai-risk-management-framework", authority: guidance, services: [Use of AI], checked: none, clauses: [
+      {id: GOVERN, title: Roles and policies for AI exist, force: recommended, controls: [AI-01]},
+      {id: MEASURE, title: "Answers are tested for mistakes, leaks and misuse", force: recommended, controls: [AI-04]},
+      {id: MANAGE, title: Risks are treated and watched, force: recommended, controls: [AI-02, AI-03]}]}
+  - {id: owasp-llm, name: OWASP guidance for language models and agents, edition: Present edition to be confirmed, issuer: OWASP, url: "https://genai.owasp.org/", authority: guidance, services: [Use of AI], checked: none, clauses: [
+      {id: injection, title: Text in data cannot give orders to the model, force: recommended, controls: [AI-04]},
+      {id: agency, title: A model cannot act beyond what a person allowed, force: recommended, controls: [AI-03, AUT-01]},
+      {id: disclosure, title: A model gets no more data than it needs, force: recommended, controls: [AI-02]}]}
+  - {id: mitre-atlas, name: MITRE ATLAS, edition: Present edition, issuer: MITRE, url: "https://atlas.mitre.org/", authority: guidance, services: [Attacks on AI], checked: none, clauses: []}
+  - id: eu-ai-act
+    name: Artificial Intelligence Act
+    edition: "Regulation (EU) 2024/1689, amended by (EU) 2026/1744"
+    issuer: European Union
+    url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    published: 2024-07-12
+    effective: 2024-08-01
+    transition: "Duties for high-risk systems of Annex III begin on 2 December 2027, and for those in products on 2 August 2028. Duties to tell people about AI are separate."
+    authority: law
+    services: [AI that is used in the EU]
+    checked: secondary
+    checked_at: 2027-01-01
+    clauses:
+      - {id: "Article 4", title: People who use AI know enough about it, force: mandatory, controls: [GOV-04]}
+      - {id: "Article 50", title: People are told about AI in the cases that the article names, force: mandatory, controls: [AI-03]}

@@ -48,7 +48,14 @@ def test_only_the_api_for_people_can_request_an_action() -> None:
     paths = modules()
     users = {n for n, p in paths.items() if "app.siem.response" in imports(p, set(paths))}
     # Playbooks are written by one person and put into use by another. Live actions still wait.
-    assert users == {"app.api.deps", "app.api.response", "app.siem.playbooks", "app.siem.detector"}
+    # Controls and reports check the chain of the actions. They ask for nothing.
+    readers = {"app.compliance.measure", "app.compliance.setup", "app.reporting.setup"}
+    assert users - readers == {
+        "app.api.deps", "app.api.response", "app.siem.playbooks", "app.siem.detector"}  # fmt: skip
+    for name, path in paths.items():
+        if name.startswith(("app.compliance", "app.reporting")):
+            calls = re.findall(r"\bresponse\.(\w+)\(", path.read_text(encoding="utf-8"))
+            assert set(calls) <= {"verify"}, name
 
 
 def test_only_the_gateway_opens_a_language_model() -> None:

@@ -233,7 +233,7 @@ services:
       - ${CERTS_DIR:-./certs}:/certs:ro
       - ${PLUGINS_DIR:-./plugins}:/plugins:ro
     healthcheck:
-      test: ["CMD", "python", "-m", "app.siem.collector", "--check"]
+      test: ["CMD", "python", "-m", "app.alive", "collector"]
       interval: 15s
       timeout: 5s
       start_period: 20s
@@ -254,7 +254,7 @@ services:
     volumes:
       - ${CERTS_DIR:-./certs}:/certs:ro
     healthcheck:
-      test: ["CMD", "python", "-m", "app.siem.detector", "--check"]
+      test: ["CMD", "python", "-m", "app.alive", "detector"]
       interval: 30s
       timeout: 5s
       start_period: 90s
@@ -280,7 +280,7 @@ services:
       - ${INPUT_SECRETS_DIR:-./secrets}:/run/orisoc-secrets:ro
       - ${IMPORT_DIR:-./import}:/import:ro
     healthcheck:
-      test: ["CMD", "python", "-m", "app.siem.inputs", "--check"]
+      test: ["CMD", "python", "-m", "app.alive", "inputs"]
       interval: 30s
       timeout: 5s
       start_period: 60s

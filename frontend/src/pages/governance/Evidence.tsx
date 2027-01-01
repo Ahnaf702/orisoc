@@ -116,7 +116,7 @@ function Archives() {
   );
 }
 
-interface DriftState { baseline: { taken_at: string; by: string; note: string } | null; differences: { part: string; item: string; change: string }[] }
+interface DriftState { version?: string; baseline: { taken_at: string; by: string; note: string } | null; differences: { part: string; item: string; change: string }[] }
 
 function Drift() {
   const canKeep = useCan("users:manage");
@@ -124,7 +124,7 @@ function Drift() {
   const [accept, setAccept] = useState(false);
   return (
     <Panel title="Settings that changed" className="flush" actions={canKeep && <button type="button" onClick={() => setAccept(true)}>Accept the settings as they are</button>}>
-      <p className="hint inset">Compared with the settings that somebody looked at and accepted: rules, roles, policies, log sources and retention.</p>
+      <p className="hint inset">Compared with the settings that somebody looked at and accepted: rules, roles, policies, log sources and retention.{state.data?.version && ` This is OriSOC ${state.data.version}.`}</p>
       <ErrorNote error={state.error} />
       {state.isPending && <Loading />}
       {state.data?.baseline && <p className="inset">Accepted by {state.data.baseline.by} on {formatDateTime(state.data.baseline.taken_at)} UTC: {state.data.baseline.note}</p>}

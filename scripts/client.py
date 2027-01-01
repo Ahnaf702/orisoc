@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080").rstrip("/")
+BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:8080").rstrip("/")
 PASSWORD = os.environ.get("DEMO_PASSWORD", "orisoc-demo-password")
 failures = 0
 

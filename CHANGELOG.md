@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.7.0, release candidate
+
+For people who have to show their work to others. Nothing new leaves OriSOC after the upgrade, and nothing new is on until somebody sets it. See [Upgrades](docs/UPGRADING.md#from-06), the
+[release notes](docs/RELEASE_NOTES_0_7_0.md) and the [capability matrix](docs/CAPABILITY_MATRIX.md).
+
+**Added**
+
+- Obligations: 65 laws, guidelines and standards as proposals with their source, decisions by two people, versions, and a list of numbers that contradict each other.
+- 62 controls that are measured once for all obligations, with seven states. Findings, exceptions with an end, duties to authorities, and restricted referrals.
+- Audits with a plan, independence, working papers, samples that can be drawn again, requests and a conclusion by people. Programs for 13 areas.
+- A sealed audit log, a receiver for an independent copy, and programs to check both.
+- Reporting: 168 outputs for 20 kinds of readers from one snapshot, in English and Bengali, as PDF, DOCX, XLSX, CSV, HTML, JSON and a signed ZIP. Designs, review, approval, corrections, links, schedules with a calendar. 45 metrics in one dictionary.
+- Boards that people build: 14 kinds of widgets, drag and keyboard, drafts, versions, sharing, files, seven templates.
+- Playbooks: ways at the same time, loops, other playbooks, maintenance windows, checks in the logs. Starts by clock, case and signed calls. A visual editor, dry runs, twelve ready ones.
+- MCP as a client for approved servers, and as a server that only reads.
+- A guided way for new log sources, a compatibility matrix, templates for 17 roles, jobs for long searches.
+- The contract of the API as OpenAPI with a check for breaks, a collection, and tested examples.
+- Screenshots that are taken by a program, with a record of each.
+
+**Changed**
+
+- Sky blue and white is the default look. A saved choice stays.
+- The page Reports is called Quick reports.
+- `prepare_rollback` prepares the way back to 0.6.
+- "message repeated N times" of syslog becomes N events, at most 100 from one line. Before, rules did not see them.
+- The checks of the containers no longer load the whole service.
+- Actions of programs and of the platform are in the audit log with the time when they happened and the time of their record.
+
 ## 0.6.0, release candidate
 
 For banks, and for teams that have to show their work. Nothing leaves OriSOC after the upgrade that did not before, and **hosted language models wait for an approval**. See

@@ -15,10 +15,10 @@
 #
 # backend/tools/capabilities.py checks it, also in the pipeline: paths, tests, rights and settings have to
 # exist, and nothing may be called implemented without a test.
-version: 0.6.0
+version: 0.7.0
 evidence:
   date: 2027-01-01
-  environment: One virtual machine with 8 processors, ClickHouse 26.8, PostgreSQL 18, Docker. No product of another company, no bank, no second computer.
+  environment: One virtual machine with 2 processors, ClickHouse 26.8, PostgreSQL 18, Docker. No product of another company, no bank, no second computer.
   report: docs/TEST_REPORT.md
 owners: Roles, until an organization names people
 
@@ -266,6 +266,87 @@ areas:
     settings: []
     migrations: []
     rollback: "Install the earlier package: docs/UPGRADING.md"
+  "28":
+    name: Obligations and controls
+    owner: Compliance
+    sources: [backend/app/compliance, compliance]
+    tests: [backend/tests/integration/test_compliance.py]
+    permissions: ["compliance:read", "compliance:write"]
+    settings: []
+    migrations: [postgres/migrations/0005_version_0_7.sql]
+    rollback: "Turn the measuring off. Decisions and results stay."
+  "29":
+    name: Audits and the seal of the audit log
+    owner: Internal audit
+    sources: [backend/app/compliance/audits.py, backend/app/compliance/seal.py]
+    tests: [backend/tests/integration/test_compliance.py]
+    permissions: ["audits:read", "audits:write"]
+    settings: []
+    migrations: [postgres/migrations/0005_version_0_7.sql, clickhouse/migrations/0011_version_0_7.sql]
+    rollback: "Close the audit. The seal goes on, because a gap in it would be a finding."
+  "30":
+    name: Reports and metrics
+    owner: SOC manager
+    sources: [backend/app/reporting, reporting]
+    tests: [backend/tests/integration/test_reporting.py]
+    permissions: ["reports:read"]
+    settings: []
+    migrations: [postgres/migrations/0005_version_0_7.sql]
+    rollback: "Turn the schedule off or take the link back. Reports that were made stay."
+  "31":
+    name: Boards of people
+    owner: SOC manager
+    sources: [backend/app/siem/console_boards.py, frontend/src/pages/boards]
+    tests: [backend/tests/integration/test_console_boards.py]
+    permissions: ["dashboards:read", "views:write"]
+    settings: []
+    migrations: [postgres/migrations/0005_version_0_7.sql]
+    rollback: "Go back to an earlier version of the board."
+  "32":
+    name: Playbook library and editor
+    owner: Response
+    sources: [backend/app/siem/playbooks.py, playbooks]
+    tests: [backend/tests/integration/test_playbook_engine.py]
+    permissions: ["response:read", "response:request"]
+    settings: []
+    migrations: [postgres/migrations/0005_version_0_7.sql]
+    rollback: "Stop all playbooks with one switch."
+  "33":
+    name: Model Context Protocol
+    owner: Threat intelligence
+    sources: [backend/app/mcp]
+    tests: [backend/tests/integration/test_mcp.py]
+    permissions: ["mcp:use", "intel:read"]
+    settings: []
+    migrations: [postgres/migrations/0005_version_0_7.sql]
+    rollback: "Turn the server off or take the approval back. Lookups use the other sources."
+  "34":
+    name: API contract, jobs and new sources
+    owner: Platform
+    sources: [backend/tools/openapi_contract.py, docs/api]
+    tests: [backend/tests/unit/test_openapi_contract.py]
+    permissions: ["sources:read", "logs:read"]
+    settings: []
+    migrations: [postgres/migrations/0005_version_0_7.sql]
+    rollback: "Take the source back: its old settings return."
+  "35":
+    name: Console of version 0.7
+    owner: Platform
+    sources: [frontend/src]
+    tests: [frontend/src/release07.test.tsx]
+    permissions: ["dashboards:read"]
+    settings: []
+    migrations: []
+    rollback: "Install the earlier package: docs/UPGRADING.md"
+  "36":
+    name: Acceptance of version 0.7
+    owner: Platform
+    sources: [scripts/release_gate.py]
+    tests: [backend/tests/integration/test_release_gates.py]
+    permissions: []
+    settings: []
+    migrations: []
+    rollback: "Nothing to take back."
 
 # What the order for version 0.6.0 asked for, and where it is.
 requirements:
@@ -339,6 +420,35 @@ requirements:
   - {id: "7.8", text: "Performance over days", capabilities: ["19.07"]}
   - {id: "7.9", text: "Pilot and assessment", capabilities: ["27.06"]}
   - {id: "7.10", text: "Guides, examples and reports", capabilities: ["27.05"]}
+  # What the order for version 0.7.0 asked for.
+  - {id: "I.1", text: "One register that joins the history", capabilities: ["27.05", "36.01"]}
+  - {id: "I.2a", text: "Sky-blue theme, contrast, keyboard, phone, wall and print", capabilities: ["35.01", "35.02"]}
+  - {id: "I.2b", text: "Boards that people build, with drafts, versions and widgets", capabilities: ["31.01", "31.03"]}
+  - {id: "I.2c", text: "Sharing, approval and files of boards", capabilities: ["31.02", "31.05", "31.04"]}
+  - {id: "I.3a", text: "Compatibility by product, and a kit for parsers", capabilities: ["02.01", "34.06"]}
+  - {id: "I.3b", text: "Guided start of a source, with its way back", capabilities: ["34.03", "34.04"]}
+  - {id: "I.3c", text: "Queues, replay, quarantine and loss of quality", capabilities: ["03.10", "04.06", "28.07"]}
+  - {id: "I.4", text: "Detection, correlation and hunting, with honest counts", capabilities: ["10.11", "11.08", "34.02", "08.09"]}
+  - {id: "I.5a", text: "MCP client with approved tools", capabilities: ["33.01", "33.03"]}
+  - {id: "I.5b", text: "MCP server that only reads", capabilities: ["33.02"]}
+  - {id: "I.6a", text: "Contract, examples and compatibility of the API", capabilities: ["34.01"]}
+  - {id: "I.6b", text: "Jobs, stop, keys and repeats", capabilities: ["34.02"]}
+  - {id: "I.6c", text: "Roles and limits by tenant, source, field, case, board and action", capabilities: ["34.05", "16.03", "31.02"]}
+  - {id: "I.7a", text: "Evidence and limits of the assistant", capabilities: ["26.06", "26.01"]}
+  - {id: "I.7b", text: "Playbook engine and editor", capabilities: ["32.01", "32.02", "32.04"]}
+  - {id: "I.7c", text: "Twelve playbooks", capabilities: ["32.03"]}
+  - {id: "I.7d", text: "Live containment by real products", capabilities: ["14.02"]}
+  - {id: "I.8", text: "Documents, beginner path, screenshots, pipeline", capabilities: ["35.03", "27.04"]}
+  - {id: "I.9", text: "Gates from end to end", capabilities: ["36.01", "36.02"]}
+  - {id: "II.1", text: "Register of obligations in versions", capabilities: ["28.01", "28.02", "28.03", "28.11"]}
+  - {id: "II.2", text: "One model for controls and evidence", capabilities: ["28.04", "28.05", "28.06", "28.07", "28.10"]}
+  - {id: "II.3", text: "Audits with samples and papers", capabilities: ["29.01", "29.02", "29.03", "29.04"]}
+  - {id: "II.4", text: "OriSOC can be audited itself", capabilities: ["29.05", "29.06"]}
+  - {id: "II.5", text: "Catalog of reports", capabilities: ["30.03"]}
+  - {id: "II.6", text: "Reports that can be repeated and are safe", capabilities: ["30.04", "30.05", "30.06", "30.07", "30.08"]}
+  - {id: "II.6m", text: "Metrics contract", capabilities: ["30.01", "30.02"]}
+  - {id: "II.7", text: "Governed sentences of language models", capabilities: ["30.09"]}
+  - {id: "II.8", text: "Nine demonstrations and the deliverables", capabilities: ["36.01", "36.02", "28.08", "28.09", "36.03"]}
 
 capabilities:
   - id: "01.01"
@@ -1626,12 +1736,13 @@ capabilities:
     missing: "No page with rates"
   - id: "15.10"
     name: "Executive trends"
-    implementation: partial
+    implementation: implemented
     verification: tests
     activation: active
     since: "0.4.0"
-    what: "Executive report"
-    missing: "No corrective actions"
+    changed: "0.7.0"
+    what: "Packs for the executive and the board with trends, risks and decisions. The list of findings has the repair, its owner and its date"
+    tests: [backend/tests/integration/test_reporting.py::test_every_named_report_can_be_made]
   - id: "16.01"
     name: "Authentication"
     implementation: implemented
@@ -1757,13 +1868,12 @@ capabilities:
     migrations: [postgres/migrations/0004_version_0_6.sql]
   - id: "17.05"
     name: "Provider console"
-    implementation: partial
+    implementation: implemented
     verification: tests
     activation: active
     since: "0.4.0"
-    changed: "0.6.0"
-    what: "Switch of the tenant. A tenant can ask for a grant with a reason and an end before each visit."
-    missing: "No view across tenants"
+    changed: "0.7.0"
+    what: "A board with alerts, cases and sources of each customer, for people of the provider only. Switch of the tenant. A tenant can ask for a grant with a reason and an end before each visit."
     needs: ["17.04"]
     sources: [backend/app/siem/usage.py]
     tests: ["backend/tests/integration/test_tenants.py::test_the_provider_asks_before_a_visit"]
@@ -2546,3 +2656,448 @@ capabilities:
     activation: none
     since: "0.6.0"
     missing: "Needs a bank, real sources and several weeks. The plan is in docs/PRODUCTION_READINESS.md."
+  - id: "28.01"
+    name: "Register of obligations"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.7.0"
+    what: "65 instruments in 11 packs with issuer, source, edition, dates and kind. One person proposes, another one approves, and earlier versions stay"
+    risk: "52 instruments could not be read at their publisher. Each clause of them needs a note of the person who read it"
+    tests: ["backend/tests/integration/test_compliance.py::test_nothing_counts_before_a_second_person_approved_it", "backend/tests/integration/test_compliance.py::test_a_change_waits_and_the_approved_version_stays_in_force", "backend/tests/integration/test_compliance.py::test_an_unconfirmed_duty_cannot_be_approved_blindly", "backend/tests/unit/test_packs.py"]
+  - id: "28.02"
+    name: "Clauses of laws and standards"
+    implementation: partial
+    verification: tests
+    activation: needs_setup
+    since: "0.7.0"
+    what: "204 clauses with the controls that serve them"
+    missing: "37 instruments stand in the packs without clauses, because their text is licensed or could not be read. Somebody enters the clauses from the original"
+    tests: ["backend/tests/unit/test_packs.py"]
+  - id: "28.03"
+    name: "Obligations that contradict each other"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Different numbers for the same systems are shown side by side, and nothing is chosen"
+    tests: ["backend/tests/integration/test_compliance.py::test_the_stricter_number_fails_only_where_it_applies"]
+  - id: "28.04"
+    name: "Controls measured once for all frameworks"
+    implementation: implemented
+    verification: tests
+    activation: off_by_default
+    since: "0.7.0"
+    what: "62 controls with purpose, risk, owner, target, test and validity. 44 are measured by OriSOC, the others by people with a review"
+    tests: ["backend/tests/integration/test_compliance.py::test_every_check_runs_and_never_passes_without_data", "backend/tests/integration/test_compliance.py::test_a_manual_result_counts_after_a_review"]
+    permissions: ["compliance:read", "compliance:write", "users:manage"]
+  - id: "28.05"
+    name: "Seven states and an honest score"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Passed, failed, in part, unknown, too old, untested and not applicable. What nobody looked at counts as not passed, and a critical failure stands beside the score"
+    tests: ["backend/tests/integration/test_compliance.py::test_old_evidence_never_passes", "backend/tests/integration/test_compliance.py::test_what_nobody_looked_at_lowers_the_score"]
+  - id: "28.06"
+    name: "Exceptions with an end"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Reason, risk, compensation, end and a second person. The failure stays visible"
+    tests: ["backend/tests/integration/test_compliance.py::test_an_exception_stays_next_to_the_failure"]
+  - id: "28.07"
+    name: "Findings"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "One for each issue and scope, with cause, action, date and a test by somebody else. A closed one opens again"
+    tests: ["backend/tests/integration/test_compliance.py::test_one_finding_for_one_issue_until_somebody_else_confirms_the_repair", "backend/tests/integration/test_release_gates.py::test_a_branch_goes_on_sending_and_loses_the_user"]
+  - id: "28.08"
+    name: "Duties to tell an authority"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.7.0"
+    what: "The time begins with the case. Decision, text, approval by a second person and receipt are written down. OriSOC sends nothing"
+    risk: "Hours and recipients come from obligations that your legal people approved"
+    tests: ["backend/tests/integration/test_compliance.py::test_a_deadline_passes_and_nothing_is_sent"]
+  - id: "28.09"
+    name: "Restricted referrals"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.7.0"
+    what: "Fraud, money laundering, privacy, personnel and legal questions. Administrators cannot read them"
+    tests: ["backend/tests/integration/test_compliance.py::test_referrals_are_closed_to_others"]
+    permissions: ["restricted:read"]
+  - id: "28.10"
+    name: "Policies, attestations and training records"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Results of controls and papers of audits name documents as evidence"
+    missing: "No library of policies with attestations, and no register of trainings. They stay in the systems of the organization"
+    tests: ["backend/tests/integration/test_compliance.py::test_a_manual_result_counts_after_a_review"]
+  - id: "28.11"
+    name: "Approved applicability in Bangladesh"
+    implementation: not_built
+    verification: none
+    activation: none
+    since: "0.7.0"
+    missing: "Blocked: needs the legal and compliance people of a bank. See docs/COMPLIANCE_GUIDE.md"
+  - id: "29.01"
+    name: "Audits from plan to closure"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Eleven kinds, a plan by risk, declarations of independence, papers with review, requests, conclusion and closure by the reviewer"
+    tests: ["backend/tests/integration/test_compliance.py::test_an_audit_from_its_plan_to_its_end"]
+  - id: "29.02"
+    name: "Samples that anybody can draw again"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Six methods with seed, rules, cut-off, sum of everything, replacements and limits"
+    tests: ["backend/tests/integration/test_compliance.py::test_samples_can_be_drawn_again", "backend/tests/integration/test_compliance.py::test_every_population_of_an_audit_can_be_read"]
+  - id: "29.03"
+    name: "Audit programs for 13 domains"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "75 steps with procedure, controls and population"
+    missing: "13 steps have no list in OriSOC, such as restores that somebody watches. The auditor asks for the evidence. docs/AUDIT_AND_REPORT_COVERAGE.md has a row for each"
+    sources: [compliance/programs.yml]
+    tests: ["backend/tests/integration/test_compliance.py::test_every_population_of_an_audit_can_be_read"]
+  - id: "29.04"
+    name: "Access of an outside auditor"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.7.0"
+    what: "Only the own audit, for a time, with a mark on files, a history of each look, and an end that counts at once"
+    tests: ["backend/tests/integration/test_compliance.py::test_an_auditor_from_outside_sees_only_his_audit"]
+    permissions: ["audit:evidence"]
+  - id: "29.05"
+    name: "Seal of the audit log"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Signed checkpoints with sums, a check for gaps and changes, and a program that checks an export without OriSOC"
+    risk: "Who owns the server and the key can write a new history. Only a copy outside shows that"
+    sources: [backend/app/compliance/seal.py, scripts/verify_audit_log.py]
+    tests: ["backend/tests/integration/test_compliance.py::test_a_changed_or_missing_record_shows", "backend/tests/integration/test_compliance.py::test_a_record_that_never_arrived_leaves_a_gap"]
+    permissions: ["audit:read"]
+  - id: "29.06"
+    name: "Copy of the audit log at an independent receiver"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.7.0"
+    what: "Another system gets each checkpoint, and tells when they stop or do not fit"
+    risk: "The receiver is our own program. It was not run on a computer of other people"
+    sources: [scripts/audit_receiver.py]
+    tests: ["backend/tests/integration/test_compliance.py::test_the_independent_receiver"]
+    permissions: ["users:manage"]
+  - id: "30.01"
+    name: "Metric dictionary"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "45 metrics with formula, unit, clock, population, what is left out, fields and owner. Boards and reports use the same ones"
+    tests: ["backend/tests/integration/test_reporting.py::test_the_dictionary_is_complete", "backend/tests/integration/test_reporting.py::test_figures_at_the_edges_of_a_period"]
+  - id: "30.02"
+    name: "Missing data are never a zero"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Unknown, nothing, not allowed and failed are four answers"
+    tests: ["backend/tests/integration/test_reporting.py::test_missing_data_are_never_a_zero"]
+  - id: "30.03"
+    name: "Catalog of named reports"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "168 outputs for 20 audiences. Each can be made alone or as the pack of its readers, in English and Bengali"
+    missing: "10 outputs are filled only in part, because their data are outside OriSOC, such as the budget or contracts. Each says what is missing"
+    risk: "The Bengali words were written by a language model. Somebody who speaks the language has to read them"
+    sources: [reporting/templates.yml]
+    tests: ["backend/tests/integration/test_reporting.py::test_every_named_report_can_be_made", "backend/tests/integration/test_reporting.py::test_every_dataset_can_be_read"]
+  - id: "30.04"
+    name: "Report designer"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Parts, lists, columns, headings in two languages, color, name and footer, with a preview and versions"
+    tests: ["frontend/src/release07.test.tsx", "backend/tests/integration/test_reporting.py::test_one_snapshot_in_every_format"]
+    permissions: ["reports:author"]
+  - id: "30.05"
+    name: "One snapshot in seven formats"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "PDF, CSV, XLSX, DOCX, HTML, JSON and a signed ZIP from the same figures, without formulas and active content"
+    tests: ["backend/tests/integration/test_reporting.py::test_one_snapshot_in_every_format"]
+  - id: "30.06"
+    name: "Review, approval and corrections"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Draft, reviewed, final and corrected, by different people. A correction keeps the earlier report"
+    tests: ["backend/tests/integration/test_reporting.py::test_a_correction_never_overwrites"]
+    permissions: ["reports:approve"]
+  - id: "30.07"
+    name: "Rights at each step of a report"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Looked at when it is made, delivered and opened. Links end, count their uses and can be taken back"
+    tests: ["backend/tests/integration/test_reporting.py::test_somebody_who_lost_a_right_sees_nothing_any_more", "backend/tests/integration/test_reporting.py::test_a_case_of_a_closed_group_is_in_no_report_of_others"]
+    permissions: ["reports:share"]
+  - id: "30.08"
+    name: "Schedules with a calendar"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.7.0"
+    what: "Shifts, days, weeks, months, quarters, years, incidents and thresholds, with holidays, late data, missed runs and one report for each period"
+    tests: ["backend/tests/integration/test_reporting.py::test_periods_follow_the_calendar_and_not_the_server", "backend/tests/integration/test_reporting.py::test_a_schedule_makes_each_period_once_and_stops_without_its_owner"]
+    permissions: ["reports:write"]
+  - id: "30.09"
+    name: "Checked sentences of a language model"
+    implementation: implemented
+    verification: simulator
+    activation: needs_setup
+    since: "0.7.0"
+    what: "Each number has to be in the part that the sentence names. What does not fit is left out, and without a model fixed rules write the sentences"
+    risk: "Tried with made-up answers. No large model wrote a report here"
+    tests: ["backend/tests/integration/test_reporting.py::test_an_invented_source_and_a_wrong_total_are_thrown_away", "backend/tests/integration/test_reporting.py::test_without_a_model_the_report_is_the_same"]
+  - id: "31.01"
+    name: "Editor for boards"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Drag, arrow keys, size, copy, remove, undo, drafts that save themselves, preview and 14 kinds of widgets"
+    tests: ["frontend/src/release07.test.tsx", "backend/tests/integration/test_console_boards.py::test_order_copies_versions_and_the_way_back"]
+  - id: "31.02"
+    name: "Sharing without rights to data"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Look, change, share and take out are separate. A board for everybody needs a second person"
+    tests: ["backend/tests/integration/test_console_boards.py::test_a_shared_board_gives_no_rights_to_data", "backend/tests/integration/test_console_boards.py::test_a_board_for_everybody_needs_a_second_person"]
+    permissions: ["views:write", "boards:publish"]
+  - id: "31.03"
+    name: "Filters, time and the way to the search"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "One time for all widgets, a filter for the board and for each widget, and a link to the search behind a figure"
+    tests: ["frontend/src/release07.test.tsx", "backend/tests/integration/test_console_boards.py::test_the_filter_of_the_board_and_of_the_widget_both_count"]
+  - id: "31.04"
+    name: "Seven ready boards"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Analyst, manager, executive, compliance, platform, banking and customers"
+    sources: [reporting/boards.yml]
+    tests: ["backend/tests/integration/test_console_boards.py::test_every_widget_of_a_ready_board_has_an_answer", "backend/tests/integration/test_console_boards.py::test_only_a_provider_sees_customers"]
+  - id: "31.05"
+    name: "Boards as files"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Questions without answers, people and secrets"
+    tests: ["backend/tests/integration/test_console_boards.py::test_out_and_in_without_secrets_and_answers"]
+  - id: "32.01"
+    name: "Ways at once, loops, subflows, windows and checks"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Eleven kinds of steps. A restart does nothing twice"
+    tests: ["backend/tests/integration/test_playbook_engine.py::test_two_ways_at_once_and_everything_has_to_be_over", "backend/tests/integration/test_playbook_engine.py::test_a_loop_ends_with_its_condition_or_its_number", "backend/tests/integration/test_playbook_engine.py::test_a_restart_in_between_does_nothing_twice"]
+  - id: "32.02"
+    name: "Five ways to start"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "By hand, alert, case, timetable and a signed call of another system"
+    tests: ["backend/tests/integration/test_playbook_engine.py::test_cases_and_timetables_start_it_once", "backend/tests/integration/test_playbook_engine.py::test_an_outside_system_starts_it_with_a_signature"]
+  - id: "32.03"
+    name: "Twelve ready playbooks"
+    implementation: implemented
+    verification: tests
+    activation: needs_setup
+    since: "0.7.0"
+    what: "With trigger, exclusion, evidence, owner, approval, times, connections, way back and examples. All are simulations until somebody allows more"
+    risk: "No step was ever carried out by a real product"
+    tests: ["backend/tests/integration/test_playbook_engine.py::test_every_ready_playbook_runs_as_a_simulation", "backend/tests/unit/test_playbook_library.py"]
+  - id: "32.04"
+    name: "Picture and list of a playbook"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Both change the same playbook, and both work with the keyboard. A dry run follows it with invented answers"
+    sources: [frontend/src/pages/playbooks]
+    tests: ["frontend/src/release07.test.tsx"]
+  - id: "33.01"
+    name: "OriSOC asks servers of threat intelligence"
+    implementation: implemented
+    verification: real_software
+    activation: needs_setup
+    since: "0.7.0"
+    what: "One approved tool for each server, pinned by its sum, with limits, a time and a state for each kind of failure"
+    risk: "Tried with a server made with the official SDK 2.4.1. No commercial server was asked"
+    tests: ["backend/tests/integration/test_mcp.py::test_orisoc_asks_a_server_of_the_sdk", "backend/tests/integration/test_mcp.py::test_a_tool_that_changed_is_off_at_once", "backend/tests/integration/test_mcp.py::test_every_failure_has_its_own_state", "backend/tests/integration/test_mcp.py::test_what_leaves_is_small"]
+    permissions: ["users:manage", "intel:read"]
+  - id: "33.02"
+    name: "OriSOC as a server that only reads"
+    implementation: implemented
+    verification: real_software
+    activation: off_by_default
+    since: "0.7.0"
+    what: "Five tools for named accounts, with their rights. Tried with the client of the official SDK"
+    tests: ["backend/tests/integration/test_mcp.py::test_the_server_is_off_until_somebody_turns_it_on", "backend/tests/integration/test_mcp.py::test_it_only_reads_and_only_what_the_account_may", "backend/tests/integration/test_mcp.py::test_a_client_of_the_sdk_asks_orisoc", "backend/tests/integration/test_mcp.py::test_another_tenant_sees_nothing"]
+  - id: "33.03"
+    name: "State of each source for a value"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Found, no record, old, refused, limit, unavailable and not asked, with markings, license and end"
+    sources: [backend/app/siem/intel_states.py]
+    tests: ["backend/tests/integration/test_mcp.py::test_an_old_answer_helps_when_the_source_is_away", "frontend/src/release07.test.tsx"]
+  - id: "34.01"
+    name: "Contract of the API"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Written from the running program as JSON and YAML, compared with 0.6.0, with a collection and examples"
+    sources: [docs/api, backend/tools/openapi_contract.py]
+    tests: ["backend/tests/unit/test_openapi_contract.py", "backend/tests/integration/test_api_examples.py"]
+  - id: "34.02"
+    name: "Jobs for long searches"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "In the background with progress, a stop and a key against doing it twice"
+    sources: [backend/app/services/jobs.py]
+    tests: ["backend/tests/integration/test_onboarding.py::test_a_long_search_with_a_key_and_a_stop"]
+    permissions: ["logs:read"]
+  - id: "34.03"
+    name: "Guided start of a source"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Sample, format, fields, time zone, rules that can work, promotion, a look at what arrives, and the way back"
+    sources: [backend/app/siem/onboarding.py]
+    tests: ["backend/tests/integration/test_onboarding.py::test_a_source_from_its_sample_to_its_way_back", "backend/tests/integration/test_onboarding.py::test_a_source_that_is_there_gets_its_settings_back"]
+    permissions: ["sources:read", "sources:write"]
+  - id: "34.04"
+    name: "Four ways to have no value"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Missing, unknown, not valid and made unreadable are counted apart"
+    sources: [backend/app/siem/onboarding.py]
+    tests: ["backend/tests/integration/test_onboarding.py::test_four_ways_to_have_no_value"]
+    permissions: ["sources:read"]
+  - id: "34.05"
+    name: "Templates for 17 roles"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "From the tenant administrator to automation. Duties that do not fit together are kept apart"
+    sources: [backend/app/services/roles.py, docs/ACCESS_MATRIX.md]
+    tests: ["backend/tests/unit/test_packs.py::test_role_templates_use_known_rights_and_keep_duties_apart"]
+    permissions: ["users:manage"]
+  - id: "34.06"
+    name: "Kit for own parsers"
+    implementation: partial
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Parsers without code in the console, and profiles and parsers in files with their tests: docs/PARSER_KIT.md"
+    missing: "No package that is installed apart from OriSOC"
+    sources: [backend/app/siem/parsers, normalizers]
+    tests: ["backend/tests/unit/test_siem_parsers.py", "backend/tests/unit/test_profiles.py"]
+  - id: "35.01"
+    name: "Sky blue and white"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "All pages, the sign-in and print. A theme that somebody chose stays. The contrast of each pair of colors is tested"
+    tests: ["frontend/src/release07.test.tsx"]
+  - id: "35.02"
+    name: "Pages without a barrier that a program finds"
+    implementation: implemented
+    verification: real_software
+    activation: active
+    since: "0.7.0"
+    what: "70 pages and dialogs in both themes checked with axe-core for WCAG 2.2 A and AA, with keyboard, phone and wall view"
+    risk: "A program finds a part of the barriers. Nobody who depends on a screen reader tried it"
+    sources: [scripts/screenshots.py]
+    tests: ["frontend/src/release07.test.tsx"]
+  - id: "35.03"
+    name: "Screenshots with a record"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Taken by a program from the running web app with invented data: docs/images/manifest.json"
+    sources: [scripts/screenshots.py, docs/images/manifest.json]
+    tests: ["backend/tests/unit/test_docs.py"]
+  - id: "36.01"
+    name: "The whole way in one test"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "A new source, two systems, one alert, a case, MCP, a board, a simulated answer, a signed report and a second tenant"
+    risk: "One computer and invented data"
+    tests: ["scripts/release_gate.py", "backend/tests/integration/test_release_gates.py::test_a_branch_goes_on_sending_and_loses_the_user"]
+  - id: "36.02"
+    name: "Reports while events arrive"
+    implementation: implemented
+    verification: tests
+    activation: active
+    since: "0.7.0"
+    what: "Measured: docs/TEST_REPORT.md"
+    risk: "One virtual machine. Nobody measured the load of a bank"
+    sources: [backend/benchmarks/reporting.py]
+    tests: ["backend/benchmarks/reporting.py"]
+  - id: "36.03"
+    name: "Independent assessment"
+    implementation: not_built
+    verification: none
+    activation: none
+    since: "0.7.0"
+    missing: "Blocked: needs somebody outside of this project, for security, for the audit and for the law"

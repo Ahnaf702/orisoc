@@ -1,0 +1,85 @@
+# Boards to begin with. A copy belongs to the person who takes it. Sizes are in columns (of 12) and rows.
+- id: analyst
+  title: Analyst
+  about: What waits, what is new and what is broken.
+  hours: 24
+  widgets:
+    - {type: kpi, title: Urgent and nobody has it, metric: urgent_unassigned, warn_at: 1, w: 3, h: 2, refresh: 30}
+    - {type: kpi, title: Open alerts, metric: alerts_open, w: 3, h: 2, refresh: 30}
+    - {type: kpi, title: Open cases, metric: cases_open, w: 3, h: 2}
+    - {type: kpi, title: Sources received, metric: source_coverage, w: 3, h: 2}
+    - {type: table, title: Alert queue, dataset: alert_queue, w: 8, h: 6, refresh: 30}
+    - {type: cases, title: Open cases, w: 4, h: 6}
+    - {type: series, title: Events, query: "", w: 8, h: 4}
+    - {type: distribution, title: Alerts per rule, dataset: alerts_by_rule, w: 4, h: 4}
+- id: manager
+  title: SOC manager
+  about: Work, times and quality of the team.
+  hours: 168
+  widgets:
+    - {type: kpi, title: Alerts, metric: alerts_raised, w: 3, h: 2}
+    - {type: kpi, title: Time until somebody looks, metric: alert_acknowledgment, w: 3, h: 2}
+    - {type: kpi, title: Time until contained, metric: case_containment, w: 3, h: 2}
+    - {type: kpi, title: False alarms, metric: false_alarm_share, w: 3, h: 2}
+    - {type: sla, title: Service levels, w: 6, h: 5}
+    - {type: table, title: Cases per person, dataset: workload_people, w: 6, h: 5}
+    - {type: distribution, title: Work per shift, dataset: workload_shifts, w: 4, h: 4}
+    - {type: table, title: Age of open cases, dataset: backlog_aging, w: 8, h: 4}
+- id: executive
+  title: Executive
+  about: Risk and results in a few figures.
+  hours: 720
+  widgets:
+    - {type: kpi, title: Cases opened, metric: cases_opened, w: 3, h: 2, refresh: 900}
+    - {type: kpi, title: Time until contained, metric: case_containment, w: 3, h: 2, refresh: 900}
+    - {type: kpi, title: Controls that passed, metric: controls_passed, w: 3, h: 2, refresh: 900}
+    - {type: kpi, title: Deadlines missed, metric: deadlines_missed, warn_at: 1, w: 3, h: 2, refresh: 900}
+    - {type: table, title: Material incidents, dataset: material_incidents, w: 7, h: 5, refresh: 900}
+    - {type: table, title: Largest risks, dataset: top_risks, w: 5, h: 5, refresh: 900}
+    - {type: distribution, title: Alerts per day, dataset: alerts_by_day, w: 12, h: 4, refresh: 900}
+- id: compliance
+  title: Compliance
+  about: Controls, findings, exceptions and deadlines.
+  hours: 720
+  widgets:
+    - {type: kpi, title: Controls that passed, metric: controls_passed, w: 3, h: 2, refresh: 900}
+    - {type: kpi, title: Valid evidence, metric: evidence_fresh, w: 3, h: 2, refresh: 900}
+    - {type: kpi, title: Open findings, metric: findings_open, w: 3, h: 2, refresh: 900}
+    - {type: kpi, title: Findings past their date, metric: findings_late, warn_at: 1, w: 3, h: 2, refresh: 900}
+    - {type: table, title: Controls that failed, dataset: control_failures, w: 6, h: 6, refresh: 900}
+    - {type: table, title: Duties to tell authorities, dataset: duties, w: 6, h: 6, refresh: 300}
+    - {type: table, title: Accepted exceptions, dataset: exception_register, w: 12, h: 4, refresh: 900}
+- id: platform
+  title: Platform health
+  about: Sources, delay, storage and the services of OriSOC.
+  hours: 24
+  widgets:
+    - {type: kpi, title: Sources received, metric: source_coverage, w: 3, h: 2}
+    - {type: kpi, title: Records that can be read, metric: records_readable, w: 3, h: 2}
+    - {type: kpi, title: Delivery from end to end, metric: delivery_share, w: 3, h: 2}
+    - {type: kpi, title: Events without a time, metric: events_without_time, w: 3, h: 2}
+    - {type: sources, title: Sources, w: 7, h: 6}
+    - {type: table, title: Services, dataset: service_state, w: 5, h: 3}
+    - {type: table, title: Delay of each stage, dataset: latency, w: 5, h: 3}
+    - {type: stacked, title: Events per source, query: "", field: source_name, w: 12, h: 4}
+- id: banking
+  title: Banking
+  about: Payments, their completeness and conflicts of roles.
+  hours: 24
+  widgets:
+    - {type: kpi, title: Payment records missing, metric: payment_loss, warn_at: 1, w: 3, h: 2}
+    - {type: kpi, title: Payment events, query: "category:payment", w: 3, h: 2}
+    - {type: kpi, title: Rejected payments, query: "action:payment_rejected", w: 3, h: 2}
+    - {type: kpi, title: Open cases, metric: cases_open, w: 3, h: 2}
+    - {type: table, title: Alerts about payments, dataset: payment_alerts, w: 7, h: 5}
+    - {type: table, title: One person in both roles, dataset: operator_conflicts, w: 5, h: 5}
+    - {type: table, title: Claimed and received, dataset: reconciliation, w: 7, h: 4}
+    - {type: heatmap, title: Payments by hour and day, query: "category:payment", w: 5, h: 4}
+- id: customers
+  title: Customers
+  about: The state of each customer that you may look at.
+  hours: 24
+  widgets:
+    - {type: customers, title: Customers, w: 12, h: 6, refresh: 300}
+    - {type: sla, title: Service levels here, w: 6, h: 4}
+    - {type: table, title: Use of the service, dataset: usage, w: 6, h: 4, refresh: 900}

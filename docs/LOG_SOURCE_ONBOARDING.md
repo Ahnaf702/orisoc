@@ -49,6 +49,22 @@ before UDP, an API with a position before a file that is overwritten.
 
 ## 3. Connect it
 
+### With the guided way
+
+![A new source](images/onboarding.png)
+
+**New sources → Connect a source** asks for a name, the format, the way it comes, its senders, the time zone, the days to keep, and the fields that every record should have. Then:
+
+1. **Look at the sample.** Paste real records without secrets. Nothing of them is stored. You see whether they can be read, whether the time is right, and for each field whether it has a value, is missing, was sent as unknown, is not valid or was hidden on purpose.
+2. Correct the format or the setting of the product, and look again. Each check is kept.
+3. **Put it into use.** You get the key once, when it comes by HTTPS. When something is still missing, write down why it may go on.
+4. Watch the count of the first events on the same page.
+5. **Take it back** when it is wrong. A new source is turned off, and one that was there before gets its old settings. Events that came in stay.
+
+[Kit for parsers](PARSER_KIT.md) helps when no format fits, and the [compatibility matrix](COMPATIBILITY_MATRIX.md) says what to expect.
+
+### By hand
+
 Follow the [integration guide](INTEGRATION_GUIDE.md#connect-a-product). The commands for
 [Linux, Windows, firewalls and clouds](CONNECTOR_CATALOG.md#connect-a-source) are in the connector catalog.
 

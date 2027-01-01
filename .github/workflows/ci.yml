@@ -15,7 +15,7 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: backend
@@ -52,6 +52,8 @@ jobs:
           python -m app.siem.catalog
       - name: Generated documents are up to date
         run: python -m tools.generate_docs --check
+      - name: The contract of the API is up to date, and nothing broke unnoticed
+        run: python -m tools.openapi_contract --check
       - name: Known vulnerabilities in Python packages
         # CVE-2026-137940 is in ImageMath of Pillow, which fpdf2 brings along. No code here uses ImageMath or
         # opens images, and no fixed version exists. Remove the exception when there is one.

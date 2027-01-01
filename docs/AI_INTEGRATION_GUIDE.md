@@ -206,6 +206,10 @@ Under **Questions as SQL**, a model does write SQL. A parser checks it against a
 writes it again from the checked parts, and a read-only account with limits runs it.
 [Security](SECURITY_HARDENING.md#assistant) has the details.
 
+**Reports** can begin with sentences of a model. There, each number has to stand in the part that the sentence names, and the sums are counted by OriSOC and never by a model. See the [reporting guide](REPORTING_GUIDE.md#sentences-by-a-language-model).
+
+**A model never decides.** It cannot approve, set the state of a control, accept a risk, change a payment or send anything to an authority. The functions for that do not exist for it, and a test keeps it so.
+
 What cannot be checked: whether a hypothesis is right, whether advice is good, and whether something important was left
 out.
 

@@ -15,11 +15,18 @@ from app.ai.gateway import AiGateway
 from app.ai.soc.service import SocAssistant
 from app.ai.soc.tools import Services as ToolServices
 from app.ai.soc.workflows import WorkflowService
+from app.compliance.audits import AuditService as AuditWorkService
+from app.compliance.duties import DutyService
+from app.compliance.findings import FindingService
+from app.compliance.measure import ComplianceService
+from app.compliance.seal import SealService
+from app.compliance.setup import build_compliance
 from app.core.clickhouse import Database
 from app.core.config import Settings
 from app.core.errors import AuthenticationError, EnrollmentError, ForbiddenError, ProofError
 from app.core.postgres import Postgres, open_pool
 from app.core.tenants import DEFAULT, RateLimit, TenantService, scoped
+from app.mcp.servers import McpServers
 from app.services.access import AccessService, ExportService, View, ViewService
 from app.services.audit import AuditService, Outcome
 from app.services.credentials import CredentialService
@@ -159,6 +166,12 @@ class Services:
     sharing: SharingService
     usage: UsageService
     drift: DriftService
+    compliance: ComplianceService
+    findings: FindingService
+    duties: DutyService
+    audits: AuditWorkService
+    seal: SealService
+    mcp: McpServers
 
 
 class Platform:
@@ -270,6 +283,9 @@ def _build(
     behavior = BehaviorService(db, settings)
     cases = CaseService(pg, alerts, logs)
     intel = IntelService(db, settings)
+    # Servers that speak MCP answer when a person asks, and never by themselves.
+    mcp = base.mcp if base else McpServers(pg, credentials)
+    intel.approved = lambda: mcp.providers("lookup")
     sources = SourceService(db, tenant)
     rules, soc, hunts = RuleService(db), SocService(db), HuntService(pg, logs)
     chains = ChainService(pg, alerts)
@@ -293,7 +309,14 @@ def _build(
         integrations=integrations.instances, ask=assistant.ask, documents=documents,
     )  # fmt: skip
     helper = SocAssistant(pg, provider, tools, platform.workers)
+    usage, drift = UsageService(pg, db), DriftService(pg, db, settings, delivery)
+    service_levels = ServiceLevelService(pg, delivery)
+    governed = build_compliance(
+        pg, db, sources=sources, quality=quality, health=health, service_levels=service_levels, response=response,
+        drift=drift, usage=usage, people=lambda: platform.users.all(tenant), signing=signing, credentials=credentials, delivery=delivery,
+    )  # fmt: skip
     return Services(
+        mcp=mcp,
         soc_assistant=helper,
         workflows=WorkflowService(pg, provider, helper),
         documents=documents,
@@ -344,12 +367,17 @@ def _build(
         alerts=alerts,
         rules=rules,
         engine=engine,
-        service_levels=ServiceLevelService(pg, delivery),
+        service_levels=service_levels,
+        compliance=governed.compliance,
+        findings=governed.findings,
+        duties=governed.duties,
+        audits=governed.audits,
+        seal=governed.seal,
         controls=controls,
         boards=BoardService(pg, logs),
         sharing=SharingService(pg, settings.intel_internal_domains),
-        usage=UsageService(pg, db),
-        drift=DriftService(pg, db, settings, delivery),
+        usage=usage,
+        drift=drift,
         assurance=AssuranceService(pg, db, controls, signing),
         packages=EvidencePackages(pg, db, cases, logs, provider.names, signing),
         vulnerabilities=VulnerabilityService(pg, settings),
@@ -432,8 +460,16 @@ class Context:
         self.user = user
         self.ip = client_ip(request)
         self.permissions: frozenset[Permission] = frozenset()
+        self.policy = ""  # the right that the decision was about
         self.who: SignedIn | None = None
         self.view = View()
+
+    def is_same(self, email: str) -> bool:
+        """Whether an address belongs to this person, also with a second account."""
+        if email.lower() == self.user.email.lower():
+            return True
+        other = self.services.users.by_email(email)
+        return bool(other and self.services.access.same_person(other.id, self.user.id))
 
     @property
     def is_admin(self) -> bool:
@@ -447,6 +483,8 @@ class Context:
         self.services.audit.record(
             action, outcome=outcome, actor_id=str(self.user.id), actor_email=self.user.email,
             actor_role=self.user.role, resource=resource, ip=self.ip, details=details,
+            session=self.who.session[:16] if self.who else "", reason=str(details.get("reason") or details.get("why") or ""),
+            policy=self.policy,
         )  # fmt: skip
 
 
@@ -478,6 +516,7 @@ def require(permission: Permission, *, proof: bool = False) -> Callable[..., Con
         permissions = view.allowed(permissions)
         context = Context(request, services, user)
         context.permissions, context.who, context.view = permissions, who, view
+        context.policy = permission
         if permission not in permissions:
             context.audit("access.denied", resource=request.url.path, outcome="denied",
                           permission=permission)  # fmt: skip

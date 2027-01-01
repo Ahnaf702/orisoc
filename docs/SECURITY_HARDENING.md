@@ -167,7 +167,8 @@ Sign-ins, denied access, questions with their SQL, exports, opened events, look-
 actions, questions to the assistant with the tools and the number of events that it used, and changes to alerts, cases, assets, rules, log sources, inputs, credentials, AI providers and policies, routing, formats, indicators,
 reports, users, roles and tenants. The API account can add records
 but not change or remove them. If a record cannot be written, it goes to the application log at ERROR level
-instead, and the action still succeeds. The database administrator can alter the log; copy it elsewhere if that matters to you.
+instead, and the action still succeeds. Every few minutes the log is [sealed](AUDITOR_GUIDE.md#an-independent-copy-of-the-audit-log), so a change shows. The administrator
+of the server could still write a false history with a new seal: **run the receiver on a computer of somebody else.**
 
 ## Known limits
 

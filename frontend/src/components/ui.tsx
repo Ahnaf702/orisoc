@@ -124,6 +124,7 @@ export function Dialog(props: {
   onClose: () => void;
   children: ReactNode;
   side?: boolean;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -134,7 +135,7 @@ export function Dialog(props: {
   return (
     <dialog
       ref={ref}
-      className={props.side ? "side" : undefined}
+      className={props.wide ? "wide" : props.side ? "side" : undefined}
       aria-labelledby={id}
       onClose={props.onClose}
       onClick={(event) => {

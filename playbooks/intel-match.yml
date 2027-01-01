@@ -1,0 +1,29 @@
+# An indicator of an attack was found, now or in older logs.
+id: intel-match
+title: Threat intelligence match and search in older logs
+playbook:
+  description: An address, a domain or a file that is known from attacks stands in the logs. Checks the source of the indicator first, then looks back in time.
+  owner: threat-intelligence@example.com
+  trigger: {webhook: [indicator, src_ip, host], exclude: [{field: src_ip, op: in, value: "8.8.8.8,1.1.1.1"}]}
+  evidence: [indicator]
+  approval: An analyst confirms the indicator before something is blocked. A shared address, such as one of a large cloud, is not blocked.
+  connectors: [Source of threat intelligence, Firewall or block list]
+  max_hours: 72
+  manual_recovery: Take the block back under Response and mark the indicator as a false one.
+  start: good
+  steps:
+    good: {type: question, title: Is the indicator good, text: "{indicator}: how old is it, who says it, and is it shared by others who are harmless?", answers: {good: back, old or shared: weak}, timeout_minutes: 240, on_timeout: back}
+    back: {type: check, title: Was it there before, query: "{indicator}", minutes: 43200, after: false, found: hosts, next: block_ask}
+    hosts: {type: note, title: List every system, text: "List every system and person that had to do with {indicator} in the last 30 days, with the first time.", as_task: true, next: block_ask}
+    block_ask: {type: branch, title: Is it an address, cases: [{field: src_ip, op: exists, next: block}], next: others}
+    block: {type: action, title: Block the address, action: block_ip, target: "{src_ip}", undo_on_stop: true, next: others, on_failure: by_hand}
+    by_hand: {type: note, title: Block by hand, text: "{src_ip} is not blocked. Explain why, or block it at the firewall.", as_task: true, next: others}
+    others: {type: note, title: Look for relatives, text: "Look for other indicators of the same report. Use only names that the source gives. Do not say who is behind it.", as_task: true, next: again}
+    again: {type: check, title: Does it come back, query: "{indicator} action:connection_allowed", minutes: 1440, found: more, next: explain}
+    more: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: explain, on_failure: explain}
+    weak: {type: note, title: Lower the score, text: "Lower the score of {indicator} or let it end, and say why."}
+    explain: {type: note, title: Write it down, text: "Write what was found, since when, and how sure you are."}
+examples:
+  - {name: A good indicator with a history, context: {indicator: 203.0.113.66, src_ip: 203.0.113.66}, answers: {good: good}, found: {back: 12}, passes: [hosts, block, others, explain], avoids: [weak]}
+  - {name: An old one, context: {indicator: cdn.example}, answers: {good: old or shared}, passes: [weak], avoids: [block]}
+  - {name: A public resolver, context: {indicator: 8.8.8.8, src_ip: 8.8.8.8}, expect: not_started}

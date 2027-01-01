@@ -1,11 +1,15 @@
 # Test report
 
-What was run for version 0.6.0, against what, and with which result. 1 January 2027, on one virtual machine with
+What was run for version 0.7.0, against what, and with which result. 1 January 2027, on one virtual machine with
 2 CPU cores and 8 GB of memory. **Conclusion: release candidate with pending validation.** Everything below ran in the project's own
-environment. What needs yours is under [what was not tested](#what-was-not-tested).
+environment. What needs yours is under [what was not tested](#what-was-not-tested). Automated tests say nothing about a certification, an approval by an authority, or fitness for production.
 
 - [Results](#results)
-- [The seven acceptance scenarios](#the-seven-acceptance-scenarios)
+- [Upgrade and way back](#upgrade-and-way-back)
+- [The whole way](#the-whole-way)
+- [The nine demonstrations](#the-nine-demonstrations)
+- [Reports while events arrive](#reports-while-events-arrive)
+- [Cluster on one computer](#cluster-on-one-computer)
 - [Skipped tests](#skipped-tests)
 - [What was tested against what](#what-was-tested-against-what)
 - [What was found and corrected](#what-was-found-and-corrected)
@@ -15,61 +19,102 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 
 ## Results
 
-| Check | 0.5.0 | 0.6.0 |
+| Check | 0.6.0 | 0.7.0 |
 |---|---|---|
-| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 1,942 passed, 9 skipped | 2,162 passed, 9 skipped |
-| Coverage of the backend | 91 % | 91 % |
-| Frontend: tests | 60 passed | 73 passed |
+| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 2,162 passed, 9 skipped | 2,568 passed, 10 skipped |
+| Coverage of the backend | 91 % | 90 % |
+| Frontend: tests | 73 passed | 100 passed |
 | Types, lint and build of both | No findings | No findings |
-| Detection rules, in Python and as queries | 315 rules, 671 cases | 337 rules, 725 cases |
-| Normalizers | 20 parsers, 103 profiles | 23 parsers, 103 profiles |
-| Register of capabilities | | 253 entries, no problem found |
-| Started with Docker Compose | All healthy | All healthy, `scripts/smoke_test.py` passes |
-| `scripts/demo_incident.py`, 14 steps | Passed | Passed on 0.5.0 before the upgrade |
-| `scripts/bank_example.py`, 8 parts | | Passed |
-| Every new page in a browser, wide and as on a phone | | No errors, nothing wider than the screen |
-| Secrets in the files and in the history, with gitleaks | None | None |
+| Detection rules, in Python and as queries | 337 rules, 725 cases | 337 rules, 725 cases |
+| Register of capabilities | 253 entries | 303 entries, no problem found |
+| Contract of the API compared with 0.6.0 | | Nothing that could break a program |
+| Started with Docker Compose from a clean copy | All healthy | All healthy. `smoke_test.py`, `demo_incident.py`, `bank_example.py`, `governance_example.py` and `release_gate.py` pass. |
+| Every list, metric and report on filled demo data | | 131 lists, 45 metrics, 188 reports: no error. What had no data said so. |
+| Pages checked by a program for barriers (axe, WCAG 2.2 AA) | | 65 pictures with 0 barriers. 70 pages in both themes without a contrast problem. |
 | `ansible-lint` | No findings | No findings |
+| Secrets in the files and in the history, with gitleaks | None | None in 149 versions |
 
-**Upgrade with Compose.** A populated 0.5.0 with 26,488 events, a case, 18 assets and a hosted model:
+A program finds only a part of all barriers. Nobody tested with a screen reader.
+
+## Upgrade and way back
+
+**With Compose**, a filled 0.6.0 with 26,515 events:
 
 | Step | Result |
 |---|---|
-| To 0.6.0 | The same number of events with the same checksum, and the same cases, notes, assets and actions. The hosted model waits for an approval. |
+| To 0.7.0 | The same events with the same checksum, 337 rules, the same cases. Boards are there as copies. |
 | The migration a second time | Nothing applied |
-| `prepare_rollback`, back to 0.5.0 | The same data. All checks of 0.5.0 pass, no error in its logs. The case in a compartment is not visible, and new cases get free numbers. |
-| Forward again | The same data. All 337 rules are back, and the hold is intact. |
-| Backup, events deleted from the log, restore | The hold kept its events, and both are there after the restore |
+| `prepare_rollback`, back to 0.6.0 | The same checksum. Its checks pass, no error in its logs. |
+| Forward again | The same checksum. Afterwards [the whole way](#the-whole-way) passed again. |
 
-**Upgrade with Ansible**, on a new Ubuntu 24.04 system container with 505 events:
+**With Ansible**, on a new system container with Ubuntu 24.04:
 
 | Step | Result |
 |---|---|
-| Install 0.5.0, then `upgrade.yml` | Passed, the same events with the same checksum. `acceptance.yml` passes with a new alert and a new case. |
-| `rollback.yml` | 0.5.0 runs with the same data, and its checks pass |
-| `upgrade.yml` with a check that was made to fail | 0.5.0 runs again by itself, with the same data, and its checks pass |
+| `preflight.yml` and installation of 0.6.0 | "Everything works", no failed step |
+| `upgrade.yml` to 0.7.0, then `acceptance.yml` | The same events with the same checksum, and the same cases. All steps passed. |
+| The same installation again | `changed=0` |
+| [The path for beginners](GETTING_STARTED.md): second factor, rsyslog of another system, sample, first event, alert, case, playbook put into use by a second person, simulated actions, report approved by a second person, signed file checked | Passed, by the API |
+| `orisoc backup`, `restore --check`, a case made afterwards, `restore` | Complete. Without typing the word, nothing is changed. |
+| `rollback.yml` to 0.6.0 | The same checksum and cases, no error in its logs. The playbook with new steps is out of use and named. |
+| `upgrade.yml` again | The same checksum and cases. The final report is still there. |
 
-**Cluster on one computer**, with [the test](HIGH_AVAILABILITY.md#what-was-measured) that kills one server after the other: 29,500 events
-accepted, and each ClickHouse server has all of them once. After PostgreSQL was killed, cases were stored again 2.8 seconds after
-the decision of a person. **One of 387 accepted cases was lost**, the last before the crash, because the copy follows without
-delaying the first server.
+## The whole way
 
-## The seven acceptance scenarios
+`scripts/release_gate.py` ran against a stack that had been upgraded, taken back and upgraded again, and passed:
 
-| Scenario | Result | How |
+- A VPN that nobody knew sends by HTTPS after its sample was looked at. A Linux server sends by syslog. The same address fails at one and gets in at the other.
+- Both become one case with evidence. The same events twice, and events that come late, change no count.
+- A program asks OriSOC by MCP how often the address was seen, and the summary of the case names its events. Asking an outside server is in `test_mcp.py`.
+- A board is shared with a person who has fewer rights. That person sees no data of the sharer, and nothing after the sharing ended.
+- A playbook runs simulated. Its author cannot put it into use, and an answer counts once. That a restart repeats no action is in `test_playbook_engine.py`.
+- The same account name in a second tenant sees nothing of all this.
+- A signed report is checked outside of OriSOC, and a changed copy fails.
+
+## The nine demonstrations
+
+| | Result | Test |
 |---|---|---|
-| 1. A change of rights before an unusual approval. An approved exception and the same numbers in a second tenant change nothing. | Passed | Two real tenants. The evidence of the alert names who entered and who approved. |
-| 2. A hosted model gets stand-ins only. A hidden instruction and an invented reference do nothing. Access that is taken back counts at once. | Passed | A program that records what it was sent |
-| 3. Rate limit, invalid answer, timeout, expired key, no budget | Passed | The same. In each case a rule raised its alert, a draft was written by the fixed rules, and a case was opened. |
-| 4. A mandatory field is lost while the volume stays | Passed | The owner gets one message with the rules that need it, and one when it is back |
-| 5. The same batch and the same callback twice | Passed | No event, alert, ticket or action twice. Two payments of the same amount stay two. |
-| 6. A hold, the normal retention, a restore, a signed package, an auditor | Passed | The events were deleted by hand instead of waiting 90 days. A changed file fails the check. |
-| 7. A collector, a database node and a site fail | **Partly** | A collector keeps its events on disk and cleans them first. Of 29,500 events, none was lost or came twice. Of 387 cases, one was lost when PostgreSQL was killed. A site was not tested: there is no second one. |
+| 1. A branch loses a field while the volume stays | Passed: coverage falls, one finding, and the reports name the gap | `test_release_gates.py`, `test_operations.py` |
+| 2. One check for several laws, a stricter number only where it applies, old evidence, an exception | Passed | `test_compliance.py` |
+| 3. A sample and its report again after everything changed. A correction is a new revision. | Passed | `test_compliance.py`, `test_reporting.py` |
+| 4. Somebody loses a right after a report was planned | Passed: preview, link, download and sentences give nothing any more | `test_reporting.py` |
+| 5. A hold, a changed export, and an audit log that stops | Passed: the receiver reports by itself | `test_holds.py`, `test_compliance.py` |
+| 6. One person enters and approves a payment | Passed: a restricted referral, a duty whose time passes, and nothing is sent | `test_compliance.py`, `test_banking.py` |
+| 7. A model invents a source and a total | Passed, with a simulated model. Without a model the report is the same. | `test_reporting.py` |
+| 8. Midnight, shifts, double events, a changed clock, missing times, nothing at all, cases that were opened again | Passed, with known sums | `test_reporting.py` |
+| 9. Reports while events arrive, backup, migration, way back | Passed with the figures below, for **this small machine** | `benchmarks/reporting.py` |
+
+## Reports while events arrive
+
+Batches of 500 events over HTTPS, and whole report packs made at the same time, for 40 to 60 seconds each:
+
+| | Events alone | Reports alone | Planned load | Peak |
+|---|---|---|---|---|
+| Events asked for, a second | 1,000 | 0 | 1,000 | 5,000 |
+| **Events taken, a second** | 1,000 | | 842 | 1,061 |
+| Events lost or refused | 0 | | 0 | 0 |
+| Answer to a batch, median and 95 of 100 | 0.30 s, 0.47 s | | 0.53 s, 0.94 s | 1.2 s, 2.2 s |
+| Until the last event can be searched | 0.24 s, 0.57 s | 0.32 s, 0.61 s | 0.50 s, 0.73 s | 1.6 s, 2.1 s |
+| Reports at once | 0 | 4 | 4 | 8 |
+| Time for a report | | 1.3 s, 3.8 s | 2.5 s, 8.5 s | 7.0 s, 45 s |
+| Reports that failed | | 0 | 0 | 0 |
+| From an event to its alert, by a rule that runs each minute | 24 s | 51 s | 58 s | 56 s |
+
+**Reading it.** Two processors hold databases, service, rules and reports, and the program that sends the events. At the planned load with four reports at once, the machine is full: it takes 842 events a second instead of 1,000, and the sender
+waits. Nothing is lost, and alerts stay within a minute, because that is how often this rule runs. At the peak, one report in twenty takes 45 seconds. **Size a real server with your own rate, and put large reports outside of the busy hours.**
+
+Raw figures: [benchmark-reporting-results.json](benchmark-reporting-results.json).
+
+## Cluster on one computer
+
+[The test](HIGH_AVAILABILITY.md#what-was-measured) kills one server after the other: 28,700 events accepted, and each ClickHouse server has all of them once. After PostgreSQL was killed, cases were stored again 2.8 seconds after the
+decision of a person, and all 400 were there. In the same test of 0.6.0, one of 387 was lost, so **do not count on none**.
 
 ## Skipped tests
 
-Nine in the full run, because their servers were not started. Six passed afterwards in a run of their own, with Kafka, NATS, MariaDB,
-CockroachDB, Firebird and VMware's simulator. The one with net-snmp cannot be built in our environment. It runs on GitHub with each pull request. Two
+Ten in the full run with coverage, because their servers or Node were not there. Six passed afterwards in a run of their own, with Kafka, NATS, MariaDB,
+CockroachDB, Firebird and VMware's simulator. The JavaScript example passed in an earlier full run with Node. The one with net-snmp cannot be built in our environment. It runs on GitHub with each pull request. Two
 need SQL Server and Oracle, and never ran.
 
 ## What was tested against what
@@ -87,6 +132,9 @@ need SQL Server and Oracle, and never ran.
 | Object storage with a lock | SeaweedFS | Cloud storage |
 | HDFS, Jira, ServiceNow, Fleet | | Servers that answer like the documentation |
 | Payment systems | | Invented records in our format, card messages and ISO 20022 |
+| MCP | The official Python library, as client and as server | Every provider of threat intelligence |
+| Receiver for the audit log | Our own program on the same machine | A computer of somebody else |
+| Live response from playbooks | | Every receiver |
 | Language models | In 0.4.0: llama.cpp with Qwen2.5 3B | OpenAI and Anthropic, with their errors, limits and timeouts |
 | Threat intelligence | | OpenCTI with its published schema, VirusTotal, lists of vulnerabilities |
 
@@ -95,35 +143,37 @@ them. It says nothing about a large language model, because none was available.
 
 ## What was found and corrected
 
-- **Version 0.5.0 could not start its detection or its assistant after a way back**, because of new columns and rules that it did not understand. The columns moved to a table of
-  their own, and `prepare_rollback` covers every kind of rule.
-- Rules of the library did not return after the next upgrade. They do now.
-- Records of one batch counted as out of order, because they all arrived in the same moment.
-- Changing a control in the console would have deleted its goal and risk.
-- Saving the sign-in policy in the console would have turned the directory and SAML off.
-- Payment records that waited on the disk of a collector were not cleaned yet. They are cleaned before they wait.
-- **Ansible started the earlier version after a failed upgrade without preparing the data**, so rules of 0.6 would have stopped the
-  detection of 0.5. `upgrade.yml` and `rollback.yml` prepare it now.
-- A test failed from 1 January on, because dates of the last year are written with the year.
-- Somebody who needs a second person for an export had no way to see whether it was approved.
+- **Repeated lines of Ubuntu's rsyslog were not seen by rules.** "message repeated 2 times" is now that many events.
+- **Tables of a PDF were blue below a chart**, and words in narrow columns broke. Found by looking at the pages.
+- A release candidate of this version copied boards of 0.6 in a form that it could not open.
+- A source of a test that nobody expected made the whole report of controls fail.
+- **A container could be called unhealthy on a busy server**, because its check loaded the whole service and took longer than the time for the check.
+- Controls that could not be measured during a restart stayed "not known" for a day. They are tried again after 15 minutes.
+- Rules that lack a field were shown as raw data under New sources, and a proposal showed the whole logic of a rule instead of what changes.
+- Days of long searches began at the hour of the question and not at midnight.
+- The benchmark used addresses that could belong to an older alert, and then waited for a new one in vain.
+- The guide for administrators still said that there is no second factor.
 
 ## What was not tested
 
 - **Any system of a bank**: core banking, switch, ATM, card processing, security module.
 - **Commercial products, clouds and identity providers**, Active Directory, and real mail servers. No account, license or device was available. That concerns most entries of the
   [vendor catalog](VENDOR_CATALOG.md), and each one says so.
+- **Any provider of threat intelligence over MCP**, and libraries made from the contract of the API.
 - **Jira, ServiceNow, Fleet, HDFS**: only programs that answer like their documentation.
 - **Large language models**, hosted or local. See the [evaluation report](AI_EVALUATION_REPORT.md).
 - **Windows, SQL Server, Oracle, MySQL, real network devices, NFS, data diodes.** Kerberos and ETW are not built.
 - **A cluster on several computers**, a network that breaks in the middle, a second site.
-- **Load.** No test ran for days, and none at double the planned rate.
+- **Load.** No test ran for days, and none at double the planned rate. 5,000 events a second were asked for on this machine and not reached.
+- **The independent receiver** on a computer of somebody else.
+- **The words in Bengali** by a native speaker, and the console with a screen reader.
 - **The appliance and the PDF guide** were not built again. They describe version 0.4.0.
 - Physical machines, arm64, certificates from a public CA.
-- **A penetration test by somebody else**, and an audit by an examiner.
+- **A penetration test by somebody else, an audit by an examiner, and a legal review of the obligations.**
 
 ## Results of earlier versions that were not repeated
 
-Restore of a backup of 0.3, Ansible on Ubuntu 22.04, the large [benchmark](BENCHMARK.md), the local model, and the
+An upgrade with Ansible that fails and goes back by itself (0.6.0), Ansible on Ubuntu 22.04, the large [benchmark](BENCHMARK.md), the local model, and the
 [appliance](APPLIANCE_GUIDE.md).
 
 ## Run it yourself

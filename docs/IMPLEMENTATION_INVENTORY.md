@@ -1,7 +1,8 @@
 # Implementation inventory
 
 **Version 0.5.0 and later** have their own record: the [capability matrix](CAPABILITY_MATRIX.md) lists each entry once, what
-it does, how far it was checked and what is missing. The [test report](TEST_REPORT.md) holds the results. This page is the history of
+it does, how far it was checked and what is missing. Its last part maps each requirement of the requests for 0.5, 0.6 and 0.7
+to the entries that answer it. [Audits and reports](AUDIT_AND_REPORT_COVERAGE.md) have a row each. The [test report](TEST_REPORT.md) holds the results. This page is the history of
 version 0.4.0.
 
 The audit that was made before the work on version 0.4.0 began, and what became of each point. It compares the

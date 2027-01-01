@@ -1,0 +1,122 @@
+{
+  "measured_at": "2027-01-01T17:44:53+00:00",
+  "computer": "x86_64, 2 processors, one virtual machine with everything on it",
+  "note": "Invented events, one tenant, demo data. No statement about other computers.",
+  "version": "0.7.0",
+  "rounds": [
+    {
+      "round": "events alone",
+      "seconds": 40.5,
+      "events_sent": 40500,
+      "events_a_second": 1000,
+      "asked_for": 1000,
+      "events_refused": 0,
+      "events_stored": 40500,
+      "seconds_to_catch_up": 0.1,
+      "answer_to_a_batch_seconds": {
+        "count": 81,
+        "median": 0.295,
+        "p95": 0.474,
+        "max": 0.614
+      },
+      "until_searchable_seconds": {
+        "count": 18,
+        "median": 0.237,
+        "p95": 0.568,
+        "max": 0.568
+      },
+      "reports_at_once": 0,
+      "report_seconds": {},
+      "reports_failed": 0,
+      "event_to_alert_seconds": 23.6
+    },
+    {
+      "round": "reports alone",
+      "seconds": 52.4,
+      "events_sent": 0,
+      "events_a_second": 0,
+      "asked_for": 0,
+      "events_refused": 0,
+      "events_stored": 0,
+      "seconds_to_catch_up": 0.1,
+      "answer_to_a_batch_seconds": {},
+      "until_searchable_seconds": {
+        "count": 22,
+        "median": 0.319,
+        "p95": 0.607,
+        "max": 0.743
+      },
+      "reports_at_once": 4,
+      "report_seconds": {
+        "count": 117,
+        "median": 1.322,
+        "p95": 3.801,
+        "max": 4.672
+      },
+      "reports_failed": 0,
+      "event_to_alert_seconds": 50.6
+    },
+    {
+      "round": "planned load",
+      "seconds": 60.0,
+      "events_sent": 50500,
+      "events_a_second": 842,
+      "asked_for": 1000,
+      "events_refused": 0,
+      "events_stored": 50500,
+      "seconds_to_catch_up": 0.1,
+      "answer_to_a_batch_seconds": {
+        "count": 101,
+        "median": 0.529,
+        "p95": 0.942,
+        "max": 1.094
+      },
+      "until_searchable_seconds": {
+        "count": 24,
+        "median": 0.503,
+        "p95": 0.726,
+        "max": 0.788
+      },
+      "reports_at_once": 4,
+      "report_seconds": {
+        "count": 65,
+        "median": 2.513,
+        "p95": 8.532,
+        "max": 9.144
+      },
+      "reports_failed": 0,
+      "event_to_alert_seconds": 58.3
+    },
+    {
+      "round": "peak load",
+      "seconds": 59.8,
+      "events_sent": 63500,
+      "events_a_second": 1061,
+      "asked_for": 5000,
+      "events_refused": 0,
+      "events_stored": 63500,
+      "seconds_to_catch_up": 0.1,
+      "answer_to_a_batch_seconds": {
+        "count": 127,
+        "median": 1.246,
+        "p95": 2.226,
+        "max": 3.052
+      },
+      "until_searchable_seconds": {
+        "count": 16,
+        "median": 1.626,
+        "p95": 2.134,
+        "max": 2.134
+      },
+      "reports_at_once": 8,
+      "report_seconds": {
+        "count": 28,
+        "median": 7.018,
+        "p95": 45.33,
+        "max": 45.38
+      },
+      "reports_failed": 0,
+      "event_to_alert_seconds": 55.5
+    }
+  ]
+}

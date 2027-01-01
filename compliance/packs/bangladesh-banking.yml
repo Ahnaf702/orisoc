@@ -1,0 +1,120 @@
+id: bangladesh-banking
+title: Bangladesh banking
+version: "2027.1"
+jurisdictions: [BD]
+asks:
+  - Which licenses of Bangladesh Bank do you have (bank, finance company, MFS, PSP, PSO)?
+  - Which services run in a cloud, and which are outsourced?
+  - Which systems did an authority name as critical information infrastructure?
+instruments:
+  - id: bb-ict-4
+    name: Guideline on ICT Security
+    edition: "Version 4.0, 2023"
+    issuer: Bangladesh Bank
+    url: https://www.bb.org.bd/aboutus/regulationguideline/brpd/jun192023_ictsecurityv4.pdf
+    published: 2023-04-01
+    published_note: The document says 2023. Other pages say April 2023, and the address of the file names 19 June 2023.
+    supersedes: Version 3.0, May 2015
+    authority: regulation
+    services: [Banks, finance companies, MFS, PSP, PSO, white label ATM and merchant acquirers]
+    checked: publisher
+    checked_at: 2027-01-01
+    clauses:
+      - {id: "2.4", title: The organization audits its own information systems, force: mandatory, controls: [GOV-02]}
+      - {id: "3.3", title: "Risks are treated, and the controls are watched", force: mandatory, controls: [GOV-01]}
+      - {id: "4.2", title: Changes are managed, force: mandatory, controls: [CHG-01, CHG-02]}
+      - {id: "4.3", title: Incidents are managed, force: mandatory, controls: [INC-01, INC-02]}
+      - {id: "4.5", title: Capacity is managed, force: mandatory, controls: [OPS-03]}
+      - {id: "5.11", title: Systems are upgraded and patched, force: mandatory, controls: [VUL-01]}
+      - {id: "5.17.1", title: "A central log system collects the events of servers, network devices, operating systems, databases and applications", force: mandatory, controls: [LOG-01]}
+      - {id: "5.17.2", title: All systems use one common and exact source of time, force: mandatory, controls: [LOG-03]}
+      - {id: "5.17.3", title: Events of several sources are related to each other in the analysis, force: mandatory, controls: [DET-01]}
+      - {id: "5.17.4", title: The logging of systems is connected to a SIEM, force: mandatory, controls: [LOG-01, DET-01]}
+      - {id: "5.17.5", title: Several log servers keep collecting when one fails, force: recommended, controls: [RES-03]}
+      - {id: "5.17.6", title: Logs are archived and kept as the policy of the organization says, force: mandatory, controls: [LOG-05, LOG-06],
+         note: "The guideline names no number of days. Enter the number of your own policy."}
+      - {id: "5.18", title: Cryptography and its keys are managed, force: mandatory, controls: [KEY-01]}
+      - {id: "6.2", title: Vulnerabilities are assessed and penetration is tested, force: mandatory, controls: [VUL-01, VUL-02]}
+      - {id: "6.3.2", title: The plan for incidents is looked at every year, force: mandatory, controls: [INC-06], conditions: {valid_days: 365}}
+      - {id: "6.3.10", title: There is a security operations center, force: mandatory, controls: [INC-01]}
+      - {id: "6.3.12", title: Alerts are analyzed and reach the right people, force: mandatory, controls: [LOG-07, INC-01]}
+      - {id: "6.3.13", title: People who can handle incidents are available around the clock, force: mandatory, controls: [INC-07]}
+      - {id: "6.3.17", title: Security logging is on for all hosts and network devices, force: mandatory, controls: [LOG-01, LOG-02]}
+      - {id: "6.4.3", title: The response team reports to the response team of Bangladesh Bank, force: mandatory, controls: [INC-04]}
+      - {id: "6.5", title: Information about threats is used, force: mandatory, controls: [DET-04]}
+      - {id: "6.6", title: Digital forensics is possible, force: mandatory, controls: [EVD-01, EVD-02]}
+      - {id: "8.1.2", title: The handling of identities is reviewed regularly, force: mandatory, controls: [IAM-03]}
+      - {id: "8.1.5", title: Each activity belongs to one person and is logged for audits, force: mandatory, controls: [IAM-01, LOG-08]}
+      - {id: "8.3.2", title: "Privileged people sign in strongly, are few, do not share accounts, and what they do is looked at in time", force: mandatory, controls: [IAM-01, IAM-04]}
+      - {id: "9.2.1.7", title: The recovery site is tested at least every year, force: mandatory, controls: [RES-02], conditions: {valid_days: 365}}
+      - {id: "9.2.2.9", title: It is tested regularly whether backups can be restored, force: mandatory, controls: [RES-01]}
+      - {id: "11.5", title: Payment cards are protected, force: mandatory, controls: [PAY-01]}
+      - {id: "11.8.1", title: The control framework of SWIFT is followed, force: mandatory, controls: [PAY-04]}
+      - {id: "11.8.3", title: The SWIFT environment is attested every year, force: mandatory, controls: [PAY-04], conditions: {valid_days: 365}}
+      - {id: "12.1", title: Outsourcing keeps the control with the organization, force: mandatory, controls: [SUP-01]}
+      - {id: "13.2", title: Employees are trained, force: mandatory, controls: [GOV-04]}
+      - {id: "14.1", title: Artificial intelligence is governed, force: mandatory, controls: [AI-01, AI-02]}
+  - id: bb-csf-1
+    name: Cybersecurity Framework
+    edition: "Version 1.0, 2026"
+    issuer: Bangladesh Bank
+    url: https://www.bb.org.bd/aboutus/regulationguideline/brpd/Cybersecurity%20Framework.pdf
+    published: 2026-03-29
+    published_note: "BRPD-2 Circular No. 02 of 29 March 2026, as other pages report. The framework itself names only the year."
+    deadline: 2026-12-31
+    authority: regulation
+    services: [Banks, finance companies, MFS, PSP, PSO]
+    checked: publisher
+    checked_at: 2027-01-01
+    note: News of December 2026 says that Bangladesh Bank plans to publish the circular again with penalties. Look for a newer one before you approve this.
+    clauses:
+      - {id: "3.1.6.3", title: "Suppliers are assessed routinely, with audits or tests", force: mandatory, controls: [SUP-01]}
+      - {id: "3.1.7.7", title: Cloud providers are audited, force: mandatory, controls: [SUP-01]}
+      - {id: "3.1.9.1", title: "Activities of people, exceptions and security events are logged and watched", force: mandatory, controls: [LOG-01, LOG-07]}
+      - {id: "3.1.9.2", title: What privileged people do is logged and looked at by somebody independent, force: mandatory, controls: [IAM-04, LOG-08]}
+      - {id: "3.1.9.5", title: Audit logs are kept as long as the rules for records ask, force: mandatory, controls: [LOG-05]}
+      - {id: "3.1.9.6", title: Clocks follow one agreed source of time, force: mandatory, controls: [LOG-03]}
+      - {id: "3.1.9.15", title: Administrators cannot erase or stop the log of what they do, force: mandatory, controls: [LOG-08]}
+      - {id: "4.1.2.10", title: Access changes with the work of a person, force: mandatory, controls: [IAM-06]}
+      - {id: "4.1.2.12", title: Administrators and all remote access use more than one factor, force: mandatory, controls: [IAM-01]}
+      - {id: "4.1.2.16", title: Rights of people are reviewed regularly, force: mandatory, controls: [IAM-03]}
+      - {id: "4.1.3.21", title: Security events and logs of important parts are looked at every day, force: mandatory, controls: [LOG-07], conditions: {review_hours: 24}}
+      - {id: "4.1.4.12", title: Critical patches are installed within a month, force: mandatory, controls: [VUL-01], conditions: {fix_days: 30}}
+      - {id: "4.1.8.9", title: The data center and the recovery site are watched around the clock, force: mandatory, controls: [INC-07]}
+      - {id: "5.1.2.9", title: Audit logs are reviewed every week or more often, force: mandatory, controls: [LOG-07], conditions: {review_hours: 168}}
+      - {id: "5.1.2.13", title: Limits of alerts are tuned every month or more often, force: mandatory, controls: [DET-03], conditions: {valid_days: 31}}
+      - {id: "5.1.2.18", title: Assets are discovered every day or more often, force: mandatory, controls: [AST-01]}
+      - {id: "5.1.2.25", title: Vulnerabilities and penetration are tested every year and after large changes, force: mandatory, controls: [VUL-02], conditions: {valid_days: 365}}
+      - {id: "5.1.2.27", title: "Access of people who leave ends within 24 hours, and after 5 working days at the latest", force: mandatory, controls: [IAM-06]}
+      - {id: "5.1.2.30", title: Alerts come together in one place, force: mandatory, controls: [DET-01]}
+      - {id: "5.1.2.32", title: Service providers are watched and assessed again, force: mandatory, controls: [SUP-01]}
+      - {id: "6.1.3.4", title: The organization can respond around the clock, force: mandatory, controls: [INC-07]}
+      - {id: "6.1.3.16", title: Logs of privileged work are protected and looked at, force: mandatory, controls: [LOG-08, IAM-04]}
+      - {id: "7.1.1.12", title: The restore of backups is tested every quarter or more often, force: mandatory, controls: [RES-01], conditions: {valid_days: 92}}
+      - {id: "7.1.1.13", title: The response to incidents is exercised every year, force: mandatory, controls: [INC-06], conditions: {valid_days: 365}}
+      - {id: "8.1.2.1", title: "Critical incidents are reported to management, customers, BGD e-GOV CIRT and Bangladesh Bank within 72 hours", force: mandatory, controls: [INC-04],
+         duty: {recipient: Bangladesh Bank and BGD e-GOV CIRT, clock: occurred, severity: critical, stages: {initial: 72}}}
+      - {id: "8.1.3.4", title: An audit takes place every year and after a breach, force: mandatory, controls: [GOV-02], conditions: {valid_days: 365}}
+      - {id: "8.1.5.1", title: People meet after an incident and say what they learned, force: mandatory, controls: [INC-05]}
+  - id: bb-cloud
+    name: Guidelines on Cloud Computing
+    edition: "2023"
+    issuer: Bangladesh Bank
+    url: https://www.bb.org.bd/en/index.php/about/guidelist
+    published: 2023-03-01
+    authority: regulation
+    services: [Services in a cloud]
+    checked: secondary
+    checked_at: 2027-01-01
+    note: The publication itself was not read. Clauses have to be entered from it.
+    clauses: []
+  - id: bb-outsourcing
+    name: Guidelines on outsourcing of banks
+    edition: Present edition to be confirmed
+    issuer: Bangladesh Bank
+    url: https://www.bb.org.bd/en/index.php/about/guidelist
+    authority: regulation
+    services: [Outsourced services]
+    checked: none
+    note: The edition that is in force has to be confirmed.
+    clauses: []

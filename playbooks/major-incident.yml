@@ -1,0 +1,31 @@
+# The whole organization is affected, or an authority has to hear of it.
+id: major-incident
+title: Major incident and escalation to authorities
+playbook:
+  description: The incident is larger than the team. Names a leader, brings people together, keeps the time for authorities, and ends with lessons.
+  owner: ciso@example.com
+  trigger: {cases_from: critical}
+  evidence: [title]
+  approval: The leader of the incident decides about measures. Only the persons who are named for it speak with authorities, customers and the press.
+  connectors: [Messages to the response team, Service desk]
+  max_hours: 720
+  manual_recovery: Use the printed list of people and numbers when mail and phones are affected.
+  start: major
+  steps:
+    major: {type: question, title: Is it a major incident, text: "{title}. Are core services, many customers or payments affected?", needs_approver: true, answers: {"yes": start_all, "no": ordinary}, timeout_minutes: 30, on_timeout: start_all}
+    ordinary: {type: note, title: An ordinary incident, text: "The case goes on as an ordinary incident. Write the reason."}
+    start_all: {type: parallel, title: Begin at the same time, branches: {people: call, lead: lead, duties: duties}, next: rounds, on_failure: rounds}
+    call: {type: action, title: Call the response team, action: notify, target: "Major incident: {title}", next: "", on_failure: call_by_hand}
+    call_by_hand: {type: note, title: Call by hand, text: "The message could not be sent. Use the printed list.", as_task: true}
+    lead: {type: note, title: Name a leader, text: "Name the leader, somebody who writes, and the next time for a report.", as_task: true}
+    duties: {type: note, title: Open the duties, text: "Open the duties to tell authorities in this case. A named person assesses each of them, and the deadlines run.", as_task: true}
+    rounds: {type: loop, title: Reports at fixed times, body: situation, times: 20, pause_minutes: 240, until: {field: answer.situation, op: is, value: it is contained}, next: recover, on_failure: recover}
+    situation: {type: question, title: How is the situation, text: "Write the situation into the case: what is known, what is not, what comes next.", answers: {it goes on: "", it is contained: ""}, timeout_minutes: 240, on_timeout: ""}
+    recover: {type: question, title: Do the services work again, text: "Did the owners of the services confirm it, and is every temporary measure written down?", needs_approver: true, answers: {"yes": final, not yet: recover_later}}
+    recover_later: {type: wait, title: Wait a while, minutes: 240, next: recover}
+    final: {type: note, title: Write the final report, text: "Make the final incident report and let a second person approve it. Look at the duties for the final message.", as_task: true, next: lessons}
+    lessons: {type: note, title: Lessons, text: "Meet within ten working days. Write findings with an owner and a date.", as_task: true}
+examples:
+  - {name: Major, context: {title: Core banking is down}, answers: {major: "yes", situation: it is contained, recover: "yes"}, passes: [call, lead, duties, situation, final, lessons], avoids: [ordinary]}
+  - {name: Nobody answers, context: {title: Core banking is down}, answers: {situation: it goes on, recover: "yes"}, passes: [start_all, final]}
+  - {name: Not a major one, context: {title: One computer}, answers: {major: "no"}, passes: [ordinary], avoids: [call]}

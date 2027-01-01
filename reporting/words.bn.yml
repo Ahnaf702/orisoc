@@ -1,0 +1,279 @@
+# Words of the reports in Bengali. Numbers of cases, codes, names and times in UTC stay as they are.
+# A word that is missing here is shown in English, and a test names it.
+columns: |
+  1 to 7 days=১ থেকে ৭ দিন;31 to 90 days=৩১ থেকে ৯০ দিন;8 to 30 days=৮ থেকে ৩০ দিন;90 of 100 within=১০০-র ৯০টি এর মধ্যে
+  95 of 100 within, ms=১০০-র ৯৫টি এর মধ্যে, মি.সে.;99 of 100 within, ms=১০০-র ৯৯টি এর মধ্যে, মি.সে.;About=বিষয়;Accepted=গৃহীত;Account=হিসাব;Accounts=হিসাবসমূহ
+  Action=পদক্ষেপ;Added=যোগের সময়;Added by=যোগকারী;Address=ঠিকানা;Addresses=ঠিকানাসমূহ;Affected rules=আক্রান্ত নিয়ম;Alert=সতর্কতা;Alert raised=সতর্কতা উঠেছে
+  Alerts=সতর্কতা;Alerts after=পরের সতর্কতা;Alerts before=আগের সতর্কতা;Alerts raised=উত্থাপিত সতর্কতা;All=সব;Allowed=অনুমোদিত;Applies=প্রযোজ্য;Approved by=অনুমোদনকারী
+  Asked=অনুরোধের সময়;Asked by=অনুরোধকারী;Asset=সম্পদ;Assets=সম্পদ;Assigned to=দায়িত্বপ্রাপ্ত;Audit=নিরীক্ষা;Batch=ব্যাচ;By=কর্তা;CVE=CVE;CVSS=CVSS;Case=মামলা;Cases=মামলা
+  Cases closed=বন্ধ মামলা;Cases opened=খোলা মামলা;Cause=কারণ;Chain=শৃঙ্খল;Changed=পরিবর্তনের সময়;Checked=যাচাইয়ের সময়;Claimed=দাবিকৃত;Clause=ধারা;Clock from=সময় গণনা শুরু
+  Closed=বন্ধ;Closed in the period=সময়কালে বন্ধ;Company=প্রতিষ্ঠান;Conclusion=উপসংহার;Confirmed=নিশ্চিত;Contained=নিয়ন্ত্রিত;Contract=চুক্তি;Control=নিয়ন্ত্রণ;Cost=ব্যয়;Count=সংখ্যা
+  Counted, minutes=গণিত, মিনিট;Critical and high=সংকটপূর্ণ ও উচ্চ;Data=তথ্য;Day=দিন;Days=দিন;Days open=কত দিন খোলা;Deadline=সময়সীমা;Decided=সিদ্ধান্ত হয়েছে
+  Decided by=সিদ্ধান্তদাতা;Decision=সিদ্ধান্ত;Difference=পার্থক্য;Drawn=নেওয়া হয়েছে;Due=শেষ তারিখ;Duration, ms=সময়, মি.সে.;Edition=সংস্করণ;Ended=শেষ;Ends=মেয়াদ শেষ;Entries=ভুক্তি
+  Entry=ভুক্তি;Error=ত্রুটি;Escalated=উচ্চতর প্রেরণের সময়;Events=ঘটনা;Exception=ব্যতিক্রম;Exceptions=ব্যতিক্রম;Expected=প্রত্যাশিত;Expired=মেয়াদোত্তীর্ণ;Explained by=ব্যাখ্যাকারী
+  Failed=ব্যর্থ;Failure=ব্যর্থতা;False alarm=ভুল সতর্কতা;False alarms=ভুল সতর্কতা;Figure=পরিমাপ;Finding=পর্যবেক্ষণ;First=প্রথম;First seen=প্রথম দেখা;Found=পাওয়া গেছে;From=থেকে
+  From the future=ভবিষ্যতের সময়যুক্ত;Given=দেওয়ার সময়;Given by=প্রদানকারী;Happened=ঘটার সময়;Hash=হ্যাশ;Here=নিজস্ব স্থানে;Highest CVSS=সর্বোচ্চ CVSS;Highest class=সর্বোচ্চ শ্রেণি
+  Highest risk=সর্বোচ্চ ঝুঁকি;Hold=আইনি সংরক্ষণ;Host=হোস্ট;Hosts=হোস্ট;Hunt=অনুসন্ধান;Id=আইডি;Impact=প্রভাব;Importance=গুরুত্ব;In time=সময়মতো;In work=কাজ চলছে;Indicator=সূচক
+  Indicators=সূচক;Instance=ইনস্ট্যান্স;Instead=বিকল্প;Issuer=জারিকারী;Items in it=মোট সংখ্যা;Judged=বিচারকৃত;Kept, days=সংরক্ষণ, দিন;Key=কী;Kind=ধরন;Label=লেবেল;Last=শেষ
+  Last change=শেষ পরিবর্তন;Last measured=শেষ পরিমাপ;Last received=শেষ প্রাপ্তি;Last run=শেষ চালনা;Last seen=শেষ দেখা;Last sign of life=শেষ সাড়া;Last used=শেষ ব্যবহার;Late=বিলম্বিত
+  Later than 1 hour=১ ঘণ্টার বেশি দেরি;Lead=প্রধান;Level=স্তর;List=তালিকা;Locked=তালাবদ্ধ;Made=তৈরির সময়;Made by=প্রস্তুতকারী;Mapped rules=সংযুক্ত নিয়ম;Marking=চিহ্ন;Measured=পরিমাপের সময়
+  Median=মধ্যমা;Median, ms=মধ্যমা, মি.সে.;Message sent=বার্তা পাঠানো;Method=পদ্ধতি;Minutes until closed=বন্ধ হতে মিনিট;Minutes waiting=অপেক্ষা, মিনিট;Missing numbers=অনুপস্থিত নম্বর
+  Mode=ধরন;Model=মডেল;Name=নাম;Newest record=নতুনতম রেকর্ড;Next review=পরবর্তী পর্যালোচনা;Not looked at=দেখা হয়নি;Not read=পড়া যায়নি;Not readable=পাঠযোগ্য নয়
+  Not written down=লেখা হয়নি;Note=মন্তব্য;Noticed=নজরে আসার সময়;Oldest=সবচেয়ে পুরোনো;Oldest record=সবচেয়ে পুরোনো রেকর্ড;On=চালু;Open=খোলা;Opened=খোলার সময়
+  Opened again=পুনরায় খোলা;Outcome=ফল;Over 30 days=৩০ দিনের বেশি;Over 90 days=৯০ দিনের বেশি;Owner=দায়িত্বশীল;Part=অংশ;Payment=পরিশোধ;Person=ব্যক্তি;Place=স্থান;Playbook=প্লেবুক
+  Population=সমগ্রক;Problem=সমস্যা;Prompt=প্রম্পট;Provider=সেবাদাতা;Purpose=উদ্দেশ্য;Purposes=উদ্দেশ্য;Question=প্রশ্ন;Questions=প্রশ্ন;Questions to AI=এআই-কে প্রশ্ন;Raised=উত্থাপিত
+  Read, bytes=পঠিত, বাইট;Reason=কারণ;Receipt=প্রাপ্তিস্বীকার;Received=প্রাপ্ত;Recipient=প্রাপক;Recipients=প্রাপক;Records=রেকর্ড;Records found=পাওয়া রেকর্ড;Recovered=পুনরুদ্ধার
+  Reference=সূত্র;Referral=প্রেরণ;Rejected=প্রত্যাখ্যাত;Removed=সরানো হয়েছে;Report=প্রতিবেদন;Report valid until=প্রতিবেদনের মেয়াদ;Resource=সম্পদ;Response=প্রতিক্রিয়া;Result=ফলাফল
+  Review=পর্যালোচনা;Reviewed=পর্যালোচনার সময়;Reviewed by=পর্যালোচক;Revision=সংশোধিত সংস্করণ;Rights=অধিকার;Risk=ঝুঁকি;Roster=দায়িত্ব তালিকা;Rule=নিয়ম;Rules=নিয়ম
+  Rules that are on=চালু নিয়ম;SHA-256=SHA-256;Sample=নমুনা;Score=স্কোর;Search or note=অনুসন্ধান বা মন্তব্য;Searched from=অনুসন্ধান শুরু;Searched until=অনুসন্ধান শেষ;Searches=অনুসন্ধান
+  Seen=দেখা গেছে;Sent=পাঠানো;Service=সেবা;Services=সেবা;Setting=বিন্যাস;Severity=তীব্রতা;Share of false alarms, %=ভুল সতর্কতার হার, %;Share read, %=পঠিত অংশ, %;Shift=পালা;Since=কখন থেকে
+  Source=উৎস;Source of the indicator=সূচকের উৎস;Stage=ধাপ;Started=শুরু;Started by=শুরুকারী;State=অবস্থা;Status=অবস্থা;Status now=বর্তমান অবস্থা;Step=ধাপ;Steps=ধাপ;Still open=এখনো খোলা
+  Stopped=আটকানো;Stored=সংরক্ষিত;Stored, bytes=সংরক্ষিত, বাইট;Subject=বিষয়;System=ব্যবস্থা;Taken over=গ্রহণের সময়;Target=লক্ষ্য;Target, minutes=লক্ষ্য, মিনিট;Task=কাজ;Technique=কৌশল
+  Tested=পরীক্ষিত;Text=লেখা;Ticket=টিকিট;Time=সময়;Times=কতবার;Title=শিরোনাম;To=প্রতি;To remove=সরাতে হবে;Tokens=টোকেন;Topic=বিষয়;Typical delay, s=সাধারণ বিলম্ব, সে.
+  Typical score=সাধারণ স্কোর;Until=পর্যন্ত;Up to 1 day=১ দিন পর্যন্ত;Up to 30 days=৩০ দিন পর্যন্ত;Used by=ব্যবহারকারী;Used by attackers=আক্রমণকারীরা ব্যবহার করে;User=ব্যবহারকারী
+  Users=ব্যবহারকারী;Value=মান;Version=সংস্করণ;Waiting=অপেক্ষমাণ;Waiting for=যার অপেক্ষায়;What=কী;What is asked=করণীয়;What is missing=কী অনুপস্থিত;What matters=গুরুত্বপূর্ণ বিষয়
+  What was found=যা পাওয়া গেছে;Who=কে;Why=কেন;Without a time=সময় নেই;Written by=লেখক;Field=ক্ষেত্র;Filled=পূর্ণ;Missing=অনুপস্থিত;Unknown=অজানা;Not valid=অবৈধ;Made unreadable=ইচ্ছাকৃতভাবে আড়াল
+datasets:
+  alert_queue: সতর্কতার লাইভ সারি
+  urgent_unassigned: দায়িত্বহীন জরুরি সতর্কতা
+  alerts_raised: এই সময়কালের সতর্কতা
+  alert_disposition: সতর্কতার পরিণতি
+  alerts_by_day: দিনওয়ারি সতর্কতা
+  alerts_by_rule: নিয়মওয়ারি সতর্কতা
+  noisy_rules: বেশি ভুল সতর্কতার নিয়ম
+  techniques: সতর্কতায় ATT&CK কৌশল
+  triage_sample: পুনঃপরীক্ষার জন্য বন্ধ সতর্কতার নমুনা
+  recurring_alerts: যা বারবার ফিরে আসে
+  affected_entities: সতর্কতায় থাকা হোস্ট ও ব্যবহারকারী
+  intel_alerts: হুমকি-তথ্য থেকে সতর্কতা
+  open_cases: চলমান তদন্ত
+  incident_register: ঘটনা নিবন্ধন
+  material_incidents: গুরুতর ঘটনা
+  escalations: উচ্চতর প্রেরণ
+  unresolved_escalations: এখনো খোলা উচ্চতর প্রেরণ
+  reopened_cases: পুনরায় খোলা মামলা
+  backlog_aging: খোলা মামলার বয়স
+  workload_people: ব্যক্তিপ্রতি মামলা
+  next_actions: খোলা কাজ
+  handovers: দায়িত্ব হস্তান্তর
+  case_facts: ঘটনাটি
+  case_description: যা জানা আছে
+  case_history: সিদ্ধান্ত ও পরিবর্তন
+  case_evidence: প্রমাণের তালিকা
+  case_actions: নিয়ন্ত্রণ ও পুনরুদ্ধার
+  case_tasks: শিক্ষা ও পরবর্তী কাজ
+  case_duties: কর্তৃপক্ষকে জানানোর দায়িত্ব
+  case_custody: হেফাজতের খতিয়ান
+  pending_approvals: সিদ্ধান্তের অপেক্ষায় থাকা পদক্ষেপ
+  response_actions: প্রতিক্রিয়ামূলক পদক্ষেপ
+  failed_automation: ব্যর্থ স্বয়ংক্রিয় কাজ
+  playbook_runs: প্লেবুক চালনা
+  source_outages: উৎসের বিভ্রাট ও সমস্যা
+  source_coverage: প্রত্যাশিত ও প্রাপ্ত উৎস
+  parser_quality: রেকর্ড কতটা পড়া যায়
+  field_states: মানগুলোর অবস্থা
+  clock_skew: ঘড়ি ও বিলম্বিত ঘটনা
+  ingestion_by_day: দিনওয়ারি ঘটনা
+  service_state: OriSOC-এর সেবাসমূহ
+  rule_runtime: সবচেয়ে ধীর শনাক্তকরণ অনুসন্ধান
+  storage_growth: দিনওয়ারি সংরক্ষণ ও ব্যবহার
+  queue_lag: অপেক্ষমাণ বার্তা ও কাজ
+  delivery_checks: শুরু থেকে শেষ পর্যন্ত পরীক্ষামূলক ঘটনা
+  rule_proposals: প্রস্তাব ও তাদের তুলনা
+  rule_changes: নিয়মের পরিবর্তন ও পূর্বাবস্থায় ফেরা
+  exception_expiry: ব্যতিক্রম ও তাদের মেয়াদ
+  silences: আটকে রাখা বার্তা
+  suppression: সতর্কতা দমন
+  hunts: অনুসন্ধানসমূহ
+  hunt_steps: অনুসন্ধানের ধাপ
+  feed_freshness: সূচকের উৎস
+  indicator_matches: লগে পাওয়া সূচক
+  retro_matches: পুরোনো লগে পাওয়া সূচক
+  expired_indicators: মেয়াদোত্তীর্ণ সূচক
+  sharing_history: ভাগ করা সূচক
+  campaigns: মিলে যাওয়া সূচকের লেবেল
+  privileged_activity: উচ্চ অধিকারের ব্যবহার
+  failed_logons: ব্যর্থ সাইন-ইন
+  anomalies: অস্বাভাবিক আচরণ
+  account_changes: হিসাব ও দলের পরিবর্তন
+  access_reviews: অধিকার পর্যালোচনা
+  emergency_access: স্বল্প সময়ের অধিকার
+  exports: রপ্তানি ও ডাউনলোড
+  denied_access: প্রত্যাখ্যাত প্রবেশ
+  referrals: সীমিত প্রবেশাধিকারের প্রেরণ
+  reconciliation: দাবিকৃত ও প্রাপ্ত পরিশোধ
+  sequence_gaps: লেনদেন নম্বরের ফাঁক
+  payment_alerts: পরিশোধ বিষয়ক সতর্কতা
+  payment_activity: পরিশোধের ঘটনা
+  operator_conflicts: একই ব্যক্তি দুই ভূমিকায়
+  asset_gaps: সম্পদ তালিকার ঘাটতি
+  critical_vulnerabilities: গুরুতর দুর্বলতা
+  critical_asset_exposure: খোলা দুর্বলতাসহ গুরুত্বপূর্ণ ব্যবস্থা
+  business_services: খোলা দুর্বলতাসহ ব্যবসায়িক সেবা
+  vulnerability_aging: খোলা দুর্বলতার বয়স
+  patch_exceptions: গৃহীত দুর্বলতা
+  control_failures: ব্যর্থ নিয়ন্ত্রণ
+  evidence_index: সময়কালের প্রমাণ
+  exception_register: গৃহীত ব্যতিক্রম
+  sample_results: নমুনা ও ফলাফল
+  findings_open: খোলা পর্যবেক্ষণ
+  audit_findings: সময়কালের পর্যবেক্ষণ
+  remediation_aging: খোলা পর্যবেক্ষণের বয়স
+  retests: পুনঃপরীক্ষার ফলাফল
+  sign_offs: স্বাক্ষর ও অনুমোদন
+  duties: কর্তৃপক্ষকে জানানোর দায়িত্ব
+  duties_missed: অতিক্রান্ত সময়সীমা
+  duty_trail: মূল্যায়ন, খসড়া, অনুমোদন ও প্রাপ্তিস্বীকার
+  duty_drafts: কর্তৃপক্ষের জন্য লেখা
+  audits: নিরীক্ষা
+  recovery_tests: ব্যাকআপ, পুনরুদ্ধার ও বিকল্পে স্থানান্তর পরীক্ষা
+  holds: আইনি সংরক্ষণ
+  archives: অপরিবর্তনীয় অনুলিপি
+  sensitive_access: কে মূল রেকর্ড পড়েছে
+  sensitive_data: লগে কার্ড নম্বর
+  processing_locations: তথ্য প্রক্রিয়াকারী প্রতিষ্ঠান ও স্থান
+  transfer_approvals: যেসব সেবাদাতা তথ্য পেতে পারে
+  deletions: রেকর্ড কত দিন রাখা হয়
+  ai_usage: ভাষা মডেলের ব্যবহার
+  ai_egress: কী বাইরে গেছে ও কী আটকানো হয়েছে
+  ai_failures: মডেলের ব্যর্থতা ও বিকল্প
+  ai_changes: ব্যবহৃত প্রম্পট ও মডেল
+  ai_corrections: খসড়া নিয়ে মানুষের সিদ্ধান্ত
+  usage: সেবার ব্যবহার
+  suppliers: সরবরাহকারী
+  external_access: প্রোগ্রাম ও অংশীদারের কী
+  configuration_changes: বিন্যাসের পরিবর্তন
+  dependencies: জানা দুর্বলতাসহ সফটওয়্যার
+  report_deliveries: প্রতিবেদন ও তাদের পরিণতি
+  duty_roster: কে দায়িত্বে আছে
+  sla_breaches: যেসব ধাপ দেরিতে হয়েছে
+  sla_steps: ধাপওয়ারি সেবা-সময়
+  workload_shifts: পালাওয়ারি কাজ
+  latency: প্রতিটি ধাপের বিলম্ব
+  attack_coverage: ব্যবহারযোগ্য রেকর্ড অনুযায়ী ATT&CK আওতা
+  rule_states: নিয়মের অবস্থা
+  rules_not_working: যেসব নিয়ম কাজ করতে পারে না
+  untested_rules: নিজস্ব পরীক্ষাহীন নিয়ম
+  affected_detections: এখন যেসব শনাক্তকরণে তথ্যের ঘাটতি আছে
+  config_drift: গৃহীত অবস্থা থেকে ভিন্ন বিন্যাস
+  applicability: প্রযোজ্যতার বিবৃতি
+  control_matrix: নিয়ন্ত্রণ ছক
+  top_risks: সবচেয়ে বড় ঝুঁকি
+  decisions: প্রয়োজনীয় সিদ্ধান্ত
+  case_timeline: সময়রেখা
+  case_entities: কী আক্রান্ত
+  case_impact: ব্যবসার ওপর প্রভাব
+  custody_state: প্রমাণের অখণ্ডতা
+  capacity: সক্ষমতা
+metrics:
+  activity_to_detection: কার্যকলাপ থেকে শনাক্তকরণের সময়
+  receipt_to_detection: প্রাপ্তি থেকে শনাক্তকরণের সময়
+  alert_acknowledgment: সতর্কতা দেখার আগ পর্যন্ত সময়
+  alert_closure: সতর্কতা বন্ধের সময়
+  case_assignment: মামলায় ব্যক্তি নির্ধারণের সময়
+  case_acknowledgment: মামলার কাজ শুরুর সময়
+  case_containment: ঘটনা নিয়ন্ত্রণের সময়
+  case_recovery: ব্যবস্থা পুনরুদ্ধারের সময়
+  case_closure: মামলা বন্ধের সময়
+  alerts_raised: উত্থাপিত সতর্কতা
+  alerts_open: খোলা সতর্কতা
+  urgent_unassigned: দায়িত্বহীন জরুরি সতর্কতা
+  false_alarm_share: ভুল সতর্কতার হার
+  cases_opened: নতুন মামলা
+  cases_closed: বন্ধ মামলা
+  cases_open: খোলা মামলা
+  cases_reopened: পুনরায় খোলা মামলা
+  service_level_share: সেবা-সময়ের মধ্যে সম্পন্ন ধাপ
+  source_coverage: তথ্য পাওয়া উৎস
+  records_readable: পাঠযোগ্য রেকর্ড
+  delivery_share: শেষ পর্যন্ত পৌঁছানো পরীক্ষামূলক ঘটনা
+  payment_loss: অনুপস্থিত পরিশোধ রেকর্ড
+  late_events: এক ঘণ্টার বেশি বিলম্বিত ঘটনা
+  clock_anomalies: অসম্ভব সময়যুক্ত ঘটনা
+  events_without_time: সময়বিহীন ঘটনা
+  events_received: প্রাপ্ত ঘটনা
+  rules_mapped: ATT&CK কৌশলযুক্ত নিয়ম
+  rules_enabled: চালু নিয়ম
+  rules_supplied: ব্যবহারযোগ্য রেকর্ড পাওয়া নিয়ম
+  rules_evaluated: সম্প্রতি চালানো নিয়ম
+  rules_tested: পরীক্ষায় উত্তীর্ণ নিয়ম
+  recall: জানা আক্রমণ ধরা পড়ার হার
+  suppressed: আটকে রাখা বার্তা
+  automation_confirmed: লক্ষ্যব্যবস্থার নিশ্চিত করা পদক্ষেপ
+  report_failures: ব্যর্থ প্রতিবেদন
+  controls_passed: উত্তীর্ণ নিয়ন্ত্রণ
+  evidence_fresh: বৈধ প্রমাণসহ নিয়ন্ত্রণ
+  findings_open: খোলা পর্যবেক্ষণ
+  findings_late: সময় পেরোনো পর্যবেক্ষণ
+  deadlines_missed: অতিক্রান্ত সময়সীমা
+  weaknesses_exploited: আক্রমণকারীদের ব্যবহৃত খোলা দুর্বলতা
+  ai_questions: ভাষা মডেলকে প্রশ্ন
+  ai_accepted: গৃহীত খসড়া
+  ai_cost: ভাষা মডেলের ব্যয়
+  stored_bytes: সংরক্ষিত তথ্য
+words:
+  Figures: পরিসংখ্যান
+  Figure: পরিমাপ
+  Value: মান
+  Before: আগের সময়কাল
+  Not in it: যা এতে নেই
+  Mean: গড়
+  95 of 100 within: ১০০-র ৯৫টি এর মধ্যে
+  Working time: কর্মঘণ্টায়
+  unknown: অজানা
+  no right to see it: দেখার অধিকার নেই
+  minutes: মিনিট
+  Period: সময়কাল
+  Made: তৈরি
+  by: প্রস্তুতকারী
+  Status: অবস্থা
+  Revision: সংশোধন
+  Corrects: যা সংশোধন করে
+  Snapshot: তথ্য ধারণের সময়
+  Template: ছাঁচ
+  Run: চালনা
+  Coverage of the sources: উৎসের আওতা
+  Not in this report: এই প্রতিবেদনে যা নেই
+  About this report: এই প্রতিবেদন সম্পর্কে
+  Summary: সারাংশ
+  Written by a language model and checked by a person: ভাষা মডেলের লেখা, একজন ব্যক্তি যাচাই করেছেন
+  Draft of a language model that nobody checked yet: ভাষা মডেলের খসড়া, এখনো কেউ যাচাই করেননি
+  Remarks: মন্তব্য
+  Nothing in this period.: এই সময়কালে কিছু নেই।
+  Not known: জানা নেই
+  Page: পৃষ্ঠা
+  draft: খসড়া
+  reviewed: পর্যালোচিত
+  final: চূড়ান্ত
+  superseded: প্রতিস্থাপিত
+  internal: অভ্যন্তরীণ
+  confidential: গোপনীয়
+  restricted: সীমিত প্রবেশাধিকার
+  All times are in UTC.: সব সময় UTC-তে।
+  Synthetic example data: কৃত্রিম উদাহরণ তথ্য
+values:
+  critical: সংকটপূর্ণ
+  high: উচ্চ
+  medium: মাঝারি
+  low: নিম্ন
+  informational: তথ্যমূলক
+  new: নতুন
+  open: খোলা
+  investigating: তদন্ত চলছে
+  contained: নিয়ন্ত্রিত
+  closed: বন্ধ
+  resolved: নিষ্পন্ন
+  passed: উত্তীর্ণ
+  failed: ব্যর্থ
+  partial: আংশিক
+  untested: অপরীক্ষিত
+  stale: পুরোনো
+  not_applicable: প্রযোজ্য নয়
+  waiting: অপেক্ষমাণ
+  done: সম্পন্ন
+  missed: সময় পেরিয়েছে
+  sent: পাঠানো হয়েছে
+  nobody: কেউ নয়
+  received: প্রাপ্ত
+  nothing received: কিছু আসেনি
+  unknown: অজানা

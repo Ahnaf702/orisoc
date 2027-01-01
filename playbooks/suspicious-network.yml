@@ -1,0 +1,30 @@
+# Traffic that looks like a way out, a tunnel or a scan from inside.
+id: suspicious-network
+title: Suspicious network activity
+playbook:
+  description: Traffic that does not fit, such as a tunnel, a beacon or a scan. Finds the system behind it, blocks the address for a limited time, and checks that the traffic ends.
+  owner: network-security@example.com
+  trigger: {rules: [ORI-DISC-003, ORI-DISC-005, ORI-NETW-007, ORI-NETW-026, ORI-EVAS-015], once_per: src_ip, once_minutes: 180,
+            exclude: [{field: host, op: contains, value: scanner}]}
+  evidence: [src_ip]
+  approval: Blocking waits for a person with the right to approve when it is live. Own networks and protected targets cannot be blocked.
+  connectors: [Firewall through the block list of OriSOC or an automation service]
+  max_hours: 72
+  manual_recovery: Take the address off the block list under Response, or remove the rule from the firewall.
+  start: known
+  steps:
+    known: {type: question, title: Is it known and allowed, text: "Who owns {src_ip}? Is there a change, a test or a scanner that explains it?",
+            answers: {allowed: explain, not allowed: where, not known: where}, timeout_minutes: 60, on_timeout: where}
+    where: {type: branch, title: Is a computer behind it, cases: [{field: host, op: exists, next: isolate}], next: block}
+    isolate: {type: action, title: Isolate the computer, action: isolate_host, target: "{host}", undo_on_stop: true, next: block, on_failure: block}
+    block: {type: action, title: Block the address, action: block_ip, target: "{src_ip}", undo_on_stop: true, next: pause, on_failure: by_hand}
+    by_hand: {type: note, title: Block by hand, text: "{src_ip} is not blocked. Ask the network team, or explain why it cannot be blocked.", as_task: true, next: pause}
+    pause: {type: wait, title: Give it time to take effect, minutes: 10, next: gone}
+    gone: {type: check, title: Does the traffic go on, query: "src_ip:{src_ip} action:connection_allowed", minutes: 10, found: harder, next: explain}
+    harder: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: explain, on_failure: explain}
+    explain: {type: note, title: Write it down, text: "Write who owns {src_ip}, what it did and until when it stays blocked."}
+examples:
+  - {name: A tunnel, context: {src_ip: 198.51.100.7, host: srv-3}, answers: {known: not allowed}, passes: [isolate, block, gone, explain], avoids: [by_hand, harder]}
+  - {name: A known change, context: {src_ip: 198.51.100.7}, answers: {known: allowed}, passes: [explain], avoids: [block]}
+  - {name: It goes on, context: {src_ip: 198.51.100.7}, found: {gone: 40}, passes: [block, harder]}
+  - {name: The own scanner, context: {src_ip: 10.0.0.9, host: scanner-1}, expect: not_started}

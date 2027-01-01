@@ -32,6 +32,9 @@ WATCHED: dict[str, tuple[Severity, str]] = {
     "route.delete": ("medium", "A route for messages was deleted"),
     "silence.create": ("low", "A maintenance period without messages was started"),
     "report.delete": ("low", "A report was deleted"),
+    "audit.receiver": ("high", "The independent copy of the audit log was changed"),
+    "compliance.measuring": ("medium", "The measuring of controls was turned on or off"),
+    "playbook.switch": ("medium", "All playbooks were stopped or started"),
     "ai.policy_change": ("medium", "What may go to language models was changed"),
 }
 _OFF: dict[str, tuple[Severity, str, tuple[str, ...]]] = {

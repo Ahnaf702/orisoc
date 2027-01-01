@@ -1,0 +1,26 @@
+id: procurement-and-sectors
+title: Procurement and special sectors
+version: "2027.1"
+jurisdictions: ["*", US]
+asks:
+  - Does a contract ask for validated cryptographic modules or certified products?
+  - Are there industrial systems or health data?
+instruments:
+  - {id: fips-140-3, name: FIPS 140-3, edition: "140-3", issuer: NIST, url: "https://csrc.nist.gov/projects/cryptographic-module-validation-program", authority: contract, services: [Where a contract asks for it], checked: none, note: "OriSOC itself has no validated module. Name the modules of your systems, with their certificates.", clauses: [
+      {id: modules, title: The modules that the contract names have a valid certificate, force: mandatory, controls: [KEY-02]}]}
+  - {id: common-criteria, name: Common Criteria, edition: "CC:2022", issuer: Common Criteria Recognition Arrangement, url: "https://www.commoncriteriaportal.org/", authority: contract, services: [Where a contract asks for it], checked: none, note: "OriSOC is not certified.", clauses: [
+      {id: products, title: The products that the contract names are certified, force: mandatory, controls: [KEY-02]}]}
+  - {id: iec-62443, name: IEC 62443, edition: Several parts, issuer: IEC, url: "https://www.iec.ch/blog/understanding-iec-62443", authority: standard, services: [Industrial systems], checked: none, licensed: true, clauses: [
+      {id: monitoring, title: Zones and conduits of industrial systems are watched, force: recommended, controls: [LOG-01, DET-01]}]}
+  - id: hipaa
+    name: HIPAA Security Rule
+    edition: "45 CFR Part 164, Subpart C"
+    issuer: United States Department of Health and Human Services
+    url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    authority: law
+    services: [Health data in the United States]
+    checked: none
+    clauses:
+      - {id: "164.308(a)(1)(ii)(D)", title: Records of system activity are looked at regularly, force: mandatory, controls: [LOG-07]}
+      - {id: "164.312(b)", title: Activity in systems with health data is recorded, force: mandatory, controls: [LOG-01, LOG-08]}
+      - {id: "164.316(b)(2)(i)", title: Documentation is kept for six years, force: mandatory, controls: [GOV-05]}

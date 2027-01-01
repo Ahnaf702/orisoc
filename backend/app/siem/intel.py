@@ -13,7 +13,7 @@ import re
 import threading
 import time
 from collections import deque
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, Protocol
 from urllib.parse import quote, urlsplit
@@ -79,7 +79,12 @@ class IntelResult(BaseModel):
 
 
 class IntelError(Exception):
-    """A lookup that did not work. The message is safe to show."""
+    """A lookup that did not work. The message is safe to show. `state` says what kind of failure it
+    was: quota, denied or unavailable."""
+
+    def __init__(self, message: str, state: str = "unavailable") -> None:
+        super().__init__(message)
+        self.state = state
 
 
 class Provider(Protocol):
@@ -105,10 +110,12 @@ class RateLimiter:
             while self._calls and now - self._calls[0] > 60:
                 self._calls.popleft()
             if self._today >= self.per_day:
-                raise IntelError("The daily quota for this service is used up.")
+                raise IntelError("The daily quota for this service is used up.", "quota")
             if len(self._calls) >= self.per_minute:
                 wait = int(61 - (now - self._calls[0]))
-                raise IntelError(f"The limit per minute is reached. Try again in {wait} seconds.")
+                raise IntelError(
+                    f"The limit per minute is reached. Try again in {wait} seconds.", "quota"
+                )
             self._calls.append(now)
             self._today += 1
 
@@ -122,9 +129,9 @@ def _call(send: Any, name: str) -> httpx.Response:
         logger.error("intel_request_failed", extra={"provider": name, "error": repr(exc)})
         raise IntelError(f"{name} could not be reached.") from exc
     if response.status_code in (401, 403):
-        raise IntelError(f"{name} refused the key.")
+        raise IntelError(f"{name} refused the key.", "denied")
     if response.status_code == 429:
-        raise IntelError(f"The quota of {name} is used up.")
+        raise IntelError(f"The quota of {name} is used up.", "quota")
     return response
 
 
@@ -413,6 +420,8 @@ class IntelService:
             if settings.virustotal_api_key.get_secret_value():
                 providers.append(VirusTotalProvider(settings))
         self.providers: list[Any] = providers
+        # Servers that an administrator approved. They are asked only when a person asks.
+        self.approved: Callable[[], list[Any]] = list
 
     # --- lookups ---
 
@@ -435,9 +444,10 @@ class IntelService:
         results = self._local(kind, canonical)
         errors: list[str] = []
         internal = self.is_internal(kind, canonical)
-        if internal and self.providers:
+        providers = [*self.providers, *self.approved()]
+        if internal and providers:
             errors.append("This is an internal value, so it was not sent to outside services.")
-        for provider in self.providers:
+        for provider in providers:
             cached = None if refresh else self._cached(provider.name, kind, canonical)
             if cached:
                 results.append(cached)
@@ -468,12 +478,15 @@ class IntelService:
             for row in rows
         ]  # fmt: skip
 
-    def _cached(self, provider: str, kind: IndicatorType, value: str) -> IntelResult | None:
+    def _cached(
+        self, provider: str, kind: IndicatorType, value: str, hours: int = 0
+    ) -> IntelResult | None:
+        """The answer from before. With `hours` also one that is older than usual."""
         rows = self.db.query(
             f"SELECT result FROM {self.cache} FINAL WHERE provider = {{p:String}} "
             "AND type = {t:String} AND value = {v:String} "
             "AND looked_up > now() - toIntervalHour({h:UInt32})",
-            {"p": provider, "t": kind, "v": value, "h": self.settings.intel_cache_hours},
+            {"p": provider, "t": kind, "v": value, "h": hours or self.settings.intel_cache_hours},
             account="rw",
         ).rows
         if not rows:

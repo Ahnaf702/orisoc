@@ -21,7 +21,17 @@ export interface WatchList { id: string; name: string; entries: number; data: { 
 export interface ListEntry { value: string; added_at: string; expires_at: string | null; origin: string; note: string; state: "active" | "expired" }
 
 export type PlaybookStep = { type: string; title: string; text?: string; answers?: Record<string, string> } & Record<string, unknown>;
-export interface Playbook { description: string; trigger: { rules: string[]; min_severity: string; open_case: boolean }; start: string; steps: Record<string, PlaybookStep> }
+export interface PlaybookTrigger {
+  rules: string[]; min_severity: string; open_case: boolean; exclude?: PlaybookCondition[]; once_per?: string; once_minutes?: number; cases_from?: string;
+  timetable?: { every: string; hour: number; day: number; timezone: string } | null; webhook?: string[];
+}
+export interface PlaybookCondition { field: string; op: string; value: string; next?: string }
+export interface Playbook {
+  description: string; trigger: PlaybookTrigger; start: string; steps: Record<string, PlaybookStep>; owner?: string; evidence?: string[]; approval?: string; connectors?: string[]; manual_recovery?: string; max_hours?: number;
+}
+export interface PlaybookExample { name: string; context: Record<string, string>; answers: Record<string, string>; actions: Record<string, string>; found: Record<string, number>; callbacks: Record<string, boolean> }
+export interface DryRun { status: "done" | "failed" | "not_started"; why: string; path: { step: string; title: string; type: string; inside: string; result: string; text?: string }[]; actions: { step: string; action: string; target: string; adapter: string; result: string }[] }
+export interface LibraryItem { id: string; title: string; playbook: Playbook; examples: PlaybookExample[]; installed: { id: string; status: string; version: number } | null }
 export interface Run { id: string; name: string; version: number; status: "running" | "waiting" | "done" | "failed" | "stopped" | "compensated"; step: string; wake_at: string | null; case_id: string | null; started_by: string; started_at: string; finished_at: string | null; result: string }
 export interface RunStep { step: string; outcome: string; details: Record<string, unknown>; actor: string; ts: string }
 export interface Question { name: string; title: string; sql: string; parameters: string[] }

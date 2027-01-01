@@ -1,7 +1,7 @@
 # Release notes for OriSOC 0.6.0
 
 **Release candidate with pending validation.** 1 January 2027. Everything below works in the project's own tests on one machine. It is
-[not released for production](PRODUCTION_READINESS.md#the-decision-for-060).
+[not released for production](PRODUCTION_READINESS.md).
 
 ## What is new
 

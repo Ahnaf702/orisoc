@@ -1,0 +1,21 @@
+id: product-security
+title: Product security
+version: "2027.1"
+jurisdictions: ["*"]
+asks:
+  - Which products or applications do you build yourselves?
+instruments:
+  - {id: nist-ssdf, name: NIST SP 800-218 (SSDF), edition: "1.1", issuer: NIST, url: "https://csrc.nist.gov/pubs/sp/800/218/final", authority: guidance, services: [Development], checked: none, clauses: [
+      {id: PS.2, title: Others can check the integrity of a release, force: recommended, controls: [DEV-01]},
+      {id: PS.3, title: The parts of each release are kept, force: recommended, controls: [DEV-01]},
+      {id: RV.1, title: Vulnerabilities in releases are looked for, force: recommended, controls: [DEV-02]}]}
+  - {id: owasp-asvs, name: OWASP ASVS, edition: Present edition to be confirmed, issuer: OWASP, url: "https://owasp.org/www-project-application-security-verification-standard/", authority: standard, services: [Web applications], checked: none, clauses: []}
+  - {id: owasp-api, name: OWASP API Security Top 10, edition: "2023", issuer: OWASP, url: "https://owasp.org/API-Security/", authority: guidance, services: [APIs], checked: none, clauses: []}
+  - {id: iso-27034, name: ISO/IEC 27034, edition: Several parts, issuer: ISO and IEC, url: "https://www.iso.org/standard/44378.html", authority: guidance, services: [Applications], checked: none, licensed: true, clauses: []}
+  - {id: iso-29147, name: ISO/IEC 29147, edition: "2018", issuer: ISO and IEC, url: "https://www.iso.org/standard/72311.html", authority: guidance, services: [Disclosure of vulnerabilities], checked: none, licensed: true, clauses: [
+      {id: disclosure, title: People can report vulnerabilities and get an answer, force: recommended, controls: [DEV-02]}]}
+  - {id: iso-30111, name: ISO/IEC 30111, edition: "2019", issuer: ISO and IEC, url: "https://www.iso.org/standard/69725.html", authority: guidance, services: [Handling of vulnerabilities], checked: none, licensed: true, clauses: []}
+  - {id: slsa, name: SLSA, edition: Present edition to be confirmed, issuer: Open Source Security Foundation, url: "https://slsa.dev/", authority: guidance, services: [Builds], checked: none, clauses: [
+      {id: provenance, title: It can be checked where a release comes from, force: recommended, controls: [DEV-01]}]}
+  - {id: sbom, name: SPDX or CycloneDX, edition: Present edition, issuer: Linux Foundation and OWASP, url: "https://cyclonedx.org/", authority: standard, services: [Lists of parts], checked: none, clauses: [
+      {id: sbom, title: Each release has a list of its parts, force: recommended, controls: [DEV-01]}]}

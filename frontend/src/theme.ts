@@ -1,17 +1,22 @@
 export type Theme = "dark" | "light";
 const KEY = "orisoc-theme";
 
-/** Dark is the default, because a security team looks at this screen all day and night. */
+/** Sky blue and white is the default. A theme that somebody chose before stays chosen. */
 export function savedTheme(): Theme {
   try {
-    return localStorage.getItem(KEY) === "light" ? "light" : "dark";
+    return localStorage.getItem(KEY) === "dark" ? "dark" : "light";
   } catch {
-    return "dark"; // storage can be turned off
+    return "light"; // storage can be turned off
   }
 }
 
-export function applyTheme(theme: Theme): void {
+/** Shows a theme and does not write it down: only a choice is remembered. */
+export function showTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
+}
+
+export function chooseTheme(theme: Theme): void {
+  showTheme(theme);
   try {
     localStorage.setItem(KEY, theme);
   } catch {

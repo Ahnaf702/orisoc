@@ -1,0 +1,36 @@
+# A sign-in that does not fit the person, or a session that somebody took over.
+id: stolen-session
+title: Suspicious sign-in or stolen session
+playbook:
+  description: A sign-in succeeded that does not fit the person. Asks the person over another channel, ends the sessions, and looks at what the account did.
+  owner: soc@example.com
+  trigger: {rules: [ORI-AUTH-003, ORI-AUTH-005, ORI-AUTH-008, ORI-AUTH-013, ORI-AUTH-020, ORI-AUTH-023, ORI-AUTH-029], open_case: true, once_per: user, once_minutes: 120,
+            exclude: [{field: user, op: contains, value: svc-scanner}]}
+  evidence: [user]
+  approval: An analyst calls the person. Locking an account waits for a person with the right to approve when it is live. An account of a high office is locked only after a call with its manager.
+  connectors: [Directory or sign-in service]
+  max_hours: 24
+  manual_recovery: Unlock the account in the directory when OriSOC cannot. Give a new second factor in person.
+  start: ask
+  steps:
+    ask: {type: question, title: Was it this person, text: "Call {user} at a number from the staff list, never at one from a message. Was the sign-in from {src_ip} theirs?",
+          answers: {it was them: explain, it was not them: contain, nobody answers: risk}, timeout_minutes: 30, on_timeout: risk}
+    risk: {type: branch, title: How large is the risk, cases: [{field: severity, op: at_least, value: high, next: contain}, {field: risk_score, op: at_least, value: "70", next: contain}], next: watch}
+    watch: {type: check, title: Does the account do more, query: "user:{user} action:privilege_use,group_member_added,account_created", minutes: 120, after: false, found: contain, next: explain}
+    contain: {type: action, title: End all sessions, action: end_sessions, target: "{user}", next: lock, on_failure: lock}
+    lock: {type: action, title: Lock the account, action: lock_user, target: "{user}", undo_on_stop: true, next: did, on_failure: by_hand}
+    by_hand: {type: note, title: Lock by hand, text: "The account {user} is not locked. Lock it in the directory and write down the time.", as_task: true, next: did}
+    did: {type: note, title: What did the account do, text: "List what {user} did since the sign-in: mail rules, new devices, new keys, downloads, changes of rights. Take each of them back.", as_task: true, next: proof}
+    proof: {type: check, title: Is it quiet now, query: "user:{user} action:logon outcome:success", minutes: 60, found: again, next: give_back}
+    again: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: give_back, on_failure: give_back}
+    give_back: {type: question, title: May the account be used again, text: "A new password and a new second factor are set, and everything that was changed is taken back?", needs_approver: true,
+                answers: {"yes": unlock, not yet: give_back_later}}
+    give_back_later: {type: wait, title: Wait a while, minutes: 240, next: give_back}
+    unlock: {type: action, title: Unlock the account, action: unlock_user, target: "{user}", next: explain, on_failure: explain}
+    explain: {type: note, title: Write it down, text: "Write into the case whether the sign-in was theirs, how you know, and what was changed."}
+examples:
+  - {name: It was the person, context: {user: omar, src_ip: 203.0.113.9, severity: medium}, answers: {ask: it was them}, passes: [explain], avoids: [contain, lock]}
+  - {name: It was somebody else, context: {user: omar, src_ip: 203.0.113.9, severity: high}, answers: {ask: it was not them, give_back: "yes"}, passes: [contain, lock, did, unlock], avoids: [by_hand]}
+  - {name: Nobody answers and the risk is high, context: {user: omar, severity: critical}, answers: {give_back: "yes"}, passes: [risk, contain]}
+  - {name: The lock failed, context: {user: omar, severity: critical}, answers: {ask: it was not them, give_back: "yes"}, actions: {lock: failed}, passes: [by_hand, did]}
+  - {name: The own scanner, context: {user: svc-scanner-1}, expect: not_started}

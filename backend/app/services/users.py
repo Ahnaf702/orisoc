@@ -32,6 +32,8 @@ Permission = Literal[
     "cases:read", "cases:write", "assets:read", "assets:write", "behavior:read",
     "response:read", "response:request", "response:approve", "reports:read", "reports:write",
     "tenants:manage", "ai:manage", "audit:evidence",
+    "compliance:read", "compliance:write", "compliance:approve", "audits:read", "audits:write",
+    "reports:author", "reports:approve", "reports:share", "boards:publish", "restricted:read", "mcp:use",
 ]  # fmt: skip
 PERMISSIONS: tuple[Permission, ...] = get_args(Permission)
 
@@ -42,8 +44,10 @@ _ANALYST: frozenset[Permission] = _VIEWER | {
     "events:read", "exports:read", "assistant:use", "ingest:write", "schemas:read",
     "logs:read", "alerts:read", "alerts:write", "detections:read", "intel:read", "sources:read",
     "cases:read", "cases:write", "assets:read", "assets:write", "behavior:read",
-    "response:read", "response:request",
+    "response:read", "response:request", "compliance:read", "mcp:use",
 }  # fmt: skip
+# "restricted:read" opens referrals about fraud, money laundering and personnel. No built-in role has it, also
+# not the administrator: an own role has to name it, and the audit log shows who gave it to whom.
 # "tenants:manage" is not here: only administrators of the first tenant have it.
 ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     # Works only while an engagement names the person: app/siem/assurance.py.
@@ -62,6 +66,14 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
         "reports:write",
         "ai:manage",
         "audit:evidence",
+        "compliance:write",
+        "compliance:approve",
+        "audits:read",
+        "audits:write",
+        "reports:author",
+        "reports:approve",
+        "reports:share",
+        "boards:publish",
     },
 }
 
@@ -122,6 +134,23 @@ DEMO_USERS: tuple[tuple[str, str, str], ...] = (
     ("analyst@example.com", "Demo Analyst", "analyst"),
     ("viewer@example.com", "Demo Viewer", "viewer"),
 )
+
+
+def people_of(db: Database, tenant: str) -> list[User]:
+    """The accounts of a tenant, for a service that signs nobody in."""
+    names = [
+        "id",
+        "email",
+        "display_name",
+        "role",
+        "tenant",
+        "is_active",
+        "created_at",
+        "updated_at",
+    ]
+    rows = db.query(f"SELECT {', '.join(names)} FROM {db.app}.users FINAL WHERE tenant = {{t:String}} ORDER BY email",
+                    {"t": tenant}, account="rw").rows  # fmt: skip
+    return [User(**dict(zip(names, r, strict=True))) for r in rows]
 
 
 class UserService:
@@ -187,7 +216,8 @@ class UserService:
         known = ROLE_PERMISSIONS | self._custom_roles(tenant)
         if role not in known:
             raise BadRequestError(f"There is no role named {role}.")
-        if granted_by is not None and not known[role] <= granted_by:
+        # Restricted referrals are closed to administrators, who still decide who may read them.
+        if granted_by is not None and not known[role] - {"restricted:read"} <= granted_by:
             raise ForbiddenError("You cannot give a role that has more rights than your own.")
 
     # --- changes ---

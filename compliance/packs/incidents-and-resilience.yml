@@ -1,0 +1,20 @@
+id: incidents-and-resilience
+title: Incident handling and resilience
+version: "2027.1"
+jurisdictions: ["*"]
+asks:
+  - Who leads a large incident, and who may declare one?
+instruments:
+  - {id: iso-27035, name: ISO/IEC 27035, edition: "Parts 1 and 2, 2023", issuer: ISO and IEC, url: "https://www.iso.org/standard/78973.html", authority: guidance, services: [Incidents], checked: none, licensed: true, clauses: [
+      {id: plan, title: "Incidents are planned for, found, judged, answered and learned from", force: recommended, controls: [INC-01, INC-05, INC-06]}]}
+  - {id: iso-27037, name: ISO/IEC 27037, edition: "2012", issuer: ISO and IEC, url: "https://www.iso.org/standard/44381.html", authority: guidance, services: [Digital evidence], checked: none, licensed: true, clauses: [
+      {id: handling, title: "Digital evidence is identified, collected and kept so that others can check it", force: recommended, controls: [EVD-01, EVD-02]}]}
+  - {id: iso-27041, name: ISO/IEC 27041, edition: "2015", issuer: ISO and IEC, url: "https://www.iso.org/standard/44405.html", authority: guidance, services: [Investigation methods], checked: none, licensed: true, clauses: []}
+  - {id: iso-27042, name: ISO/IEC 27042, edition: "2015", issuer: ISO and IEC, url: "https://www.iso.org/standard/44406.html", authority: guidance, services: [Analysis of evidence], checked: none, licensed: true, clauses: []}
+  - {id: iso-27043, name: ISO/IEC 27043, edition: "2015", issuer: ISO and IEC, url: "https://www.iso.org/standard/44407.html", authority: guidance, services: [Investigation processes], checked: none, licensed: true, clauses: []}
+  - {id: iso-22301, name: ISO 22301, edition: "2019", issuer: ISO, url: "https://www.iso.org/standard/75106.html", authority: assurance, services: [Continuity], checked: none, licensed: true, clauses: [
+      {id: "8.5", title: Continuity is exercised, force: mandatory, controls: [RES-02], conditions: {valid_days: 365}}]}
+  - {id: nist-800-61, name: NIST SP 800-61, edition: "Revision 3, 2025", issuer: NIST, url: "https://csrc.nist.gov/pubs/sp/800/61/r3/final", authority: guidance, services: [Incidents], checked: none, clauses: [
+      {id: respond, title: The response to incidents is part of the management of risks, force: recommended, controls: [INC-01, INC-06]}]}
+  - {id: nist-800-92, name: NIST SP 800-92, edition: "2006, a revision is in draft", issuer: NIST, url: "https://csrc.nist.gov/pubs/sp/800/92/final", authority: guidance, services: [Logs], checked: none, clauses: [
+      {id: logs, title: Logs are managed from their origin to their end, force: recommended, controls: [LOG-01, LOG-04, LOG-05]}]}

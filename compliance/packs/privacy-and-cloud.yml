@@ -1,0 +1,31 @@
+id: privacy-and-cloud
+title: Privacy and cloud
+version: "2027.1"
+jurisdictions: ["*", EU, UK]
+asks:
+  - For which purposes do logs hold personal data, and in which countries are they?
+  - Which cloud services are used, and in which role are you?
+instruments:
+  - {id: iso-27701, name: ISO/IEC 27701, edition: "2025", issuer: ISO and IEC, url: "https://www.iso.org/standard/85819.html", published: 2025-10-14, supersedes: "2019", authority: assurance, services: [Personal data], checked: secondary, checked_at: 2027-01-01, licensed: true, note: "The new edition stands on its own.", clauses: []}
+  - {id: iso-27018, name: ISO/IEC 27018, edition: "2025", issuer: ISO and IEC, url: "https://www.iso.org/standard/27018", supersedes: "2019", authority: guidance, services: [Personal data in public clouds], checked: secondary, checked_at: 2027-01-01, licensed: true, clauses: []}
+  - {id: iso-27017, name: ISO/IEC 27017, edition: Present edition to be confirmed, issuer: ISO and IEC, url: "https://www.iso.org/standard/43757.html", authority: guidance, services: [Cloud services], checked: none, licensed: true, clauses: []}
+  - {id: csa-ccm, name: Cloud Controls Matrix, edition: Present edition to be confirmed, issuer: Cloud Security Alliance, url: "https://cloudsecurityalliance.org/research/cloud-controls-matrix", authority: standard, services: [Cloud services], checked: none, licensed: true, clauses: []}
+  - id: gdpr
+    name: General Data Protection Regulation
+    edition: "Regulation (EU) 2016/679"
+    issuer: European Union
+    url: https://eur-lex.europa.eu/eli/reg/2016/679/oj
+    published: 2016-04-27
+    effective: 2018-05-25
+    authority: law
+    services: [Personal data of people in the EU]
+    checked: none
+    note: "The Digital Omnibus of the EU may change parts of it. Check the present text."
+    clauses:
+      - {id: "Article 5(1)(e)", title: Personal data is not kept longer than needed, force: mandatory, controls: [PRV-01]}
+      - {id: "Article 30", title: Processing is written down, force: mandatory, controls: [PRV-03]}
+      - {id: "Article 32", title: Processing is secure, force: mandatory, controls: [PRV-02, IAM-01, LOG-08]}
+      - {id: "Article 33", title: A breach is reported to the authority within 72 hours after it is known, force: mandatory, controls: [INC-04],
+         duty: {recipient: Supervisory authority for data protection, clock: aware, severity: high, stages: {initial: 72}}}
+      - {id: "Article 44", title: Personal data leaves the EU only under conditions, force: mandatory, controls: [PRV-03]}
+  - {id: uk-gdpr, name: UK GDPR and Data Protection Act 2018, edition: As amended, issuer: United Kingdom, url: "https://www.legislation.gov.uk/ukpga/2018/12/contents", authority: law, services: [Personal data of people in the UK], checked: none, clauses: []}

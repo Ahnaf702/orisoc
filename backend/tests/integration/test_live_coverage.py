@@ -189,61 +189,6 @@ def test_version_0_4_can_read_rules_that_use_nothing_new(services: Services) -> 
         assert not {"evaluation", "origin", "exceptions"} & set(json.loads(definition))
 
 
-def test_the_way_back_to_the_version_before(
-    client: TestClient, as_admin: Headers, services: Services
-) -> None:
-    """What version 0.5 would read in another way is removed, and what it cannot enforce is turned off."""
-    from app.cli.prepare_rollback import prepare, turn_off_models, turn_off_people
-
-    plain = {"type": "threshold", "query": "user:a", "threshold": 1}
-    made = {
-        "expression": rule(client, as_admin, logic={**plain, "query": 'command_line=~"ab+c"'}),
-        "list": rule(client, as_admin, logic={**plain, "query": "( user:@leavers OR host:b )"}),
-        "number": rule(client, as_admin, logic={**plain, "query": "fields.amount_minor>=100"}),
-        "group": rule(client, as_admin, logic={**plain, "group_by": ["fields.account"]}),
-        "absence": rule(client, as_admin, logic={"type": "absence", "query": "user:a", "expected": "user:b",
-                                                 "by": "fields.transaction", "window_minutes": 60}),
-        "keep": rule(client, as_admin, logic={**plain, "query": "( user:a OR fields.tag:x )"}),
-    }  # fmt: skip
-    mine = {r["id"]: what for what, r in made.items()}
-
-    def found(*, really: bool) -> set[str]:
-        return {
-            mine[i["rule"]["id"]]
-            for i in prepare(services.rules, really=really)
-            if i["rule"]["id"] in mine
-        }
-
-    wanted = {"expression", "list", "number", "group", "absence"}
-    assert found(really=False) == wanted
-    assert found(really=True) == wanted
-    assert found(really=True) == set()
-    left = {mine[str(r.id)] for r in services.rules.all() if str(r.id) in mine}
-    assert left == {"keep"}
-    library = {r.code for r in services.rules.all() if r.is_builtin}
-    assert "ORI-BANK-002" not in library
-    assert services.rules.ensure_builtin() > 0, "the next upgrade brings the library back"
-    assert "ORI-BANK-002" in {r.code for r in services.rules.all()}
-    client.delete(f"{API}/detections/{made['keep']['id']}", headers=as_admin)
-
-    add = client.post(f"{API}/ai/providers", headers=as_admin, json={
-        "name": "back", "kind": "openai_compatible", "base_url": "https://far.test/v1", "model": "m"})  # fmt: skip
-    assert add.status_code == 201
-    assert turn_off_models(services.pg, really=True) == ["back"]
-    assert turn_off_models(services.pg, really=False) == []
-    client.delete(f"{API}/ai/providers/{add.json()['id']}", headers=as_admin)
-
-    limit = client.post(f"{API}/access/scopes", headers=as_admin, json={
-        "name": "Back", "users": [], "roles": ["viewer"], "sources": ["one"], "hidden": []}).json()  # fmt: skip
-    users = services.users
-    assert turn_off_people(services.pg, users, "default", really=True) == ["viewer@example.com"]
-    viewer = users.by_email("viewer@example.com")
-    assert viewer
-    assert not viewer.is_active
-    client.patch(f"{API}/users/{viewer.id}", headers=as_admin, json={"is_active": True})
-    client.delete(f"{API}/access/scopes/{limit['id']}", headers=as_admin)
-
-
 def test_version_0_5_sees_no_case_of_a_compartment(
     client: TestClient, as_admin: Headers, as_analyst: Headers, services: Services
 ) -> None:

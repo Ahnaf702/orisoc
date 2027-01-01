@@ -1,0 +1,30 @@
+# Logs are missing, or somebody turned them off.
+id: telemetry-failure
+title: Telemetry failure or tampering
+playbook:
+  description: A source is silent, or somebody cleared or turned off a log. Silence is treated as an attack until it is explained.
+  owner: platform@example.com
+  trigger: {rules: [ORI-EVAS-001, ORI-EVAS-002, ORI-EVAS-011, ORI-DATA-008, ORI-CLOU-031, ORI-IDEN-026, ORI-BANK-011], once_per: host, once_minutes: 60, webhook: [host, source],
+            exclude: [{field: user, op: is, value: log-rotation}]}
+  evidence: [host]
+  approval: Nobody who can turn the log off decides alone that it is in order.
+  connectors: [The system itself, Endpoint protection]
+  max_hours: 48
+  manual_recovery: Turn the log on again with the baseline of the system. Collect the missing time from the system, its backup or a second source, and write the gap into the case.
+  start: cause
+  steps:
+    cause: {type: question, title: Why are records missing, text: "{host}: a fault, a planned work, or did somebody turn it off?", answers: {fault: repair, planned work: repair, somebody did it: attack}, timeout_minutes: 60, on_timeout: attack}
+    attack: {type: parallel, title: Treat it as an attack, branches: {contain: isolate, look: look}, next: repair, on_failure: repair}
+    isolate: {type: action, title: Isolate the computer, action: isolate_host, target: "{host}", undo_on_stop: true}
+    look: {type: note, title: Look from outside, text: "Look at {host} through other sources: firewall, directory, endpoint protection. What happened in the gap?", as_task: true}
+    repair: {type: note, title: Turn the log on again, text: "Repair the log of {host} and protect its settings.", as_task: true, next: pause}
+    pause: {type: loop, title: Wait for records, body: back, times: 6, pause_minutes: 60, until: {field: answer.back, op: is, value: they arrive}, next: proof, on_failure: gap}
+    back: {type: question, title: Do records arrive, text: "Do records of {host} arrive again?", answers: {they arrive: "", nothing yet: ""}, timeout_minutes: 60, on_timeout: ""}
+    proof: {type: check, title: Are there records, query: "host:{host}", minutes: 360, found: gap, next: again}
+    again: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: gap, on_failure: gap}
+    gap: {type: note, title: Write the gap down, text: "Write from when until when records of {host} are missing, which detections could not work, and whether the time can be filled."}
+examples:
+  - {name: A fault, context: {host: db-2}, answers: {cause: fault, back: they arrive}, found: {proof: 20}, passes: [repair, proof, gap], avoids: [isolate, again]}
+  - {name: Somebody did it, context: {host: db-2}, answers: {cause: somebody did it, back: they arrive}, found: {proof: 20}, passes: [isolate, look, repair]}
+  - {name: Nothing comes back, context: {host: db-2}, answers: {cause: fault}, passes: [again, gap]}
+  - {name: The rotation of the logs, context: {host: db-2, user: log-rotation}, expect: not_started}
