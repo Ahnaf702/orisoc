@@ -67,9 +67,16 @@ function Compared({ found }: { found: Comparison }) {
   );
 }
 
-const changes = (p: Proposal) => p.base && p.proposed
-  ? (Object.keys(p.proposed) as (keyof RuleInput)[]).filter((k) => k !== "origin" && JSON.stringify(p.proposed?.[k]) !== JSON.stringify(p.base?.[k]))
-  : [];
+// What differs, one line for each part. The logic of a rule is an object, so its parts are compared one by one.
+const parts = (rule: object | null | undefined) => Object.entries(rule ?? {}).flatMap(([k, v]) =>
+  k === "logic" && v ? Object.entries(v as object) : [[k, v] as [string, unknown]]);
+const changes = (p: Proposal) => {
+  if (!p.base || !p.proposed) return [];
+  const [before, after] = [new Map(parts(p.base)), new Map(parts(p.proposed))];
+  return [...new Set([...before.keys(), ...after.keys()])]
+    .map((name) => ({ name, before: JSON.stringify(before.get(name)) ?? "nothing", after: JSON.stringify(after.get(name)) ?? "nothing" }))
+    .filter((c) => c.name !== "origin" && c.before !== c.after);
+};
 
 function ProposalDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const client = useQueryClient();
@@ -106,7 +113,7 @@ function ProposalDialog({ id, onClose }: { id: string; onClose: () => void }) {
           {changes(p).length > 0 && (
             <>
               <h3>What changes</h3>
-              <dl className="details wide">{changes(p).map((k) => <div key={k}><dt>{k}</dt><dd><code>{JSON.stringify(p.base?.[k])}</code> becomes <code>{JSON.stringify(p.proposed?.[k])}</code></dd></div>)}</dl>
+              <dl className="details">{changes(p).map((c) => <div key={c.name}><dt>{c.name.replaceAll("_", " ")}</dt><dd><code>{c.before}</code> becomes <code>{c.after}</code></dd></div>)}</dl>
             </>
           )}
           {!p.base && p.proposed && <><h3>The rule</h3><pre className="wrap">{JSON.stringify(p.proposed.logic, null, 1)}</pre></>}

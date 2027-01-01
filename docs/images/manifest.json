@@ -365,22 +365,11 @@
       "theme": "sky blue",
       "viewport": "1360x850",
       "build": "",
-      "commit": "1efec5adce72b637f83ec6b9f683c26f018b168a",
-      "taken_at": "2027-01-01T16:08:21+00:00",
+      "commit": "2d915e45cc8bf991591bb94eb0007c11e7e9ef40",
+      "taken_at": "2027-01-01T16:10:36+00:00",
       "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
       "alt": "An attack chain that joins several alerts across ATT&CK tactics",
-      "barriers": [
-        "target-size: div:nth-child(1) > dd:nth-child(2) > a[data-discover=\"true\"]",
-        "target-size: div:nth-child(1) > dd:nth-child(3) > a[data-discover=\"true\"]",
-        "target-size: div:nth-child(1) > dd:nth-child(4) > a[data-discover=\"true\"]",
-        "target-size: dd:nth-child(5) > a[data-discover=\"true\"]",
-        "target-size: div:nth-child(2) > dd:nth-child(2) > a[data-discover=\"true\"]",
-        "target-size: div:nth-child(2) > dd:nth-child(3) > a[data-discover=\"true\"]",
-        "target-size: div:nth-child(2) > dd:nth-child(4) > a[data-discover=\"true\"]",
-        "target-size: div:nth-child(3) > dd:nth-child(2) > a[data-discover=\"true\"]",
-        "target-size: div:nth-child(3) > dd:nth-child(3) > a[data-discover=\"true\"]",
-        "target-size: div:nth-child(3) > dd:nth-child(4) > a[data-discover=\"true\"]"
-      ]
+      "barriers": []
     },
     {
       "image": "docs/images/clusters.png",
@@ -409,8 +398,8 @@
       "theme": "sky blue",
       "viewport": "1360x1000",
       "build": "",
-      "commit": "52bf2255ffa6ab306451e9e19799dda5f5489d8c",
-      "taken_at": "2027-01-01T16:01:45+00:00",
+      "commit": "2d915e45cc8bf991591bb94eb0007c11e7e9ef40",
+      "taken_at": "2027-01-01T16:10:48+00:00",
       "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
       "alt": "How far each approved obligation is met, and numbers that contradict each other",
       "barriers": []
@@ -425,8 +414,8 @@
       "theme": "sky blue",
       "viewport": "1360x1000",
       "build": "",
-      "commit": "52bf2255ffa6ab306451e9e19799dda5f5489d8c",
-      "taken_at": "2027-01-01T16:01:53+00:00",
+      "commit": "2d915e45cc8bf991591bb94eb0007c11e7e9ef40",
+      "taken_at": "2027-01-01T16:10:52+00:00",
       "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
       "alt": "Controls with their state, what was found and how long it counts",
       "barriers": []
@@ -843,16 +832,18 @@
       "image": "docs/images/proposal.png",
       "route": "/detections",
       "steps": [
-        "tab=Proposals"
+        "tab=Proposals",
+        "button=Brute force from one address",
+        "wait=800"
       ],
       "role": "admin",
       "theme": "sky blue",
-      "viewport": "1360x900",
+      "viewport": "1360x1000",
       "build": "",
-      "commit": "1efec5adce72b637f83ec6b9f683c26f018b168a",
-      "taken_at": "2027-01-01T16:08:25+00:00",
+      "commit": "2d915e45cc8bf991591bb94eb0007c11e7e9ef40",
+      "taken_at": "2027-01-01T16:10:42+00:00",
       "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
-      "alt": "Proposals that change a rule, with what a second person has to decide",
+      "alt": "A proposal that raises the limit of a rule, with the comparison on past events, waiting for a second person",
       "barriers": []
     },
     {
