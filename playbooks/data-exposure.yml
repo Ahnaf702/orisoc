@@ -1,0 +1,31 @@
+# Data may have left, or a person inside takes more than the work needs.
+id: data-exposure
+title: Data exposure and insider risk
+playbook:
+  description: Data may have left the organization, or a person takes more than the work needs. Few people know about it, and nobody confronts the person from here.
+  owner: data-protection@example.com
+  trigger: {rules: [ORI-NETW-002, ORI-COLL-001, ORI-CLOU-004], open_case: true, once_per: user, once_minutes: 720,
+            exclude: [{field: user, op: contains, value: backup}]}
+  evidence: [user]
+  approval: The data protection officer decides about the assessment. Measures against a person need the personnel department and the legal department.
+  connectors: [Directory for the sessions, File or cloud storage]
+  max_hours: 336
+  manual_recovery: Take a shared link back in the storage. Ask the receiver in writing to delete the data and to confirm it.
+  start: closed
+  steps:
+    closed: {type: note, title: Keep the circle small, text: "Put this case into a closed group before more people see it. Do not speak to {user} yet.", as_task: true, next: how_much}
+    how_much: {type: check, title: Is it an unusual amount, query: "user:{user} action:connection_allowed direction:outbound", minutes: 1440, after: false, at_least: 200, found: what, next: what}
+    what: {type: question, title: Which data, text: "Which data could have left: none that matter, internal, personal, or of customers and payments?", needs_approver: true,
+           answers: {none: explain, internal: owner, personal: assess, customers or payments: assess}}
+    assess: {type: note, title: Assess the duties, text: "Open the duties to tell authorities in this case and let the data protection officer assess them. The time runs.", as_task: true, next: stop_it}
+    stop_it: {type: question, title: Does it still go on, text: "Is the way out still open: a link, a rule, a device?", answers: {"yes": sessions, "no": owner}, timeout_minutes: 30, on_timeout: sessions}
+    sessions: {type: action, title: End the sessions, action: end_sessions, target: "{user}", next: owner, on_failure: by_hand}
+    by_hand: {type: note, title: Close it by hand, text: "Close the way out by hand and write down the time.", as_task: true, next: owner}
+    owner: {type: note, title: Tell the owner of the data, text: "Tell the owner of the data what is known and what is not.", as_task: true, next: quiet}
+    quiet: {type: check, title: Does it go on, query: "user:{user} direction:outbound action:connection_allowed", minutes: 720, at_least: 200, found: again, next: explain}
+    again: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: explain, on_failure: explain}
+    explain: {type: note, title: Write it down, text: "Write which data, how many people, until when, and who decided what. Leave out opinions about the person."}
+examples:
+  - {name: Data of customers, context: {user: rahim}, answers: {what: customers or payments, stop_it: "yes"}, passes: [closed, assess, sessions, owner, explain]}
+  - {name: Nothing that matters, context: {user: rahim}, answers: {what: none}, passes: [explain], avoids: [assess, sessions]}
+  - {name: The backup, context: {user: backup-svc}, expect: not_started}

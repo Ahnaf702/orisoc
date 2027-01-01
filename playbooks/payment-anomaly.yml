@@ -1,0 +1,33 @@
+# A payment does not fit. OriSOC never approves, stops or changes one.
+id: payment-anomaly
+title: Payment or SWIFT anomaly
+playbook:
+  description: A payment, a beneficiary or a payment message does not fit. Brings the right people together within minutes. OriSOC never approves, stops or changes a payment, and has no step that could.
+  owner: payment-operations@example.com
+  trigger: {rules: [ORI-BANK-001, ORI-BANK-002, ORI-BANK-003, ORI-BANK-004, ORI-BANK-005, ORI-BANK-006, ORI-BANK-010, ORI-BANK-014, ORI-BANK-018, ORI-BANK-019, ORI-BANK-020], open_case: true}
+  evidence: [rule]
+  approval: Only payment operations decide about a payment, with two persons and in the payment system. The officer for money laundering decides about a report.
+  connectors: [None. Payment systems are only read]
+  max_hours: 72
+  manual_recovery: A payment that left is called back in the payment system, with the bank of the receiver and, for SWIFT, with a request to cancel. The first hours matter most.
+  start: call
+  steps:
+    call: {type: action, title: Tell payment operations, action: notify, target: "Payment to check now: {title}. Case in OriSOC.", adapter: simulation, next: both, on_failure: phone}
+    phone: {type: note, title: Call them, text: "The message could not be sent. Call payment operations at once.", as_task: true, next: both}
+    both: {type: parallel, title: Payment and person, branches: {payment: decide, person: who}, next: real, on_failure: real}
+    decide: {type: question, title: What did payment operations decide, text: "Payment operations looked at it in the payment system. What did two persons decide there?", needs_approver: true,
+             answers: {it is right: noted, held back: noted, already gone: recall}, timeout_minutes: 30, on_timeout: recall}
+    recall: {type: note, title: Call the payment back, text: "The payment may be gone. Payment operations start the call-back with the other bank now and write the time here.", as_task: true}
+    noted: {type: note, title: The decision is noted, text: "Payment operations decided. Write their reference here."}
+    who: {type: note, title: Look at the people, text: "Who entered, approved and released it, from which computer, and what else did they do today?", as_task: true}
+    real: {type: question, title: Is it a case of fraud, text: "Does it look like fraud, a mistake, or a conflict of roles?", needs_approver: true, answers: {fraud: refer, mistake: explain, conflict of roles: refer}}
+    refer: {type: note, title: Make a restricted referral, text: "Make a restricted referral for the officer for money laundering. Write nothing about the suspicion into this case, and do not tell the persons concerned.", as_task: true, next: duties}
+    duties: {type: note, title: Assess the duties, text: "Open the duties to tell authorities and let a person assess them. OriSOC sends nothing by itself.", as_task: true, next: gaps}
+    gaps: {type: check, title: Do more payments like it follow, query: "user:{user} action:payment_created,payment_approved,payment_released", minutes: 240, found: more, next: explain}
+    more: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: explain, on_failure: explain}
+    explain: {type: note, title: Write it down, text: "Write the reference of the payment, never the number of a card or an account, and who decided what and when."}
+examples:
+  - {name: Fraud and the payment is gone, context: {rule: The same person entered and approved a payment, title: Payment by one person, user: teller-4}, answers: {decide: already gone, real: fraud}, passes: [recall, who, refer, duties], avoids: [noted, phone]}
+  - {name: A mistake, context: {rule: x, title: y, user: teller-4}, answers: {decide: held back, real: mistake}, passes: [noted, explain], avoids: [refer, recall]}
+  - {name: Nobody decides within half an hour, context: {rule: x, title: y, user: teller-4}, answers: {real: conflict of roles}, passes: [recall, refer]}
+  - {name: The rule is not known, context: {title: y}, expect: not_started}

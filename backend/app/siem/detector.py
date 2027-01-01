@@ -199,6 +199,7 @@ class Worker:
             self._cve_at = now
             self._try("vulnerability_lists", self.vulnerabilities.refresh)
         self._try("escalation", self._escalate)
+        self._try("playbook_starts", self.playbooks.on_time)
         self._try("playbook_steps", self.playbooks.tick)
         self._try("audit_checkpoint", self.seal.make)
         self._try("audit_copy", self.seal.send)

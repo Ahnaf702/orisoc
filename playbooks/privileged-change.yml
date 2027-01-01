@@ -1,0 +1,29 @@
+# Somebody got rights, or changed the cloud, without a known change.
+id: privileged-change
+title: Privileged or cloud change
+playbook:
+  description: Rights were given or a cloud setting was opened. Looks for the change ticket, and takes the change back when there is none.
+  owner: identity@example.com
+  trigger: {rules: [ORI-IDEN-002, ORI-IDEN-016, ORI-IDEN-019, ORI-CLOU-001, ORI-CLOU-004, ORI-CLOU-007, ORI-CLOU-015, ORI-CLOU-020, ORI-CLOU-038], once_per: user, once_minutes: 60,
+            exclude: [{field: user, op: is, value: terraform-deploy}]}
+  evidence: [user]
+  approval: The owner of the system confirms the change. Somebody who did not make it takes it back.
+  connectors: [Directory, Cloud provider]
+  max_hours: 24
+  manual_recovery: Take the rights back in the console of the provider. Look for keys, accounts and trusts that were made with them.
+  start: ticket
+  steps:
+    ticket: {type: question, title: Is there a change ticket, text: "Rule: {rule}. Is there an approved ticket for what {user} did, at this time?",
+             answers: {"yes": explain, "no": contain, emergency: emergency}, timeout_minutes: 60, on_timeout: contain}
+    emergency: {type: note, title: Emergency change, text: "The change of {user} was an emergency. The ticket and the review have to follow within one working day.", as_task: true, next: explain}
+    contain: {type: action, title: End the sessions, action: end_sessions, target: "{user}", next: back, on_failure: back}
+    back: {type: note, title: Take it back, text: "Take the change back that raised “{rule}”. Look for new keys, accounts and trusts that {user} made since.", as_task: true, next: done}
+    done: {type: question, title: Is it taken back, text: "The change is taken back and was checked by somebody who did not make it?", needs_approver: true, answers: {"yes": more, "no": back_later}}
+    back_later: {type: wait, title: Wait a while, minutes: 120, next: done}
+    more: {type: check, title: Did it happen again, query: "user:{user} action:group_member_added,policy_changed,account_created", minutes: 240, found: again, next: explain}
+    again: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: explain, on_failure: explain}
+    explain: {type: note, title: Write it down, text: "Write the number of the ticket, or why there is none, and what was taken back."}
+examples:
+  - {name: There is a ticket, context: {user: admin-2, rule: Member added to a privileged group}, answers: {ticket: "yes"}, passes: [explain], avoids: [contain]}
+  - {name: There is none, context: {user: admin-2, rule: Member added to a privileged group}, answers: {ticket: "no", done: "yes"}, passes: [contain, back, more, explain]}
+  - {name: The deployment, context: {user: terraform-deploy}, expect: not_started}

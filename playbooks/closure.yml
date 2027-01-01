@@ -1,0 +1,27 @@
+# An alert was not what it seemed, or a case is done.
+id: closure
+title: False positive and closure
+playbook:
+  description: Before something is closed, somebody says why, looks at what is alike, and improves the rule. A false alarm is never closed without its reason.
+  owner: soc@example.com
+  trigger: {}
+  evidence: [title]
+  approval: A change of a rule is a proposal that a second person approves. An exception has an end.
+  connectors: [None]
+  max_hours: 168
+  manual_recovery: Open the case again. What was learned stays in its history.
+  start: why
+  steps:
+    why: {type: question, title: What was it, text: "{title}. What did you find?", answers: {real and done: complete, a false alarm: false_why, a test: explain, not enough known: open_again}}
+    open_again: {type: note, title: Do not close it, text: "Not enough is known to close this. Write what is missing and who can find it.", as_task: true}
+    false_why: {type: question, title: Why was it raised, text: "What made “{rule}” raise this?", answers: {the rule is too wide: proposal, a known system: exception, a wrong record: parser}}
+    proposal: {type: note, title: Propose a better rule, text: "Make a proposal for “{rule}” with this alert as an example. Compare it with the last 30 days before it is approved.", as_task: true, next: alike}
+    exception: {type: note, title: An exception with an end, text: "Add the system to the list of the rule, with the reason and an end of at most 90 days.", as_task: true, next: alike}
+    parser: {type: note, title: Correct the reading, text: "The record was read wrongly. Give the sample to the owner of the parser.", as_task: true, next: alike}
+    alike: {type: note, title: Look at what is alike, text: "Close only alerts of the same rule with the same reason. Look at each of them.", next: explain}
+    complete: {type: question, title: Is everything complete, text: "Evidence, times of containment and recovery, measures, and duties to tell authorities: is everything written down?", answers: {"yes": explain, "no": open_again}}
+    explain: {type: note, title: Write the conclusion, text: "Close it with the result and a sentence that somebody else understands in a year."}
+examples:
+  - {name: The rule is too wide, context: {title: Scan, rule: Port scan}, answers: {why: a false alarm, false_why: the rule is too wide}, passes: [proposal, alike, explain], avoids: [open_again]}
+  - {name: Something is missing, context: {title: Scan}, answers: {why: real and done, complete: "no"}, passes: [open_again], avoids: [explain]}
+  - {name: Not enough known, context: {title: Scan}, answers: {why: not enough known}, passes: [open_again], avoids: [explain]}

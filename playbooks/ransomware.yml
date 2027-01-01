@@ -1,0 +1,39 @@
+# Malware, or the first signs of encryption.
+id: ransomware
+title: Malware and ransomware
+playbook:
+  description: Malware runs, or files are being encrypted. Isolates first and asks later, protects the backups, and keeps the evidence.
+  owner: incident-response@example.com
+  trigger: {rules: [ORI-RANS-001, ORI-RANS-004, ORI-MAIL-002], min_severity: high, open_case: true, once_per: host, once_minutes: 60,
+            exclude: [{field: host, op: contains, value: sandbox}]}
+  evidence: [host]
+  approval: The isolation of a single computer is asked for at once. Isolating a server of a core system needs the leader of the incident. Nobody pays a ransom on the word of this playbook.
+  connectors: [Endpoint protection for the isolation, Backup system, Directory for accounts]
+  max_hours: 168
+  manual_recovery: Pull the network cable when the isolation fails, and leave the computer on so that its memory stays. Restore only from a backup that is older than the first sign and was checked. Release a computer after it was set up anew.
+  start: isolate
+  steps:
+    isolate: {type: action, title: Isolate the computer, action: isolate_host, target: "{host}", undo_on_stop: false, next: spread, on_failure: cable}
+    cable: {type: note, title: Cut it off by hand, text: "{host} is not isolated. Cut it off from the network now and leave it on.", as_task: true, next: spread}
+    spread: {type: check, title: Are other computers affected, query: "action:file_changed,process_start command_line:*vssadmin*,*wbadmin*,*bcdedit*", minutes: 120, after: false, at_least: 2, found: major, next: together}
+    major: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: together, on_failure: together}
+    together: {type: parallel, title: Protect and keep, branches: {backups: backups, account: has_user, evidence: evidence}, next: clean, on_failure: clean}
+    backups: {type: note, title: Protect the backups, text: "Separate the backups from the network, stop their deletion and check the last good one.", as_task: true}
+    has_user: {type: branch, title: Is an account involved, cases: [{field: user, op: exists, next: sessions}], next: no_user}
+    sessions: {type: action, title: End the sessions of the account, action: end_sessions, target: "{user}"}
+    no_user: {type: note, title: No account is known, text: "Find out with which account it ran on {host}."}
+    evidence: {type: note, title: Keep the evidence, text: "Keep memory, the file and its hash, the ransom note and the logs of {host} before anything is cleaned.", as_task: true}
+    clean: {type: question, title: Is the computer set up anew and checked, text: "{host} is installed anew, patched, and its data come from a checked backup?", needs_approver: true,
+            answers: {"yes": window, it stays off: done}}
+    window: {type: window, title: Wait for the maintenance window, opens: 20, closes: 6, timezone: UTC, unless: {field: answer.urgent, op: exists}, next: release}
+    release: {type: action, title: End the isolation, action: release_host, target: "{host}", next: quiet, on_failure: by_hand}
+    by_hand: {type: note, title: Release by hand, text: "{host} could not be released. Release it in the endpoint protection.", as_task: true, next: quiet}
+    quiet: {type: check, title: Does it come back, query: "host:{host} action:threat_detected", minutes: 1440, found: again, next: done}
+    again: {type: action, title: Isolate it again, action: isolate_host, target: "{host}", next: done, on_failure: cable_again}
+    cable_again: {type: note, title: Cut it off again, text: "Malware came back on {host} and the isolation failed.", as_task: true, next: done}
+    done: {type: note, title: Write it down, text: "Write the first sign, the way in, the affected systems, the loss of data and the time of recovery into the case. Assess the duties to tell authorities."}
+examples:
+  - {name: One computer, context: {host: pc-9, user: anna, severity: critical}, answers: {clean: "yes"}, passes: [isolate, backups, sessions, evidence, window, release, quiet], avoids: [cable, major]}
+  - {name: It spreads, context: {host: pc-9, severity: critical}, answers: {clean: it stays off}, found: {spread: 9}, passes: [major, no_user], avoids: [release]}
+  - {name: The isolation failed, context: {host: pc-9, severity: critical}, answers: {clean: it stays off}, actions: {isolate: failed}, passes: [cable, backups]}
+  - {name: A test in the sandbox, context: {host: sandbox-2}, expect: not_started}

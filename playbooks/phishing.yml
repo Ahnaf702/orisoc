@@ -1,0 +1,36 @@
+# A person opened a link or an attachment from a fraudulent message.
+id: phishing
+title: Phishing
+playbook:
+  description: A person opened a link or a file of a fraudulent message, or reported one. Finds out how far it went, and contains the account and the computer.
+  owner: soc@example.com
+  trigger: {rules: [ORI-MAIL-001, ORI-MAIL-002, ORI-MAIL-003], open_case: true, once_per: user, once_minutes: 240, webhook: [user, host, sender, url],
+            exclude: [{field: user, op: contains, value: phishing-test}]}
+  evidence: [user]
+  approval: An analyst decides whether it was real. Ending sessions and isolating a computer wait for a person with the right to approve when they are live.
+  connectors: [Directory or sign-in service for the account, Endpoint protection for the computer, Mail system for the message]
+  max_hours: 48
+  manual_recovery: Sign-ins that were ended begin again by themselves. Release the computer in the endpoint protection when OriSOC cannot. Restore messages that were removed from the recovery folder of the mail system.
+  start: first_note
+  steps:
+    first_note: {type: note, title: Write down what is known, text: "Phishing: {user} on {host}. Rule: {rule}. Keep the original message with its header.", next: started}
+    started: {type: check, title: Did a program start afterwards, query: "user:{user} action:process_start process_path:*downloads*", minutes: 240, after: false, found: both, next: real}
+    real: {type: question, title: Is the message fraudulent, text: "Look at sender, link and header. Did {user} enter a password or open a file?",
+           answers: {harmless: close_note, only opened: reset, password entered: both}, timeout_minutes: 60, on_timeout: both}
+    both: {type: parallel, title: Contain account and computer, branches: {account: end_sessions, computer: has_host}, next: others, on_failure: by_hand}
+    end_sessions: {type: action, title: End the sessions of the account, action: end_sessions, target: "{user}"}
+    has_host: {type: branch, title: Is the computer known, cases: [{field: host, op: exists, next: isolate}], next: no_host}
+    isolate: {type: action, title: Isolate the computer, action: isolate_host, target: "{host}", undo_on_stop: true}
+    no_host: {type: note, title: The computer is not known, text: "The computer of {user} is not known. Find it in the inventory.", as_task: true}
+    by_hand: {type: note, title: Contain by hand, text: "Containment did not work completely. End the sessions of {user} and isolate the computer by hand.", as_task: true, next: others}
+    others: {type: note, title: Look for other recipients, text: "Find everybody who got the same message, and remove it from the mailboxes.", as_task: true, next: reset}
+    reset: {type: note, title: New password, text: "Let {user} set a new password and check the second factor and the mail rules.", as_task: true, next: still}
+    still: {type: check, title: Are there sign-ins from outside after the containment, query: "user:{user} action:logon outcome:success direction:inbound", minutes: 1440, found: again, next: close_note}
+    again: {type: action, title: Escalate the case, action: escalate_case, target: case, adapter: platform, next: close_note, on_failure: close_note}
+    close_note: {type: note, title: Write the conclusion, text: "Write into the case what was found, who got the message and what was changed.", as_task: true}
+examples:
+  - {name: A password was entered, context: {user: anna, host: pc-7, rule: User opened a phishing link}, answers: {real: password entered}, passes: [end_sessions, isolate, reset, close_note], avoids: [by_hand, again]}
+  - {name: It was harmless, context: {user: anna}, answers: {real: harmless}, passes: [close_note], avoids: [end_sessions, isolate]}
+  - {name: The isolation was rejected, context: {user: anna, host: pc-7}, found: {started: 2}, actions: {isolate: rejected}, passes: [by_hand, close_note]}
+  - {name: The exercise of the security team, context: {user: phishing-test-4}, expect: not_started}
+  - {name: Nobody knows whom it is about, context: {host: pc-7}, expect: not_started}
