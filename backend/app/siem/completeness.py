@@ -91,7 +91,9 @@ def judge(figures: dict[str, Any], claim: Claim | None, plan: CompletenessPlan, 
     """The result and what is wrong. Before the end of the day a difference can still close."""
     wrong = []
     if plan.has_sequence and figures["missing"]:
-        wrong.append(f"{figures['missing']:,} numbers are missing.")
+        wrong.append(
+            f"{figures['missing']:,} {'number is' if figures['missing'] == 1 else 'numbers are'} missing."
+        )
     if claim:
         if claim.records is not None and claim.records != figures["records"]:
             wrong.append(f"The source states {claim.records:,} records, {figures['records']:,} "
@@ -207,10 +209,12 @@ class CompletenessService:
             f"FROM {self.events} WHERE {where} GROUP BY if(fields['sequence'] != '', "
             f"fields['sequence'], toString(event_id)))", params).rows[0][0]  # fmt: skip
         gaps = self._gaps(where, params, first, last, claim) if plan.has_sequence else []
+        # Records of one request arrive together, so only the order of requests says something.
         backwards = self.db.query(
-            f"SELECT countIf(n < before) FROM (SELECT {number} AS n, lagInFrame({number}) OVER "
-            f"(ORDER BY received_at, event_id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS before "
-            f"FROM {self.events} WHERE {where} AND {number} IS NOT NULL)", params).rows[0][0]  # fmt: skip
+            f"SELECT sum(arrayCount(x -> x < before, numbers)) FROM (SELECT groupArray({number}) AS numbers, "
+            f"max(max({number})) OVER (ORDER BY received_at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS "
+            f"before FROM {self.events} WHERE {where} AND {number} IS NOT NULL GROUP BY received_at)", params
+        ).rows[0][0]  # fmt: skip
         return {
             "stored": int(stored), "records": int(records), "duplicates": int(stored - records),
             "amount_minor": Decimal(int(amount)), "first": first, "last": last,

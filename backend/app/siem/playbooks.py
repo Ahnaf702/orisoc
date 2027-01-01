@@ -580,10 +580,13 @@ class PlaybookService:
         row = self.pg.one("SELECT definition FROM playbook_runs WHERE id = %s", [run_id])
         steps = self.pg.all("SELECT step, outcome, details, actor, action_id, ts FROM playbook_steps "
                             "WHERE run_id = %s ORDER BY id", [run_id])  # fmt: skip
+        run, definition = self.get(run_id), row["definition"] if row else {}
+        text = definition.get("steps", {}).get(run.step, {}).get("text", "")
         return {
-            "run": self.get(run_id),
-            "definition": row["definition"] if row else {},
+            "run": run,
+            "definition": definition,
             "steps": steps,
+            "text": _fill(text, run.context),
         }
 
     def check(self, data: Playbook) -> list[dict[str, Any]]:

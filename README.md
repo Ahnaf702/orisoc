@@ -1,7 +1,7 @@
 # OriSOC
 
 [![CI](https://github.com/Ahnaf702/orisoc/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahnaf702/orisoc/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.5.0--rc-informational)
+![Version](https://img.shields.io/badge/version-0.6.0--rc-informational)
 ![License](https://img.shields.io/github/license/Ahnaf702/orisoc)
 
 **AI-Powered Security Operations Center.** A SOC and SIEM that you host yourself. OriSOC collects logs, brings them into
@@ -21,7 +21,7 @@ summary and answer shows the events behind it.
 | **Prove** | Service levels, evidence behind controls, packages of a case that can be checked, reports |
 | **Operate** | Several tenants, roles, second factor, single sign-on, messages by mail, cold storage on S3, encrypted backups, remote collectors, monitoring that watches itself, Ansible for Ubuntu Server, and an optional cluster |
 
-**Version 0.5.0 is a release candidate.** It passes its own tests on one machine. It has not yet met real devices, a real
+**Version 0.6.0 is a release candidate.** It passes its own tests on one machine. It has not yet met real devices, a real
 identity provider, a real mail server or a real load. Read [proof of concept or production?](docs/PRODUCTION_READINESS.md)
 before you rely on it.
 

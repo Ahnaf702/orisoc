@@ -55,7 +55,7 @@ export default function Usage() {
       {forecast.data && <Panel title="How long the disks last"><p>{inWords(forecast.data)}</p><p className="hint">{bytes(forecast.data.free_bytes)} of {bytes(forecast.data.total_bytes)} are free. This counts on, and knows nothing about new log sources.</p></Panel>}
       {p && <Panel title="People of the provider">
         <p>{p.oversight.needs_grant ? "Nobody of the provider can open this tenant without a grant from here." : "People of the provider can open this tenant at any time."}</p>
-        {canManage && <StepButton label={p.oversight.needs_grant ? "Stop asking for grants" : "Ask for a grant each time"} keys={["portal"]} work={() => api.put("/oversight/policy", { needs_grant: !p.oversight.needs_grant })} />}
+        {canManage && <div className="actions"><StepButton label={p.oversight.needs_grant ? "Stop asking for grants" : "Ask for a grant each time"} keys={["portal"]} work={() => api.put("/oversight/policy", { needs_grant: !p.oversight.needs_grant })} /></div>}
         <Rows head={["Who", "Why", "Until (UTC)", ""]} empty="No grant yet." rows={p.oversight.grants.map((g) => {
           const isOpen = !g.ended_at && Date.parse(g.ends_at) > now;
           return { key: g.id, cells: [g.supervisor, <>{g.reason}<span className="sub">given by {g.granted_by}</span></>, formatDateTime(g.ended_at ?? g.ends_at), isOpen && canManage ? <StepButton key="e" label="End now" keys={["portal"]} work={() => api.post(`/oversight/grants/${g.id}/end`)} /> : isOpen ? "open" : "over"] };

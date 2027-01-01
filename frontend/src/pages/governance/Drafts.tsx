@@ -30,13 +30,13 @@ function Items({ title, items, of, hint }: { title: string; items: DraftItem[]; 
   return <><h3>{title}</h3>{hint && <p className="hint">{hint}</p>}<ul>{items.map((i) => <li key={i.text}>{i.text} <Refs refs={i.refs} of={of} /></li>)}</ul></>;
 }
 
-export function DraftView({ draft }: { draft: Draft }) {
+export function DraftView({ draft, title }: { draft: Draft; title: string }) {
   const c = draft.content;
   const of = `d${draft.id.slice(0, 6)}`;
   const [edit, setEdit] = useState<"edited" | "rejected" | null>(null);
   const decide = (body: object) => api.post(`/assistant/drafts/${draft.id}/decision`, body);
   return (
-    <Panel title={draft.subject}>
+    <Panel title={title}>
       <p><Status kind={STATE[draft.status].kind}>{STATE[draft.status].label}</Status></p>
       <p className="prose">{c.summary}</p>
       {c.abstained && <p className="note note-warn">There was not enough evidence, so this draft makes no claim.</p>}
@@ -64,6 +64,7 @@ export default function Drafts() {
   const drafts = useQuery({ queryKey: ["drafts"], queryFn: () => api.get<Draft[]>("/assistant/drafts") });
   const [start, setStart] = useState<Workflow | null>(null);
   const [open, setOpen] = useState("");
+  const named = (d: Draft) => `${offered.data?.find((w) => w.name === d.workflow)?.title ?? d.workflow}: ${d.subject}`;
   const draft = drafts.data?.find((d) => d.id === open);
   return (
     <>
@@ -72,9 +73,9 @@ export default function Drafts() {
       <ErrorNote error={offered.error ?? drafts.error} />
       {offered.isPending && <Loading />}
       <div className="options">{offered.data?.map((w) => <button key={w.name} type="button" disabled={!w.allowed} title={w.allowed ? undefined : "Your role cannot read everything that this needs."} onClick={() => setStart(w)}><strong>{w.title}</strong><span className="sub">{w.task}</span></button>)}</div>
-      {draft && <DraftView key={draft.id + draft.status} draft={draft} />}
+      {draft && <DraftView key={draft.id + draft.status} draft={draft} title={named(draft)} />}
       <Panel title="Your drafts" className="flush">
-        {drafts.data && (drafts.data.length ? <Rows head={["Draft", "Made (UTC)", "State"]} empty="" rows={drafts.data.map((d) => ({ key: d.id, cells: [<button key="o" type="button" className="link" aria-current={d.id === open ? "true" : undefined} onClick={() => setOpen(d.id)}>{d.subject}</button>, formatDateTime(d.created_at), <Status key="s" kind={STATE[d.status].kind}>{STATE[d.status].label}</Status>] }))} /> : <Empty>Choose a workflow above. Its draft appears here.</Empty>)}
+        {drafts.data && (drafts.data.length ? <Rows head={["Draft", "Made (UTC)", "State"]} empty="" rows={drafts.data.map((d) => ({ key: d.id, cells: [<button key="o" type="button" className="link" aria-current={d.id === open ? "true" : undefined} onClick={() => setOpen(d.id)}>{named(d)}</button>, formatDateTime(d.created_at), <Status key="s" kind={STATE[d.status].kind}>{STATE[d.status].label}</Status>] }))} /> : <Empty>Choose a workflow above. Its draft appears here.</Empty>)}
       </Panel>
       {start && <FormDialog title={start.title} onClose={() => setStart(null)} submit="Write the draft" keys={["drafts"]} initial={{ hours: 168 }} fields={ASKS[start.name] ?? [HOURS]}
         save={async (v) => {

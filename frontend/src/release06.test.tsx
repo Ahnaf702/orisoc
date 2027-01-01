@@ -108,7 +108,7 @@ describe("Playbooks", () => {
 });
 
 const draft = {
-  id: "d1234567", workflow: "triage", subject: "Alert triage: Locked", status: "open", created_at: "2027-01-01T08:00:00Z", provider: "", model: "",
+  id: "d1234567", workflow: "triage", subject: "Locked", status: "open", created_at: "2027-01-01T08:00:00Z", provider: "", model: "",
   content: { summary: "Two failures, then a success.", facts: [{ text: "69 events", refs: ["E1"] }], hypotheses: [{ text: "Guessed password", refs: ["E1"] }], missing: ["No logs of the VPN"], checks: [], limits: [], searches: ["user:lena"], evidence: [{ ref: "E1", kind: "events", title: "Sign-ins", text: "69", query: "user:lena", link: "", start: null, end: null }], abstained: false, removed: 1, written_by: "model", provider: "Local", model: "m", prompt_version: "abc", note: "" },
 };
 describe("Drafts", () => {

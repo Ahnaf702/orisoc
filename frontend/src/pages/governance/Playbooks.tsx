@@ -15,7 +15,7 @@ export const EXAMPLE: Playbook = {
   description: "Asks a person before an account is locked.", trigger: { rules: [], min_severity: "", open_case: true }, start: "ask",
   steps: {
     ask: { type: "question", title: "Did the person do this?", text: "Call {user} on a number that you know.", answers: { Yes: "note", No: "lock" }, needs_approver: false, timeout_minutes: 60, on_timeout: "lock" },
-    lock: { type: "action", title: "Lock the account", action: "disable_user", target: "{user}", adapter: "simulation", on_failure: "note", next: "note" },
+    lock: { type: "action", title: "Lock the account", action: "lock_user", target: "{user}", adapter: "simulation", on_failure: "note", next: "note" },
     note: { type: "note", title: "Write it down", text: "The playbook for {user} is over.", as_task: false },
   },
 };
@@ -47,8 +47,8 @@ export function Steps({ playbook, at = "", done = [] }: { playbook: Playbook; at
       {order.map((name) => {
         const step = playbook.steps[name];
         return step && (
-          <li key={name} aria-current={name === at ? "step" : undefined} className={name === at ? "now" : done.includes(name) ? "past" : undefined}>
-            <strong>{step.title}</strong> <span className="tag">{step.type}</span>
+          <li key={name} aria-current={name === at ? "step" : undefined} className={name === at ? "at-step" : done.includes(name) ? "past" : undefined}>
+            <strong>{step.title}</strong> <span className="quiet-text">{step.type}</span>
             {step.type === "action" && <span className="sub"><code>{String(step.action)}</code> on <code>{String(step.target)}</code> by {String(step.adapter ?? "simulation")}</span>}
             {step.text && <span className="sub">{step.text}</span>}
             {nexts(step).map(([label, to]) => <span key={label + to} className="sub">{label}: {playbook.steps[to]?.title ?? "end"}</span>)}
@@ -61,7 +61,7 @@ export function Steps({ playbook, at = "", done = [] }: { playbook: Playbook; at
 
 function RunDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const canAnswer = useCan("response:request");
-  const found = useQuery({ queryKey: ["playbooks", "run", id], refetchInterval: 5000, queryFn: () => api.get<{ run: Run; definition: Playbook; steps: RunStep[]; callback?: string }>(`/playbooks/runs/${id}`) });
+  const found = useQuery({ queryKey: ["playbooks", "run", id], refetchInterval: 5000, queryFn: () => api.get<{ run: Run; definition: Playbook; steps: RunStep[]; text?: string; callback?: string }>(`/playbooks/runs/${id}`) });
   const stop = useChange((compensate: boolean) => api.post(`/playbooks/runs/${id}/stop`, { compensate }), ["playbooks"]);
   const d = found.data;
   const step = d?.definition.steps[d.run.step];
@@ -74,10 +74,11 @@ function RunDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <p><Status kind={RUN[d.run.status].kind}>{RUN[d.run.status].label}</Status> {d.run.result}</p>
         {d.run.case_id && <p><Link to={`/cases/${d.run.case_id}`}>Open the case</Link></p>}
         {!isOver && step?.type === "question" && canAnswer && <section>
-          <h3>{step.title}</h3><p>{String(d.steps.filter((s) => s.step === d.run.step).at(-1)?.details.text ?? step.text)}</p>
+          <h3>{step.title}</h3><p>{d.text ?? step.text}</p>
           <div className="actions">{Object.keys(step.answers ?? {}).map((answer) => <StepButton key={answer} label={answer} keys={["playbooks"]} work={() => api.post(`/playbooks/runs/${id}/answer`, { step: d.run.step, answer })} />)}</div>
           {Boolean(step.needs_approver) && <p className="hint">Only a person who may approve actions can answer this.</p>}
         </section>}
+        {d.callback && <p className="hint">The other system reports here, one time: <code className="wrap-text">{d.callback}</code></p>}
         <Steps playbook={d.definition} at={isOver ? "" : d.run.step} done={d.steps.map((s) => s.step)} />
         <h3>What happened</h3>
         <Rows head={["Time (UTC)", "Step", "Result", "Who"]} empty="Nothing yet." rows={d.steps.map((s, i) => ({ key: String(i), cells: [formatDateTime(s.ts), d.definition.steps[s.step]?.title ?? s.step, s.outcome, s.actor] }))} />
