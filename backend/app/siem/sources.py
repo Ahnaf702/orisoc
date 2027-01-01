@@ -30,6 +30,7 @@ from app.core.tenants import DEFAULT, SLUG, RateLimit, TenantService, scoped
 from app.siem.custom import NAME, CustomParser, CustomParserDefinition, check_name
 from app.siem.parsers import REGISTRY
 from app.siem.pipeline import CHECK_TYPE, UNASSIGNED, Batch, Incoming, Indicator, Pipeline, Source
+from app.siem.protect import Protector
 from app.siem.routing import RoutingService
 from app.siem.schema import COLUMNS
 
@@ -346,7 +347,11 @@ class PipelineRuntime:
     ) -> None:
         self.db = db
         self.account = account
-        self.pipeline = Pipeline(collector, retention_days)
+        settings = db.settings
+        self.pipeline = Pipeline(collector, retention_days, Protector(
+            getattr(settings, "data_token_key", None), db.app,
+            cards_everywhere=getattr(settings, "mask_card_numbers", False),
+        ))  # fmt: skip
         self.keys: dict[str, Source] = {}
         self._lock = threading.Lock()
         self._config_at = self._indicators_at = 0.0

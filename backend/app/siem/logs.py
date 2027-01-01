@@ -61,7 +61,7 @@ class LogSearchService:
 
     @staticmethod
     def where(query: str, time_range: TimeRange) -> tuple[str, dict[str, Any]]:
-        sql = SqlBuilder()
+        sql = SqlBuilder(period=(time_range.start, time_range.end))
         kind = "DateTime64(3, 'UTC')"
         try:
             terms = sql.where(parse_query(query))

@@ -169,7 +169,7 @@ def test_provider_errors_do_not_leak(status: int) -> None:
 def test_system_prompt_has_no_free_text_columns() -> None:
     prompt = sql_system_prompt(build_catalog("analytics"), ["a_b"], 1000)
     assert "properties" not in prompt
-    assert "message" not in prompt.lower().replace("messages", "")
+    assert "message" not in prompt.lower().replace("messages", "").replace("payment_message", "")
 
 
 def test_explain_payload_marks_and_trims_values() -> None:

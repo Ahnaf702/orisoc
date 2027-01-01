@@ -38,6 +38,7 @@ from app.siem.canary import Canary
 from app.siem.cases import CaseService
 from app.siem.chains import ChainService
 from app.siem.clusters import ClusterService
+from app.siem.completeness import CompletenessService
 from app.siem.controls import ControlService
 from app.siem.delivery import DeliveryService
 from app.siem.detections import RuleService
@@ -48,6 +49,7 @@ from app.siem.hunts import HuntService
 from app.siem.integrations import IntegrationService
 from app.siem.intel import IntelService
 from app.siem.investigation import Investigator
+from app.siem.lists import ListService
 from app.siem.logs import LogSearchService
 from app.siem.netflow_view import NetworkService
 from app.siem.notify import Notifier
@@ -61,6 +63,7 @@ from app.siem.service_levels import ServiceLevelService
 from app.siem.soc import SocService
 from app.siem.sources import PipelineRuntime, SourceService, tenant_of_key
 from app.siem.summary import AlertSummarizer
+from app.siem.travel import TravelService
 from app.siem.vulnerabilities import VulnerabilityService
 
 COOKIE = "orisoc_session"
@@ -119,6 +122,9 @@ class Services:
     controls: ControlService
     packages: EvidencePackages
     canary: Canary
+    lists: ListService
+    travel: TravelService
+    completeness: CompletenessService
 
 
 class Platform:
@@ -227,6 +233,9 @@ def _build(platform: Platform, tenant: str) -> Services:
         quality=quality,
         health=health,
         canary=Canary(pg, db, settings, delivery),
+        lists=ListService(pg, db),
+        travel=TravelService(pg, db, alerts),
+        completeness=CompletenessService(pg, db, delivery),
         assets=assets,
         behavior=behavior,
         cases=cases,

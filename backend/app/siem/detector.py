@@ -33,15 +33,18 @@ from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
 from app.siem.canary import Canary
 from app.siem.chains import ChainService
+from app.siem.completeness import CompletenessService
 from app.siem.delivery import DeliveryService
 from app.siem.engine import Engine
 from app.siem.intel import IntelError, IntelService
+from app.siem.lists import ListService
 from app.siem.proposals import ProposalService
 from app.siem.quality import QualityService
 from app.siem.reports import ReportService
 from app.siem.retro import match_history
 from app.siem.self_watch import watch
 from app.siem.service_levels import ServiceLevelService
+from app.siem.travel import TravelService
 from app.siem.vulnerabilities import VulnerabilityService
 
 logger = logging.getLogger("detector")
@@ -91,7 +94,10 @@ class Worker:
         self.canary = Canary(pg, db, settings, self.delivery)
         self.service_levels = ServiceLevelService(pg, self.delivery)
         self.vulnerabilities = VulnerabilityService(pg, settings)
-        self._cve_at = 0.0
+        self.lists = ListService(pg, db)
+        self.travel = TravelService(pg, db, self.engine.alerts)
+        self.completeness = CompletenessService(pg, db, self.delivery)
+        self._cve_at = self._complete_at = 0.0
         self.proposals = ProposalService(pg, db, self.engine, self.engine.alerts)
         self._trial_at = self._quality_at = self._hourly_at = self._sync_at = self._retro_at = (
             self._clean_at
@@ -113,6 +119,9 @@ class Worker:
         return created
 
     def _follow_up(self, created: list[Alert]) -> None:
+        if created:
+            codes = {r.id: r.code for r in self.engine.rules.all() if r.code}
+            self._try("lists", lambda: self.lists.follow(created, codes))
         self.delivery.alerts(created)
         for alert in created:
             if self.settings.intel_auto_enrich and alert.severity in ("high", "critical"):
@@ -152,6 +161,10 @@ class Worker:
             self._try("rule_trials", self.proposals.run_trials)
         is_due = self._due(self._quality_at, now, 10)
         self._quality_at = now if is_due else self._quality_at
+        self._try("impossible_travel", lambda: self._follow_up(self.travel.check()))
+        if self._due(self._complete_at, now, 5):
+            self._complete_at = now
+            self._try("completeness", self.completeness.check)
         self._try("source_quality", lambda: self.quality.check(fields=is_due))
         if self.canary.is_on and self.pg.tenant == DEFAULT:
             self._try("check", self.canary.tick)

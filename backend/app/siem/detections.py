@@ -20,7 +20,7 @@ from pydantic import (
 from app.core.clickhouse import Database
 from app.core.config import Severity
 from app.core.errors import ConflictError, NotFoundError
-from app.siem.query import Group, QueryError, Term, parse_query
+from app.siem.query import Group, QueryError, Term, is_source_field, parse_query
 from app.siem.schema import FIELDS
 
 _BUILTIN_NAMESPACE = UUID("c1a5b0de-7f0e-4b5e-9c57-5f0d7f1f2a33")
@@ -40,7 +40,7 @@ def _check_query(value: str) -> str:
 
 
 def _check_field(value: str) -> str:
-    if value not in GROUPABLE:
+    if value not in GROUPABLE and not is_source_field(value):
         raise ValueError(f"{value} is not a field that can be grouped")
     return value
 
@@ -67,8 +67,9 @@ class Threshold(BaseModel):
             _check_field(self.field)
             if self.threshold > 1000:
                 raise ValueError("threshold: at most 1000 different values")
-        if self.metric == "sum" and (
-            self.field not in FIELDS or FIELDS[self.field].type != "number"
+        if self.metric == "sum" and not (
+            is_source_field(self.field)
+            or (self.field in FIELDS and FIELDS[self.field].type == "number")
         ):
             raise ValueError("field: a sum needs a number, such as bytes_out")
         return self

@@ -160,6 +160,10 @@ class Database:
                 "The database is not reachable. Try again in a moment."
             ) from exc
 
+    def prepare(self, sql: str) -> str:
+        """Searches can name a list, whose table is in the database of the application."""
+        return sql.replace("__app__.", f"{self.app}.")
+
     def query(
         self,
         sql: str,
@@ -167,6 +171,7 @@ class Database:
         *,
         account: Account = "ro",
     ) -> Result:
+        sql = self.prepare(sql)
         try:
             client = self.client(account)
             try:

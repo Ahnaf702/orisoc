@@ -231,7 +231,11 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
         f"INSERT ON {a}.events TO {rw}",
         f"ALTER UPDATE(retention_days) ON {a}.events TO {rw}",
         f"ALTER UPDATE(retention_days) ON {a}.security_events TO {rw}",
-        *(f"INSERT ON {a}.{table} TO {rw}" for table in ("anomalies", "entity_risk")),
+        *(
+            f"INSERT ON {a}.{table} TO {rw}"
+            for table in ("anomalies", "entity_risk", "held_events")
+        ),
+        f"ALTER DELETE ON {a}.held_events TO {rw}",  # when a hold is released
         f"INSERT ON {a}.security_events TO {ingest}",
         f"INSERT ON {m}.service_heartbeats TO {ingest}",
         *(
@@ -239,6 +243,7 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
             for table in ("log_sources", "custom_parsers", "indicators", "routing_rules", "tenants")
         ),
         f"SELECT ON {m}.* TO {rw}",
+        f"SELECT ON {m}.list_entries TO {ro}",  # searches can name a list
         f"SELECT ON system.disks TO {rw}",  # for monitoring
         *(
             f"INSERT ON {m}.{table} TO {rw}"
@@ -263,6 +268,7 @@ def apply_accounts(client: Client, s: AdminSettings) -> None:
                 "tenants",
                 "routing_rules",
                 "rule_history",
+                "list_entries",
             )
         ),
     ]

@@ -54,6 +54,9 @@ filterwarnings = ["error::DeprecationWarning:app.*"]
 line-length = 100
 target-version = "py312"
 
+[tool.ruff.lint.pycodestyle]
+max-line-length = 118  # the formatter keeps code at 100; dense calls and SQL may be longer
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF", "PT", "C4"]
 ignore = ["S608", "B008", "RUF012"]  # S608: SQL is built from allowlisted identifiers only (see services/semantic.py)

@@ -81,6 +81,10 @@ class ServiceSettings(ClickHouseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     instance_name: str = Field(default="", max_length=60)  # when several run
     siem_retention_days: int = Field(default=90, ge=1, le=3650)
+    # Turns references of payments, accounts and customers into tokens before they are stored.
+    data_token_key: SecretStr = SecretStr("")
+    # Also look for card numbers in the lines of every other source.
+    mask_card_numbers: bool = False
 
 
 class CollectorSettings(ServiceSettings):
