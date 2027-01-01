@@ -301,7 +301,7 @@ def tenants(admin: str) -> None:
     print("\n8. The same account in another tenant")
     found_ = [t for t in api("GET", "/tenants", admin)[1] if t["slug"] != "default" and t["status"] == "active"]  # fmt: skip
     if not found_:
-        print("skip There is no second tenant. Make one: docs/ADMIN_GUIDE.md, Several customers")
+        print("skip There is no second tenant. Make one: docs/ADMIN_GUIDE.md, Tenants")
         return
     other = {"X-OriSOC-Tenant": found_[0]["slug"]}
     status, made = api("POST", "/sources", admin, {"name": VPN, "parser": "json", "transport": "http"}, other)  # fmt: skip

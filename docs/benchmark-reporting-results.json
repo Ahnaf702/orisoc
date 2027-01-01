@@ -1,44 +1,38 @@
 {
-  "measured_at": "2027-01-01T16:29:34+00:00",
+  "measured_at": "2027-01-01T17:44:53+00:00",
   "computer": "x86_64, 2 processors, one virtual machine with everything on it",
   "note": "Invented events, one tenant, demo data. No statement about other computers.",
-  "ready": {
-    "error": {
-      "code": "http_error",
-      "message": "Not Found",
-      "request_id": "eaa3cc1067fc42f4a242391d2d9beb91"
-    }
-  },
+  "version": "0.7.0",
   "rounds": [
     {
       "round": "events alone",
-      "seconds": 59.5,
-      "events_sent": 59500,
+      "seconds": 40.5,
+      "events_sent": 40500,
       "events_a_second": 1000,
       "asked_for": 1000,
       "events_refused": 0,
-      "events_stored": 59500,
+      "events_stored": 40500,
       "seconds_to_catch_up": 0.1,
       "answer_to_a_batch_seconds": {
-        "count": 119,
-        "median": 0.285,
-        "p95": 0.452,
-        "max": 0.526
+        "count": 81,
+        "median": 0.295,
+        "p95": 0.474,
+        "max": 0.614
       },
       "until_searchable_seconds": {
-        "count": 27,
-        "median": 0.244,
-        "p95": 0.475,
-        "max": 0.477
+        "count": 18,
+        "median": 0.237,
+        "p95": 0.568,
+        "max": 0.568
       },
       "reports_at_once": 0,
       "report_seconds": {},
       "reports_failed": 0,
-      "event_to_alert_seconds": 59.0
+      "event_to_alert_seconds": 23.6
     },
     {
       "round": "reports alone",
-      "seconds": 65.8,
+      "seconds": 52.4,
       "events_sent": 0,
       "events_a_second": 0,
       "asked_for": 0,
@@ -47,82 +41,82 @@
       "seconds_to_catch_up": 0.1,
       "answer_to_a_batch_seconds": {},
       "until_searchable_seconds": {
-        "count": 28,
-        "median": 0.312,
-        "p95": 0.7,
-        "max": 1.238
+        "count": 22,
+        "median": 0.319,
+        "p95": 0.607,
+        "max": 0.743
       },
       "reports_at_once": 4,
       "report_seconds": {
-        "count": 154,
-        "median": 1.41,
-        "p95": 3.309,
-        "max": 5.032
+        "count": 117,
+        "median": 1.322,
+        "p95": 3.801,
+        "max": 4.672
       },
       "reports_failed": 0,
-      "event_to_alert_seconds": 63.3
+      "event_to_alert_seconds": 50.6
     },
     {
       "round": "planned load",
-      "seconds": 304.2,
-      "events_sent": 301500,
-      "events_a_second": 991,
+      "seconds": 60.0,
+      "events_sent": 50500,
+      "events_a_second": 842,
       "asked_for": 1000,
       "events_refused": 0,
-      "events_stored": 301500,
+      "events_stored": 50500,
       "seconds_to_catch_up": 0.1,
       "answer_to_a_batch_seconds": {
-        "count": 603,
-        "median": 0.431,
-        "p95": 0.738,
-        "max": 1.09
+        "count": 101,
+        "median": 0.529,
+        "p95": 0.942,
+        "max": 1.094
       },
       "until_searchable_seconds": {
-        "count": 123,
-        "median": 0.453,
-        "p95": 0.728,
-        "max": 0.859
+        "count": 24,
+        "median": 0.503,
+        "p95": 0.726,
+        "max": 0.788
       },
       "reports_at_once": 4,
       "report_seconds": {
-        "count": 398,
-        "median": 2.501,
-        "p95": 7.087,
-        "max": 9.525
+        "count": 65,
+        "median": 2.513,
+        "p95": 8.532,
+        "max": 9.144
       },
       "reports_failed": 0,
-      "event_to_alert_seconds": null
+      "event_to_alert_seconds": 58.3
     },
     {
       "round": "peak load",
-      "seconds": 56.0,
-      "events_sent": 76000,
-      "events_a_second": 1356,
+      "seconds": 59.8,
+      "events_sent": 63500,
+      "events_a_second": 1061,
       "asked_for": 5000,
       "events_refused": 0,
-      "events_stored": 76000,
+      "events_stored": 63500,
       "seconds_to_catch_up": 0.1,
       "answer_to_a_batch_seconds": {
-        "count": 152,
-        "median": 1.038,
-        "p95": 1.512,
-        "max": 1.745
+        "count": 127,
+        "median": 1.246,
+        "p95": 2.226,
+        "max": 3.052
       },
       "until_searchable_seconds": {
-        "count": 17,
-        "median": 1.325,
-        "p95": 1.966,
-        "max": 1.966
+        "count": 16,
+        "median": 1.626,
+        "p95": 2.134,
+        "max": 2.134
       },
       "reports_at_once": 8,
       "report_seconds": {
-        "count": 35,
-        "median": 5.722,
-        "p95": 38.152,
-        "max": 38.771
+        "count": 28,
+        "median": 7.018,
+        "p95": 45.33,
+        "max": 45.38
       },
       "reports_failed": 0,
-      "event_to_alert_seconds": 52.4
+      "event_to_alert_seconds": 55.5
     }
   ]
 }
