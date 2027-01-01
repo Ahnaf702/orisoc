@@ -144,8 +144,9 @@ class SealService:
         writers, gaps = {}, []
         numbers = self._numbers(start, end)
         known = self._known(list(numbers), start)
-        for name, (_, high, count) in numbers.items():
-            before = known.get(name, 0)
+        for name, (low, high, count) in numbers.items():
+            # What was before the first checkpoint is not known, so nothing is said about it.
+            before = known.get(name, 0) if last else low - 1
             if (missing := high - before - count) > 0:
                 gaps.append({"writer": name, "from": before + 1, "to": high, "missing": missing})
             writers[name] = high

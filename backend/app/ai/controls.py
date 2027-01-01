@@ -30,7 +30,7 @@ Failure = Literal[
 Purpose = Literal["search", "summary", "investigation", "assistant", "workflow", "test"]
 # The features of OriSOC, and the purpose that an approval names.
 PURPOSES: dict[str, Purpose] = {
-    "question to SQL": "search", "explain a result": "search", "alert summary": "summary",
+    "question to SQL": "search", "explain a result": "search", "alert summary": "summary", "report": "summary",
     "case analysis": "investigation", "assistant: choose tools": "assistant",
     "assistant: write the answer": "assistant", "info": "test", "connection test": "test",
 }  # fmt: skip

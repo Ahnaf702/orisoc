@@ -216,7 +216,7 @@ class _Cache:
     policies: dict[str, tuple[float, AuthPolicy]] = field(default_factory=dict)
     sessions: dict[str, tuple[float, dict[str, Any]]] = field(default_factory=dict)
     tokens: dict[str, tuple[float, SignedIn]] = field(default_factory=dict)
-    rights: dict[UUID, tuple[float, frozenset[Permission], datetime | None]] = field(
+    rights: dict[tuple[UUID, str], tuple[float, frozenset[Permission], datetime | None]] = field(
         default_factory=dict
     )
 
@@ -343,7 +343,7 @@ class SignInService:
     def _rights(self, user: User) -> tuple[frozenset[Permission], datetime | None]:
         """Those of the role, and more for a time when somebody approved it. An auditor has the
         rights of the role only while an engagement runs."""
-        cached = self._cache.rights.get(user.id)
+        cached = self._cache.rights.get((user.id, user.role))
         if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
             return cached[1], cached[2]
         pg = self._pg(user.tenant)
@@ -352,7 +352,7 @@ class SignInService:
         if user.role == "auditor":
             until = engagement_end(pg, user.email)
             permissions = permissions if until else frozenset()
-        self._cache.rights[user.id] = (time.monotonic(), permissions, until)
+        self._cache.rights[user.id, user.role] = (time.monotonic(), permissions, until)
         return permissions, until
 
     def check(self, token: str) -> SignedIn:

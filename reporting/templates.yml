@@ -1,0 +1,283 @@
+# Every named report of OriSOC. An output is one part that can be made alone, and the pack of an
+# audience holds all of its outputs. `d` are datasets, `m` are metrics, `bn` is the title in Bengali.
+# A new version of this file gets a new number. Reports keep the number that they were made with.
+version: 1
+audiences:
+  - id: analysts
+    title: Analysts, live and at a change of shift
+    bn: বিশ্লেষকদের প্রতিবেদন, লাইভ ও পালাবদলে
+    class: confidential
+    every: [live, shift]
+    outputs:
+      live-queue: {title: Live queue, bn: লাইভ সারি, m: [alerts_open, urgent_unassigned], d: [alert_queue]}
+      urgent-unassigned: {title: Urgent unassigned alerts, bn: দায়িত্বহীন জরুরি সতর্কতা, m: [urgent_unassigned], d: [urgent_unassigned]}
+      handover: {title: Handover, bn: দায়িত্ব হস্তান্তর, d: [handovers]}
+      open-investigations: {title: Open investigations, bn: চলমান তদন্ত, m: [cases_open], d: [open_cases]}
+      pending-approvals: {title: Pending approvals, bn: অনুমোদনের অপেক্ষায়, d: [pending_approvals]}
+      duty-roster: {title: Duty roster, bn: দায়িত্ব তালিকা, d: [duty_roster]}
+      source-outages: {title: Source outages, bn: উৎসের বিভ্রাট, m: [source_coverage], d: [source_outages, affected_detections]}
+      notable-events: {title: Notable events, bn: উল্লেখযোগ্য ঘটনা, d: [alerts_raised]}
+      next-actions: {title: Next actions, bn: পরবর্তী করণীয়, d: [next_actions]}
+  - id: soc-daily
+    title: SOC manager, daily
+    bn: এসওসি ব্যবস্থাপক, দৈনিক
+    every: [daily]
+    outputs:
+      daily-summary: {title: Daily security summary, bn: দৈনিক নিরাপত্তা সারাংশ, m: [alerts_raised, alerts_open, cases_opened, cases_closed, cases_open, source_coverage, events_received], d: [alerts_by_day], compare: true}
+      alert-disposition: {title: Alert disposition, bn: সতর্কতার নিষ্পত্তি, m: [false_alarm_share], d: [alert_disposition]}
+      incident-register: {title: Incident register, bn: ঘটনা নিবন্ধন, d: [incident_register]}
+      critical-asset-exposure: {title: Critical asset exposure, bn: গুরুত্বপূর্ণ সম্পদের ঝুঁকি, m: [weaknesses_exploited], d: [critical_asset_exposure]}
+      sla-breaches: {title: SLA breaches, bn: সেবা-সময় লঙ্ঘন, m: [service_level_share], d: [sla_breaches]}
+      unresolved-escalations: {title: Unresolved escalations, bn: অমীমাংসিত উচ্চতর প্রেরণ, d: [unresolved_escalations]}
+      failed-automation: {title: Failed automation, bn: ব্যর্থ স্বয়ংক্রিয় কাজ, m: [automation_confirmed], d: [failed_automation]}
+      previous-day: {title: Comparison with the previous day, bn: আগের দিনের সঙ্গে তুলনা, m: [alerts_raised, cases_opened, cases_closed, events_received, activity_to_detection, alert_acknowledgment], compare: true}
+  - id: soc-weekly
+    title: SOC manager, weekly
+    bn: এসওসি ব্যবস্থাপক, সাপ্তাহিক
+    class: confidential
+    every: [weekly]
+    outputs:
+      backlog-aging: {title: Backlog aging, bn: বকেয়া কাজের বয়স, m: [cases_open, alerts_open], d: [backlog_aging]}
+      workload: {title: Workload by team and shift, bn: দল ও পালা অনুযায়ী কাজের চাপ, d: [workload_people, workload_shifts]}
+      triage-sampling: {title: Triage sampling, bn: প্রাথমিক বাছাইয়ের নমুনা, m: [false_alarm_share], d: [triage_sample]}
+      reopened-cases: {title: Reopened cases, bn: পুনরায় খোলা তদন্ত, m: [cases_reopened], d: [reopened_cases]}
+      escalation-quality: {title: Escalation quality, bn: উচ্চতর প্রেরণের মান, d: [escalations]}
+      service-coverage: {title: Service coverage, bn: সেবার আওতা, m: [source_coverage, delivery_share], d: [duty_roster, source_coverage]}
+      recurring-incidents: {title: Recurring incidents, bn: বারবার ঘটা ঘটনা, d: [recurring_alerts]}
+      training-gaps: {title: Training gaps, bn: প্রশিক্ষণের ঘাটতি, m: [case_acknowledgment, false_alarm_share], d: [sla_steps, triage_sample], note: "OriSOC shows where work took long or was judged again. Whether somebody needs training is for the manager to say."}
+      improvement-actions: {title: Improvement actions, bn: উন্নতির পদক্ষেপ, d: [findings_open, next_actions]}
+  - id: board
+    title: CISO and board, monthly or quarterly
+    bn: সিআইএসও ও পরিচালনা পর্ষদ, মাসিক বা ত্রৈমাসিক
+    every: [monthly, quarterly]
+    outputs:
+      executive-summary: {title: Executive summary, bn: নির্বাহী সারাংশ, m: [cases_opened, cases_closed, cases_open, case_containment, controls_passed, source_coverage, deadlines_missed], d: [alerts_by_day], compare: true, narrative: true}
+      business-impact: {title: Business impact, bn: ব্যবসার ওপর প্রভাব, d: [material_incidents, business_services], note: "A loss in money or customers is not in OriSOC. Add it by hand."}
+      material-incidents: {title: Material incidents, bn: গুরুতর ঘটনা, d: [material_incidents]}
+      top-risks: {title: Top risks, bn: প্রধান ঝুঁকি, d: [top_risks]}
+      risk-trend: {title: Risk trend, bn: ঝুঁকির ধারা, m: [alerts_raised, cases_opened, false_alarm_share], d: [alerts_by_day], compare: true}
+      control-effectiveness: {title: Control effectiveness, bn: নিয়ন্ত্রণের কার্যকারিতা, m: [controls_passed, evidence_fresh], d: [control_failures]}
+      risk-acceptance: {title: Risk acceptance, bn: গৃহীত ঝুঁকি, d: [exception_register]}
+      resilience: {title: Resilience, bn: সহনশীলতা, d: [recovery_tests, service_state]}
+      budget: {title: Budget, bn: বাজেট, m: [ai_cost, stored_bytes], d: [usage], note: "OriSOC knows its own use and the cost of language models. Staff, licences and hardware are not in it."}
+      capacity: {title: Capacity, bn: সক্ষমতা, d: [capacity]}
+      decisions: {title: Decisions requested, bn: প্রয়োজনীয় সিদ্ধান্ত, d: [decisions]}
+  - id: incident
+    title: Incident commander, for one incident
+    bn: ঘটনা নিয়ন্ত্রক, প্রতিটি ঘটনার জন্য
+    class: confidential
+    every: [incident]
+    outputs:
+      initial-notice: {title: Initial incident notice, bn: প্রাথমিক ঘটনা বিজ্ঞপ্তি, d: [case_facts, case_description, case_entities]}
+      situation-update: {title: Periodic situation update, bn: নিয়মিত পরিস্থিতি হালনাগাদ, d: [case_facts, case_actions, case_tasks]}
+      decision-timeline: {title: Decision timeline, bn: সিদ্ধান্তের সময়রেখা, d: [case_history]}
+      affected-entities: {title: Affected entities, bn: আক্রান্ত ব্যবস্থা ও ব্যবহারকারী, d: [case_entities]}
+      impact: {title: Impact, bn: প্রভাব, d: [case_impact]}
+      containment-recovery: {title: Containment and recovery, bn: নিয়ন্ত্রণ ও পুনরুদ্ধার, d: [case_facts, case_actions]}
+      final-report: {title: Final incident report, bn: চূড়ান্ত ঘটনা প্রতিবেদন, d: [case_facts, case_description, case_timeline, case_entities, case_impact, case_actions, case_evidence, case_duties], narrative: true}
+      root-cause: {title: Root cause, bn: মূল কারণ, d: [case_description, case_timeline], note: "The cause is what the team wrote in the conclusion. OriSOC does not guess it."}
+      lessons: {title: Lessons learned, bn: অর্জিত শিক্ষা, d: [case_tasks, case_description]}
+  - id: regulatory
+    title: Regulatory liaison, for each obligation
+    bn: নিয়ন্ত্রক সংস্থার সঙ্গে যোগাযোগ, প্রতিটি বাধ্যবাধকতার জন্য
+    class: confidential
+    every: [incident, monthly]
+    outputs:
+      notification-assessment: {title: Notification assessment, bn: অবহিতকরণ মূল্যায়ন, d: [duties]}
+      countdown: {title: Countdown and deadline history, bn: সময়গণনা ও সময়সীমার ইতিহাস, m: [deadlines_missed], d: [duties, duties_missed]}
+      forms: {title: "Initial, intermediate and final forms", bn: "প্রাথমিক, মধ্যবর্তী ও চূড়ান্ত ফরম", d: [duty_drafts]}
+      approval-trail: {title: Approval trail, bn: অনুমোদনের ধারাবিবরণী, d: [duty_trail]}
+      submission-receipts: {title: Submission receipts, bn: জমার প্রাপ্তিস্বীকার, d: [duties]}
+      corrections: {title: Corrections, bn: সংশোধন, d: [duty_trail, report_deliveries]}
+      missed-deadlines: {title: Missed deadlines, bn: অতিক্রান্ত সময়সীমা, m: [deadlines_missed], d: [duties_missed]}
+      correspondence: {title: Regulator correspondence, bn: নিয়ন্ত্রক সংস্থার সঙ্গে পত্রালাপ, d: [duty_drafts, duty_trail], note: "Letters that were written outside OriSOC are not here."}
+  - id: detection
+    title: Detection engineers, weekly and for each change
+    bn: শনাক্তকরণ প্রকৌশলী, সাপ্তাহিক ও প্রতিটি পরিবর্তনে
+    every: [weekly]
+    outputs:
+      attack-coverage: {title: ATT&CK coverage by usable telemetry, bn: ব্যবহারযোগ্য তথ্য অনুযায়ী ATT&CK আওতা, m: [rules_mapped, rules_enabled, rules_supplied, rules_evaluated, rules_tested], d: [attack_coverage]}
+      untested-techniques: {title: Untested techniques, bn: অপরীক্ষিত কৌশল, d: [untested_rules]}
+      failed-rules: {title: Failed rules, bn: ব্যর্থ নিয়ম, d: [rule_states, rules_not_working]}
+      detection-latency: {title: Latency, bn: বিলম্ব, m: [activity_to_detection, receipt_to_detection], d: [latency]}
+      noisy-rules: {title: Noisy rules, bn: অতিরিক্ত সতর্কতার নিয়ম, m: [false_alarm_share], d: [noisy_rules]}
+      exception-expiry: {title: Exception expiry, bn: ব্যতিক্রমের মেয়াদ, m: [suppressed], d: [exception_expiry, silences, suppression]}
+      proposal-comparisons: {title: Proposal comparisons, bn: প্রস্তাবের তুলনা, d: [rule_proposals]}
+      regression-results: {title: Regression results, bn: পুনঃপরীক্ষার ফল, m: [rules_tested, recall], d: [untested_rules, rules_not_working]}
+      rollback-history: {title: Rollback history, bn: পূর্বাবস্থায় ফেরার ইতিহাস, d: [rule_changes, rule_proposals]}
+  - id: hunting
+    title: Threat hunters, for each hunt
+    bn: হুমকি অনুসন্ধানকারী, প্রতিটি অনুসন্ধানে
+    class: confidential
+    every: [weekly]
+    outputs:
+      hypothesis: {title: Hypothesis, bn: অনুমান, d: [hunts]}
+      query-notebook: {title: Query notebook, bn: অনুসন্ধানের নোটবই, d: [hunt_steps]}
+      sources-searched: {title: Sources searched, bn: অনুসন্ধান করা উৎস, d: [source_coverage]}
+      blind-spots: {title: Blind spots, bn: অদেখা অংশ, d: [source_outages, rules_not_working]}
+      hunt-timeline: {title: Timeline, bn: সময়রেখা, d: [hunts]}
+      hunt-results: {title: Results, bn: ফলাফল, d: [hunts, hunt_steps]}
+      confidence: {title: Confidence, bn: আস্থার মাত্রা, m: [records_readable, source_coverage], d: [hunts], note: "The figures say how much of the logs could be searched. The hunter writes the confidence in the conclusion."}
+      negative-findings: {title: Negative findings, bn: যা পাওয়া যায়নি, d: [hunt_steps]}
+      recommended-detections: {title: Recommended detections, bn: প্রস্তাবিত শনাক্তকরণ, d: [rule_proposals]}
+      hunt-follow-up: {title: Follow-up, bn: পরবর্তী কাজ, d: [next_actions]}
+  - id: intelligence
+    title: Intelligence team, daily and weekly
+    bn: হুমকি-তথ্য দল, দৈনিক ও সাপ্তাহিক
+    every: [daily, weekly]
+    outputs:
+      threat-landscape: {title: Threat landscape, bn: হুমকির চিত্র, d: [techniques, campaigns]}
+      campaigns: {title: Campaigns, bn: আক্রমণ অভিযান, d: [campaigns]}
+      indicator-matches: {title: Indicator matches, bn: সূচকের মিল, d: [indicator_matches, intel_alerts]}
+      source-confidence: {title: Source confidence, bn: উৎসের নির্ভরযোগ্যতা, d: [feed_freshness]}
+      feed-freshness: {title: Feed freshness, bn: তথ্যধারার হালনাগাদ, d: [feed_freshness]}
+      expired-indicators: {title: Expired indicators, bn: মেয়াদোত্তীর্ণ সূচক, d: [expired_indicators]}
+      retrospective-matches: {title: Retrospective matches, bn: পুরোনো তথ্যে মিল, d: [retro_matches]}
+      sharing-history: {title: Permitted sharing history, bn: অনুমোদিত তথ্য-ভাগের ইতিহাস, d: [sharing_history]}
+  - id: identity
+    title: Identity and insider risk, daily and monthly
+    bn: পরিচয় ও অভ্যন্তরীণ ঝুঁকি, দৈনিক ও মাসিক
+    class: restricted
+    every: [daily, monthly]
+    outputs:
+      privileged-activity: {title: Privileged activity, bn: বিশেষ অধিকারের ব্যবহার, d: [privileged_activity]}
+      abnormal-access: {title: Abnormal access, bn: অস্বাভাবিক প্রবেশ, d: [anomalies]}
+      authentication-anomalies: {title: Authentication anomalies, bn: সাইন-ইনে অস্বাভাবিকতা, d: [failed_logons, account_changes]}
+      access-reviews: {title: Access reviews, bn: অধিকার পর্যালোচনা, d: [access_reviews]}
+      emergency-accounts: {title: Emergency accounts, bn: জরুরি অধিকার, d: [emergency_access]}
+      unusual-exports: {title: Unusual exports, bn: অস্বাভাবিক রপ্তানি, d: [exports, denied_access]}
+      investigation-referrals: {title: Approved investigation referrals, bn: অনুমোদিত তদন্ত প্রেরণ, d: [referrals]}
+  - id: fraud
+    title: Banking and fraud teams, daily and for each incident
+    bn: ব্যাংকিং ও জালিয়াতি দল, দৈনিক ও প্রতিটি ঘটনায়
+    class: restricted
+    every: [daily, incident]
+    outputs:
+      account-changes: {title: Suspicious account changes, bn: সন্দেহজনক হিসাব পরিবর্তন, d: [account_changes, payment_alerts]}
+      operator-conflicts: {title: Operator conflicts, bn: অপারেটরের স্বার্থের দ্বন্দ্ব, d: [operator_conflicts]}
+      unusual-payments: {title: Unusual payment activity, bn: অস্বাভাবিক পরিশোধ কার্যক্রম, d: [payment_alerts, payment_activity]}
+      sequence-gaps: {title: Transaction sequence gaps, bn: লেনদেন ক্রমের ফাঁক, d: [sequence_gaps]}
+      reconciliation: {title: Reconciliation, bn: মিলকরণ, m: [payment_loss], d: [reconciliation]}
+      channel-outages: {title: Channel outages, bn: চ্যানেলের বিভ্রাট, d: [source_outages]}
+      restricted-escalations: {title: Restricted escalation records, bn: সীমিত প্রবেশাধিকারের প্রেরণ নথি, d: [referrals]}
+  - id: exposure
+    title: Exposure management, weekly
+    bn: ঝুঁকি-উন্মুক্ততা ব্যবস্থাপনা, সাপ্তাহিক
+    every: [weekly]
+    outputs:
+      inventory-gaps: {title: Asset inventory gaps, bn: সম্পদ তালিকার ঘাটতি, d: [asset_gaps]}
+      critical-vulnerabilities: {title: Critical vulnerabilities, bn: গুরুতর দুর্বলতা, m: [weaknesses_exploited], d: [critical_vulnerabilities]}
+      affected-services: {title: Affected business services, bn: আক্রান্ত ব্যবসায়িক সেবা, d: [business_services]}
+      exposure-aging: {title: Remediation aging, bn: সংশোধনের বয়স, d: [vulnerability_aging]}
+      patch-exceptions: {title: Patch exceptions, bn: প্যাচের ব্যতিক্রম, d: [patch_exceptions]}
+      configuration-drift: {title: Configuration drift, bn: বিন্যাসের বিচ্যুতি, d: [config_drift], note: "This is the configuration of OriSOC. Drift on other systems comes from their own tools."}
+      compensating-controls: {title: Compensating controls, bn: বিকল্প নিয়ন্ত্রণ, d: [exception_register]}
+  - id: platform
+    title: Platform engineering, live and daily
+    bn: প্ল্যাটফর্ম প্রকৌশল, লাইভ ও দৈনিক
+    every: [live, daily]
+    outputs:
+      collector-availability: {title: Collector availability, bn: সংগ্রাহকের প্রাপ্যতা, m: [delivery_share], d: [service_state]}
+      ingestion-throughput: {title: Ingestion throughput, bn: তথ্য গ্রহণের হার, m: [events_received], d: [ingestion_by_day]}
+      dropped-events: {title: Dropped events, bn: হারানো ঘটনা, m: [delivery_share, payment_loss], d: [delivery_checks]}
+      parser-quality: {title: Parser quality, bn: পার্সারের মান, m: [records_readable], d: [parser_quality]}
+      source-silence: {title: Source silence, bn: নীরব উৎস, m: [source_coverage], d: [source_coverage, source_outages]}
+      clock-skew: {title: Clock skew, bn: ঘড়ির পার্থক্য, m: [clock_anomalies, events_without_time, late_events], d: [clock_skew]}
+      queue-lag: {title: Queue lag, bn: সারির বিলম্ব, d: [queue_lag, latency]}
+      storage-growth: {title: Storage growth, bn: সংরক্ষণের বৃদ্ধি, m: [stored_bytes], d: [storage_growth, capacity]}
+      database-health: {title: Database health, bn: ডেটাবেসের অবস্থা, d: [service_state, capacity]}
+      query-performance: {title: Query performance, bn: অনুসন্ধানের গতি, d: [rule_runtime]}
+  - id: continuity
+    title: Continuity team, for each exercise
+    bn: ধারাবাহিকতা দল, প্রতিটি মহড়ায়
+    every: [quarterly]
+    outputs:
+      backup-success: {title: Backup success, bn: ব্যাকআপের সাফল্য, d: [recovery_tests]}
+      restore-validation: {title: Restore validation, bn: পুনরুদ্ধার যাচাই, d: [recovery_tests]}
+      recovery-objectives: {title: Achieved recovery time and data loss, bn: অর্জিত পুনরুদ্ধার সময় ও তথ্য ক্ষতি, d: [recovery_tests]}
+      failover-timeline: {title: Failover timeline, bn: বিকল্পে স্থানান্তরের সময়রেখা, d: [recovery_tests, delivery_checks]}
+      missing-duplicates: {title: Missing or duplicate records, bn: অনুপস্থিত বা দ্বৈত তথ্য, m: [payment_loss, delivery_share], d: [reconciliation]}
+      site-readiness: {title: Site readiness, bn: স্থাপনার প্রস্তুতি, d: [service_state, recovery_tests]}
+      exercise-actions: {title: Exercise actions, bn: মহড়ার পদক্ষেপ, d: [findings_open]}
+  - id: compliance
+    title: Compliance and audit, on request and at the end of a period
+    bn: প্রতিপালন ও নিরীক্ষা, চাহিদামতো ও সময়কাল শেষে
+    class: confidential
+    every: [audit, quarterly]
+    outputs:
+      applicability: {title: Applicability statement, bn: প্রযোজ্যতার বিবৃতি, d: [applicability]}
+      control-matrix: {title: Control matrix, bn: নিয়ন্ত্রণ ছক, m: [controls_passed, evidence_fresh], d: [control_matrix]}
+      evidence-index: {title: Evidence index, bn: প্রমাণের সূচি, d: [evidence_index]}
+      control-failures: {title: Control failures, bn: ব্যর্থ নিয়ন্ত্রণ, d: [control_failures]}
+      exception-register: {title: Exception register, bn: ব্যতিক্রম নিবন্ধন, d: [exception_register]}
+      sample-results: {title: Sample results, bn: নমুনার ফল, d: [sample_results]}
+      audit-findings: {title: Audit findings, bn: নিরীক্ষার পর্যবেক্ষণ, m: [findings_open, findings_late], d: [audit_findings]}
+      remediation-aging: {title: Remediation aging, bn: সংশোধনের বয়স, d: [remediation_aging]}
+      retest-outcomes: {title: Retest outcomes, bn: পুনঃপরীক্ষার ফলাফল, d: [retests]}
+      management-sign-off: {title: Management sign-off, bn: ব্যবস্থাপনার স্বাক্ষর, d: [sign_offs]}
+  - id: privacy
+    title: Privacy team, monthly and on request
+    bn: গোপনীয়তা দল, মাসিক ও চাহিদামতো
+    class: confidential
+    every: [monthly]
+    outputs:
+      sensitive-discovery: {title: Sensitive data discovery, bn: সংবেদনশীল তথ্য শনাক্তকরণ, d: [sensitive_data]}
+      access-export-history: {title: Access and export history, bn: প্রবেশ ও রপ্তানির ইতিহাস, d: [sensitive_access, exports]}
+      masking-failures: {title: Masking failures, bn: আড়াল করার ব্যর্থতা, d: [sensitive_data]}
+      processing-locations: {title: Processing locations, bn: প্রক্রিয়াকরণের স্থান, d: [processing_locations]}
+      transfer-approvals: {title: Transfer approvals, bn: স্থানান্তরের অনুমোদন, d: [transfer_approvals]}
+      hold-inventory: {title: Hold inventory, bn: আইনি সংরক্ষণের তালিকা, d: [holds]}
+      deletion: {title: Deletion, bn: মুছে ফেলা, d: [deletions]}
+      breach-assessment: {title: Breach assessment, bn: তথ্য লঙ্ঘনের মূল্যায়ন, d: [material_incidents, duties]}
+  - id: ai-governance
+    title: AI governance, daily and monthly
+    bn: এআই পরিচালনা, দৈনিক ও মাসিক
+    every: [daily, monthly]
+    outputs:
+      provider-usage: {title: Provider usage, bn: সেবাদাতার ব্যবহার, m: [ai_questions], d: [ai_usage]}
+      egress: {title: Permitted and blocked egress, bn: অনুমোদিত ও আটকানো বহির্গমন, d: [ai_egress]}
+      prompt-model-changes: {title: Prompt and model changes, bn: প্রম্পট ও মডেলের পরিবর্তন, d: [ai_changes]}
+      citation-quality: {title: Citation quality, bn: উদ্ধৃতির মান, m: [ai_accepted], d: [ai_corrections], note: "An answer whose sources do not exist is rejected before anybody sees it, and counts as a failure."}
+      abstentions: {title: Abstentions, bn: উত্তর না দেওয়া, d: [ai_failures]}
+      analyst-corrections: {title: Analyst corrections, bn: বিশ্লেষকের সংশোধন, m: [ai_accepted], d: [ai_corrections]}
+      model-drift: {title: Model drift, bn: মডেলের বিচ্যুতি, m: [ai_accepted], d: [ai_changes, ai_corrections], compare: true, note: "A change of the share of accepted drafts is a sign and no proof."}
+      fallback: {title: Fallback, bn: বিকল্প মডেলের ব্যবহার, d: [ai_failures]}
+      policy-violations: {title: Policy violations, bn: নীতি লঙ্ঘন, d: [ai_egress]}
+      ai-cost: {title: Cost, bn: ব্যয়, m: [ai_cost], d: [ai_usage], compare: true}
+  - id: provider
+    title: Service providers, monthly for each customer
+    bn: সেবা প্রদানকারী, প্রতিটি গ্রাহকের জন্য মাসিক
+    every: [monthly]
+    outputs:
+      service-review: {title: Service review of this customer, bn: এই গ্রাহকের সেবা পর্যালোচনা, m: [alerts_raised, cases_opened, cases_closed, source_coverage], d: [incident_register], compare: true, narrative: true}
+      sla-performance: {title: SLA performance, bn: সেবা-সময়ের ফলাফল, m: [service_level_share], d: [sla_steps]}
+      contract-exclusions: {title: Contractual exclusions, bn: চুক্তির বাইরের বিষয়, d: [suppliers], note: "The contract itself is not in OriSOC. Add its exclusions by hand."}
+      usage: {title: Usage, bn: ব্যবহার, d: [usage]}
+      cost-allocation: {title: Allocation of shared costs, bn: যৌথ ব্যয়ের বণ্টন, m: [stored_bytes, events_received, ai_cost], d: [usage], note: "These figures are the key for sharing costs. Prices are not in OriSOC."}
+      forecast: {title: Forecast, bn: পূর্বাভাস, d: [capacity]}
+      customer-actions: {title: Customer action plan, bn: গ্রাহকের কর্মপরিকল্পনা, d: [findings_open, source_outages]}
+  - id: forensics
+    title: Forensic examiner, for each case
+    bn: ফরেনসিক পরীক্ষক, প্রতিটি মামলায়
+    class: restricted
+    every: [incident]
+    outputs:
+      evidence-inventory: {title: Evidence inventory, bn: প্রমাণের তালিকা, d: [case_evidence]}
+      custody-ledger: {title: Custody ledger, bn: হেফাজতের খতিয়ান, d: [case_custody]}
+      event-timeline: {title: Normalized and original event timeline, bn: স্বাভাবিকৃত ও মূল ঘটনার সময়রেখা, d: [case_timeline, case_evidence], note: "The original records are in the evidence package of the case, with their sums."}
+      integrity-results: {title: Integrity results, bn: অখণ্ডতার ফল, d: [custody_state]}
+      limitations: {title: Investigative limitations, bn: তদন্তের সীমাবদ্ধতা, m: [source_coverage, clock_anomalies], d: [source_outages, clock_skew]}
+      export-manifest: {title: Signed export manifest, bn: স্বাক্ষরিত রপ্তানি তালিকা, d: [case_evidence, archives], note: "Download this report as a signed ZIP to get the manifest with the signature."}
+  - id: changes
+    title: Change and supplier assurance, for each change and quarterly
+    bn: পরিবর্তন ও সরবরাহকারী নিশ্চয়তা, প্রতিটি পরিবর্তনে ও ত্রৈমাসিক
+    every: [quarterly]
+    outputs:
+      release-approvals: {title: Release approvals, bn: প্রকাশের অনুমোদন, d: [rule_proposals, configuration_changes]}
+      emergency-changes: {title: Emergency changes, bn: জরুরি পরিবর্তন, d: [emergency_access]}
+      build-provenance: {title: Build provenance, bn: নির্মাণের উৎস, d: [config_drift], note: "The signed list of a release and its parts come with the release. See docs/RELEASE_SECURITY.md."}
+      supplier-risk: {title: Supplier risk, bn: সরবরাহকারীর ঝুঁকি, d: [suppliers]}
+      external-access: {title: External access, bn: বাইরের প্রবেশাধিকার, d: [external_access]}
+      dependency-exposure: {title: Dependency exposure, bn: নির্ভরতার ঝুঁকি, d: [dependencies]}
+      overdue-reviews: {title: Overdue reviews, bn: বিলম্বিত পর্যালোচনা, d: [suppliers, access_reviews]}
+      contract-exceptions: {title: Contract exceptions, bn: চুক্তির ব্যতিক্রম, d: [exception_register, suppliers]}

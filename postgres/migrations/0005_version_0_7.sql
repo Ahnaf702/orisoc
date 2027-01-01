@@ -246,7 +246,8 @@ CREATE TABLE report_links (
     run_id     uuid NOT NULL REFERENCES report_runs ON DELETE CASCADE,
     form       text NOT NULL,
     recipient  text NOT NULL,                             -- an account of this tenant
-    hash       text NOT NULL,
+    is_release boolean NOT NULL DEFAULT false,            -- a person gave it to somebody without the rights
+    why        text NOT NULL DEFAULT '',
     made_by    text NOT NULL,
     made_at    timestamptz NOT NULL DEFAULT now(),
     expires_at timestamptz NOT NULL,

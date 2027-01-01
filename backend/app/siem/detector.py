@@ -29,6 +29,7 @@ from app.core.errors import AppError, DatabaseUnavailableError
 from app.core.logging import configure_logging
 from app.core.postgres import Postgres, connect, open_pool
 from app.core.tenants import DEFAULT, TenantService, scoped
+from app.reporting.setup import scheduler
 from app.services.access import AccessService
 from app.services.credentials import CredentialService
 from app.services.signing import SigningService
@@ -139,6 +140,7 @@ class Worker:
             governed.duties,
             governed.seal,
         )
+        self.report_schedules = scheduler(settings, pg, db)
         self.proposals = ProposalService(pg, db, self.engine, self.engine.alerts)
         self._trial_at = self._quality_at = self._hourly_at = self._sync_at = self._retro_at = (
             self._clean_at
@@ -187,6 +189,7 @@ class Worker:
             self._retro_at = now
             self._try("retro_match", lambda: self._follow_up(match_history(self.db)))
         self._try("reports", self.reports.run_due)
+        self._try("report_schedules", self.report_schedules.run_due)
         s = self.settings
         if (
             self.pg.tenant == DEFAULT
