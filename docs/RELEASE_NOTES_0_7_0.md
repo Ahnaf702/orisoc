@@ -34,6 +34,7 @@ stay, and no answer lost a field: see [what is new in the API](api/COMPATIBILITY
 | **Boards** | Each board of 0.6 is there as a copy that belongs to its author, and as it was under **Search boards of 0.6**. Share the new one again. |
 | **Names** | The old page **Reports** is now **Quick reports**. **Reporting** is the new one. |
 | **Audit log** | It is sealed every few minutes. Records from before the upgrade are in the first seal as they are then. |
+| **Repeated lines** | Ubuntu's rsyslog writes equal lines once, as "message repeated 2 times". Each one is now an event of its own, so a rule that counts failures counts all of them. Before, such lines were read as "other". Rules for guessed passwords can raise more alerts. |
 | **Checks of containers** | They load much less, so a slow server is not called unhealthy |
 
 ## Upgrade and way back

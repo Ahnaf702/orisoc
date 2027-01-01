@@ -34,6 +34,10 @@ UNASSIGNED = "Unassigned"
 # The regular test event of app/siem/canary.py. The whole line has to look like this, so nothing
 # can hide behind the mark.
 CHECK_TYPE = "orisoc_check"
+# Ubuntu's rsyslog and others write equal lines once: "sshd[7]: message repeated 2 times: [ Failed password ...]".
+# A rule that counts ten failures would see three of them, so each one becomes an event of its own.
+REPEATED = re.compile(r"\bmessage repeated (\d{1,6}) times: \[ ?(.*)\]\s*$", re.DOTALL)
+MAX_REPEATS = 100  # one line must not become a flood. The field "repeated" has the true number.
 CHECK_LINE = re.compile(
     r"<134>1 \S{20,35} orisoc-check orisoc-check - - - orisoc_check=([0-9a-f]{32})"
 )
@@ -60,6 +64,16 @@ _AGENT_KEYS = frozenset({
     "date", "log", "message", "host", "hostname", "stream", "time", "timestamp", "@timestamp",
     "tag", "file", "path", "source_type", "input", "agent", "ident", "pid", "source", "key",
 })  # fmt: skip
+
+
+def unfold(item: "Incoming") -> tuple["Incoming", int]:
+    """The line without "message repeated", and how often it happened."""
+    if not isinstance(item.payload, str) or "message repeated" not in item.payload:
+        return item, 1
+    found = REPEATED.search(item.payload)
+    if not found or not int(found[1]):
+        return item, 1
+    return replace(item, payload=item.payload[: found.start()] + found[2]), int(found[1])
 
 
 @dataclass(frozen=True)
@@ -202,6 +216,7 @@ class Pipeline:
             item = replace(received, payload=self.protector.clean(received.payload))
             source = item.source or self.source_for(item.sender) or self.fallback
             raw = item.payload if isinstance(item.payload, str) else _dump(item.payload)
+            item, times = unfold(item)
             parsed = self.parse(item, source)
             row = normalize(
                 parsed,
@@ -218,7 +233,14 @@ class Pipeline:
             batch.partial += status == "partial"
             batch.failed += status == "failed"
             batch.threats += bool(row["threat_indicator"])
-            batch.rows.append(as_list(row))
+            if times == 1:
+                batch.rows.append(as_list(row))
+                continue
+            for number in range(1, min(times, MAX_REPEATS) + 1):
+                one = {**row, "fields": {**row["fields"], "repeated": str(times), "repeat": str(number)}}  # fmt: skip
+                if number > 1:
+                    one["event_id"] = uuid5(batch_id, f"{index}.{number}")
+                batch.rows.append(as_list(one))
         batch.rows = self.router.apply(batch.rows)
         return batch
 

@@ -24,6 +24,7 @@ For people who have to show their work to others. Nothing new leaves OriSOC afte
 - Sky blue and white is the default look. A saved choice stays.
 - The page Reports is called Quick reports.
 - `prepare_rollback` prepares the way back to 0.6.
+- "message repeated N times" of syslog becomes N events, at most 100 from one line. Before, rules did not see them.
 - The checks of the containers no longer load the whole service.
 - Actions of programs and of the platform are in the audit log with the time when they happened and the time of their record.
 

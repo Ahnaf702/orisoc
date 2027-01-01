@@ -219,6 +219,27 @@ def test_key_values_with_quotes() -> None:
 # --- sources and indicators ---
 
 
+def test_repeated_lines_count_as_often_as_they_happened() -> None:
+    line = "<38>Jan  1 17:03:17 web01 sshd[7]: message repeated {n} times: [ Failed password for anna from 192.0.2.77 port 50022 ssh2]"
+    batch = UUID(int=7)
+
+    def rows(text: str) -> list[dict[str, Any]]:
+        made = Pipeline("test").process([Incoming(text, NOW, "192.0.2.1")], batch)
+        return [dict(zip(COLUMNS, r, strict=True)) for r in made.rows]
+
+    found = rows(line.format(n=3))
+    assert [(r["action"], r["outcome"], r["user"], r["host"]) for r in found] == [
+        ("logon", "failure", "anna", "web01")
+    ] * 3
+    assert len({r["event_id"] for r in found}) == 3
+    assert [r["event_id"] for r in found] == [r["event_id"] for r in rows(line.format(n=3))]
+    assert all("message repeated 3 times" in r["raw"] for r in found)
+    flood = rows(line.format(n=90000))
+    assert (len(flood), flood[0]["fields"]["repeated"]) == (100, "90000")
+    assert len(rows(line.format(n=0))) == 1
+    assert len(rows("<38>Jan  1 17:03:17 web01 app: message repeated often")) == 1
+
+
 def test_most_specific_network_wins() -> None:
     pipeline = Pipeline("test")
     pipeline.set_sources([

@@ -199,6 +199,7 @@ class OnboardingService:
             UUID(int=0),
         )
         rows = [dict(zip(COLUMNS, r, strict=True)) for r in batch.rows]
+        rows = [r for r in rows if r["fields"].get("repeat", "1") == "1"]  # records, not events
         states: dict[str, Counter[str]] = {name: Counter() for name in WATCHED}
         no_time, future, offsets = 0, 0, []
         for number, row in enumerate(rows):
