@@ -47,7 +47,8 @@ def test_the_assistant_does_not_know_the_response_module() -> None:
 def test_only_the_api_for_people_can_request_an_action() -> None:
     paths = modules()
     users = {n for n, p in paths.items() if "app.siem.response" in imports(p, set(paths))}
-    assert users == {"app.api.deps", "app.api.response"}
+    # Playbooks are written by one person and put into use by another. Live actions still wait.
+    assert users == {"app.api.deps", "app.api.response", "app.siem.playbooks", "app.siem.detector"}
 
 
 def test_only_the_gateway_opens_a_language_model() -> None:

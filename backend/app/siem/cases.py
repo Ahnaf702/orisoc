@@ -44,6 +44,7 @@ class CaseUpdate(BaseModel):
     closing_note: str | None = Field(default=None, max_length=10_000)
     note: str = Field(default="", max_length=10_000)
     compartment: str | None = Field(default=None, max_length=120)
+    for_desk: bool = False  # the note goes to the ticket of the case too
 
 
 class Case(BaseModel):
@@ -297,7 +298,7 @@ class CaseService:
         return row
 
     def update(self, case_id: UUID, change: CaseUpdate, actor: str) -> Case:
-        values = change.model_dump(exclude_none=True, exclude={"note"})
+        values = change.model_dump(exclude_none=True, exclude={"note", "for_desk"})
         with self.pg.tx() as c:
             row = self._row(c, case_id)
             values = {k: v for k, v in values.items() if row[k] != v}
@@ -338,7 +339,9 @@ class CaseService:
                           "case_id = %s AND ended_at IS NULL", [actor, case_id])  # fmt: skip
                 self._log(c, case_id, "closed", actor, values.get("closing_note") or "")
             if change.note.strip():
-                self._log(c, case_id, "note", actor, change.note.strip())
+                self._log(
+                    c, case_id, "note", actor, change.note.strip(), {"for_desk": change.for_desk}
+                )
         if status == "closed":
             self._close_alerts(case_id, values.get("resolution") or row["resolution"], actor)
         return self.get(case_id)

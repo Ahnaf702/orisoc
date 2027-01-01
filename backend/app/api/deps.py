@@ -32,6 +32,7 @@ from app.services.ingestion import IngestionService
 from app.services.roles import RoleService
 from app.services.saved_views import SavedViewService
 from app.services.sign_in import SignedIn, SignInService
+from app.services.signing import SigningService
 from app.services.sso import SsoService
 from app.services.users import Permission, User, UserService
 from app.siem.alerts import AlertService
@@ -39,15 +40,19 @@ from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
 from app.siem.canary import Canary
 from app.siem.cases import CaseService
+from app.siem.casework import CaseWork
 from app.siem.chains import ChainService
 from app.siem.clusters import ClusterService
 from app.siem.completeness import CompletenessService
 from app.siem.controls import ControlService
 from app.siem.delivery import DeliveryService
+from app.siem.desks import DeskService
 from app.siem.detections import RuleService
+from app.siem.endpoints import EndpointService
 from app.siem.engine import Engine
 from app.siem.evidence import EvidencePackages
 from app.siem.health import HealthService
+from app.siem.holds import ArchiveService, HoldService
 from app.siem.hunts import HuntService
 from app.siem.integrations import IntegrationService
 from app.siem.intel import IntelService
@@ -56,6 +61,7 @@ from app.siem.lists import ListService
 from app.siem.logs import LogSearchService
 from app.siem.netflow_view import NetworkService
 from app.siem.notify import Notifier
+from app.siem.playbooks import PlaybookService
 from app.siem.posture import current
 from app.siem.proposals import ProposalService
 from app.siem.quality import QualityService
@@ -133,6 +139,13 @@ class Services:
     access: AccessService
     sight: ViewService
     exports: ExportService
+    signing: SigningService
+    holds: HoldService
+    archives: ArchiveService
+    playbooks: PlaybookService
+    work: CaseWork
+    desks: DeskService
+    endpoints: EndpointService
 
 
 class Platform:
@@ -246,6 +259,10 @@ def _build(
     integrations = IntegrationService(db, pg, sources)
     documents = DocumentService(pg)
     delivery = DeliveryService(pg, settings)
+    signing = SigningService(pg, credentials)
+    response = ResponseService(
+        pg, settings, escalate=cases.escalate, notify=Notifier(settings).message
+    )
     engine = Engine(db, settings, assets=assets, behavior=behavior)
     quality = QualityService(pg, db, delivery)
     health = HealthService(pg, db, settings, quality)
@@ -270,9 +287,11 @@ def _build(
         assets=assets,
         behavior=behavior,
         cases=cases,
-        response=ResponseService(
-            pg, settings, escalate=cases.escalate, notify=Notifier(settings).message
-        ),
+        response=response,
+        playbooks=PlaybookService(pg, response, cases, settings.jwt_secret.get_secret_value()),
+        work=CaseWork(pg, cases, alerts),
+        desks=DeskService(pg, cases, credentials, settings.public_url),
+        endpoints=EndpointService(pg, credentials),
         routing=RoutingService(db),
         hunts=hunts,
         network=NetworkService(db, pg),
@@ -286,6 +305,9 @@ def _build(
         access=AccessService(pg),
         sight=base.sight if base else ViewService(pg),
         exports=ExportService(pg),
+        signing=signing,
+        holds=HoldService(pg, db, logs),
+        archives=ArchiveService(pg, credentials, signing),
         credentials=credentials,
         ai=provider,
         chains=chains,
@@ -304,7 +326,7 @@ def _build(
         engine=engine,
         service_levels=ServiceLevelService(pg, delivery),
         controls=ControlService(pg, logs, health, sources),
-        packages=EvidencePackages(pg, db, cases, logs, provider.names),
+        packages=EvidencePackages(pg, db, cases, logs, provider.names, signing),
         vulnerabilities=VulnerabilityService(pg, settings),
         proposals=ProposalService(pg, db, engine, alerts),
         intel=intel,

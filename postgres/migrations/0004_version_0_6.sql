@@ -526,3 +526,6 @@ END $$;
 CREATE FUNCTION next_case_number() RETURNS integer LANGUAGE sql SECURITY DEFINER
     SET app.hidden_compartments TO '' SET search_path TO public, pg_temp AS
 $$ SELECT coalesce(max(number), 0)::integer + 1 FROM cases WHERE tenant = current_tenant() $$;
+
+CREATE TRIGGER append_only BEFORE UPDATE OR DELETE ON custody_log
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
