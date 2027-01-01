@@ -365,8 +365,8 @@
       "theme": "sky blue",
       "viewport": "1360x850",
       "build": "",
-      "commit": "52bf2255ffa6ab306451e9e19799dda5f5489d8c",
-      "taken_at": "2027-01-01T15:59:35+00:00",
+      "commit": "1efec5adce72b637f83ec6b9f683c26f018b168a",
+      "taken_at": "2027-01-01T16:08:21+00:00",
       "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
       "alt": "An attack chain that joins several alerts across ATT&CK tactics",
       "barriers": [
@@ -669,8 +669,8 @@
       "theme": "sky blue",
       "viewport": "1360x1000",
       "build": "",
-      "commit": "52bf2255ffa6ab306451e9e19799dda5f5489d8c",
-      "taken_at": "2027-01-01T16:00:41+00:00",
+      "commit": "1efec5adce72b637f83ec6b9f683c26f018b168a",
+      "taken_at": "2027-01-01T16:08:28+00:00",
       "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
       "alt": "A new source: what came out of its sample, and the button that takes it back",
       "barriers": []
@@ -840,18 +840,36 @@
       "barriers": []
     },
     {
+      "image": "docs/images/proposal.png",
+      "route": "/detections",
+      "steps": [
+        "tab=Proposals"
+      ],
+      "role": "admin",
+      "theme": "sky blue",
+      "viewport": "1360x900",
+      "build": "",
+      "commit": "1efec5adce72b637f83ec6b9f683c26f018b168a",
+      "taken_at": "2027-01-01T16:08:25+00:00",
+      "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
+      "alt": "Proposals that change a rule, with what a second person has to decide",
+      "barriers": []
+    },
+    {
       "image": "docs/images/report-bengali.png",
       "route": "/reporting",
       "steps": [
         "tab=Made reports",
-        "link=SOC manager, weekly"
+        "link=SOC manager, weekly",
+        "select=Language of the file:bn",
+        "wait=1200"
       ],
       "role": "admin",
       "theme": "sky blue",
       "viewport": "1360x1100",
       "build": "",
-      "commit": "52bf2255ffa6ab306451e9e19799dda5f5489d8c",
-      "taken_at": "2027-01-01T16:02:23+00:00",
+      "commit": "1efec5adce72b637f83ec6b9f683c26f018b168a",
+      "taken_at": "2027-01-01T16:08:31+00:00",
       "fixture": "scripts/demo_incident.py, scripts/bank_example.py, scripts/governance_example.py and scripts/release_gate.py",
       "alt": "The same kind of report in Bengali",
       "barriers": []

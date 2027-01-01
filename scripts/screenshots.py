@@ -41,6 +41,7 @@ SHOTS: list[tuple[str, str, tuple[int, int], str, str]] = [
     ("network", "/network", (1360, 1000), "analyst", "Connections between addresses inside and outside"),
     ("detections", "/detections", WIDE, "admin", "The library of 337 detection rules with their state"),
     ("coverage", "/detections|tab=Coverage|wait=1500", (1360, 1000), "admin", "ATT&CK coverage: which techniques have rules that work with the logs of now"),
+    ("proposal", "/detections|tab=Proposals|button=Brute force from one address|wait=800", (1360, 1000), "admin", "A proposal that raises the limit of a rule, with the comparison on past events, waiting for a second person"),
     ("intelligence", "/intel|type=Address, domain, URL or sum of a file:203.0.113.45|button=Look|wait=2500", (1360, 900), "analyst", "What is known about an address, with the state of each source"),
     ("integrations", "/integrations", WIDE, "admin", "State of each connection with its last message"),
     ("sources", "/sources", WIDE, "admin", "Log sources with the time of their last event"),
@@ -72,7 +73,7 @@ SHOTS: list[tuple[str, str, tuple[int, int], str, str]] = [
     ("audit-seal", "/audits|tab=Seal of the audit log|button=Check the last year|wait=1500", WIDE, "admin", "Checkpoints of the audit log, and the result of the check"),
     ("reporting", "/reporting", (1360, 950), "admin", "Catalog of reports with their Bengali names"),
     ("report", "/reporting|tab=Made reports|link=SOC manager, daily", (1360, 1100), "admin", "A report with its state, sum, sentences and figures"),
-    ("report-bengali", "/reporting|tab=Made reports|link=SOC manager, weekly", (1360, 1100), "admin", "The same kind of report in Bengali"),
+    ("report-bengali", "/reporting|tab=Made reports|link=SOC manager, weekly|select=Language of the file:bn|wait=1200", (1360, 1100), "admin", "The same kind of report in Bengali"),
     ("report-designer", "/reporting|tab=Own designs|button=New design", (1360, 1000), "admin", "Designer for own reports with parts, lists and headings in two languages"),
     ("schedules", "/reporting|tab=Schedules", WIDE, "admin", "Schedules of reports with their recipients"),
     ("assurance", "/assurance|button=CC6.1", (1360, 800), "admin", "A control of the SOC 2 preparation, and what is missing for it"),
@@ -107,6 +108,9 @@ def step(page: Any, text: str) -> None:
     elif kind == "type":
         label, _, words = value.partition(":")
         page.get_by_label(label).first.fill(words)
+    elif kind == "select":
+        label, _, chosen = value.partition(":")
+        page.get_by_label(label).first.select_option(chosen)
     elif kind == "key":
         page.keyboard.press(value)
     elif kind == "scroll":
