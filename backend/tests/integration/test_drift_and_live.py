@@ -69,6 +69,7 @@ def test_live_check_asks_only_what_is_on(
     client: TestClient, as_admin: Headers, services: Services, monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:  # fmt: skip
+    monkeypatch.setattr(verify_live, "get_settings", lambda: None)
     monkeypatch.setattr(verify_live, "build_services", lambda _: services)
     monkeypatch.setattr(type(services.platform), "close", lambda _: None)
     off, on = f"off-{uuid4().hex[:5]}", f"on-{uuid4().hex[:5]}"
