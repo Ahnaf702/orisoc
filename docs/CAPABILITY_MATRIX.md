@@ -397,7 +397,7 @@ Owner: Platform. Way back: ansible/playbooks/rollback.yml, see docs/UPGRADING.md
 | 18.03 | Backups | Implemented | Real software | Yes | backup.sh, restore.sh | Small data only | [backup.sh](../scripts/backup.sh), [restore.sh](../scripts/restore.sh) |
 | 18.04 | Recovery targets | Partial | Own tests | Yes | Measured for a cluster on one computer | No agreed targets |  |
 | 18.05 | Scale-out | Partial | Own tests | Yes | More collectors and backends | No shards |  |
-| 18.06 | Availability | Partial | Real software | Needs setup | high-availability/, test.py | One computer. Failover of PostgreSQL is a decision of a person. | [test.py](../high-availability/test.py) |
+| 18.06 | Availability | Partial | Real software | Needs setup | high-availability/, test.py | One computer. Failover of PostgreSQL is a decision of a person, and the last change before a crash can be lost. | [test.py](../high-availability/test.py) |
 | 18.07 | Site recovery | Not built | Nothing |  |  | No second site |  |
 | 18.08 | Disconnected mode | Implemented | Real software | Yes | Works without the internet; lists of vulnerabilities from files |  |  |
 | 18.09 | Upgrade safety | Implemented | Real software | Yes | Upgrade and rollback in the test report |  |  |

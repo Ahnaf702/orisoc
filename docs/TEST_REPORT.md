@@ -17,7 +17,8 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 
 | Check | 0.5.0 | 0.6.0 |
 |---|---|---|
-| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 1,942 passed, 9 skipped | @BACKEND@ |
+| Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 1,942 passed, 9 skipped | 2,162 passed, 9 skipped |
+| Coverage of the backend | 91 % | 91 % |
 | Frontend: tests | 60 passed | 73 passed |
 | Types, lint and build of both | No findings | No findings |
 | Detection rules, in Python and as queries | 315 rules, 671 cases | 337 rules, 725 cases |
@@ -27,7 +28,8 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 | `scripts/demo_incident.py`, 14 steps | Passed | Passed on 0.5.0 before the upgrade |
 | `scripts/bank_example.py`, 8 parts | | Passed |
 | Every new page in a browser, wide and as on a phone | | No errors, nothing wider than the screen |
-| Secrets in the files, with gitleaks | None | None |
+| Secrets in the files and in the history, with gitleaks | None | None |
+| `ansible-lint` | No findings | No findings |
 
 **Upgrade with Compose.** A populated 0.5.0 with 26,488 events, a case, 18 assets and a hosted model:
 
@@ -39,9 +41,18 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 | Forward again | The same data. All 337 rules are back, and the hold is intact. |
 | Backup, events deleted from the log, restore | The hold kept its events, and both are there after the restore |
 
-@ANSIBLE@
+**Upgrade with Ansible**, on a new Ubuntu 24.04 system container with 505 events:
 
-@CLUSTER@
+| Step | Result |
+|---|---|
+| Install 0.5.0, then `upgrade.yml` | Passed, the same events with the same checksum. `acceptance.yml` passes with a new alert and a new case. |
+| `rollback.yml` | 0.5.0 runs with the same data, and its checks pass |
+| `upgrade.yml` with a check that was made to fail | 0.5.0 runs again by itself, with the same data, and its checks pass |
+
+**Cluster on one computer**, with [the test](HIGH_AVAILABILITY.md#what-was-measured) that kills one server after the other: 29,500 events
+accepted, and each ClickHouse server has all of them once. After PostgreSQL was killed, cases were stored again 2.8 seconds after
+the decision of a person. **One of 387 accepted cases was lost**, the last before the crash, because the copy follows without
+delaying the first server.
 
 ## The seven acceptance scenarios
 
@@ -53,11 +64,12 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 | 4. A mandatory field is lost while the volume stays | Passed | The owner gets one message with the rules that need it, and one when it is back |
 | 5. The same batch and the same callback twice | Passed | No event, alert, ticket or action twice. Two payments of the same amount stay two. |
 | 6. A hold, the normal retention, a restore, a signed package, an auditor | Passed | The events were deleted by hand instead of waiting 90 days. A changed file fails the check. |
-| 7. A collector, a database node and a site fail | **Partly** | @SEVEN@ A site was not tested: there is no second one. |
+| 7. A collector, a database node and a site fail | **Partly** | A collector keeps its events on disk and cleans them first. Of 29,500 events, none was lost or came twice. Of 387 cases, one was lost when PostgreSQL was killed. A site was not tested: there is no second one. |
 
 ## Skipped tests
 
-@SKIPPED@
+Nine. Seven need servers that were not started: Kafka, NATS, FTP, MariaDB, CockroachDB, Firebird and VMware's simulator. They run on GitHub
+for each pull request. Two need SQL Server and Oracle, and never ran.
 
 ## What was tested against what
 
@@ -89,6 +101,8 @@ them. It says nothing about a large language model, because none was available.
 - Changing a control in the console would have deleted its goal and risk.
 - Saving the sign-in policy in the console would have turned the directory and SAML off.
 - Payment records that waited on the disk of a collector were not cleaned yet. They are cleaned before they wait.
+- **Ansible started the earlier version after a failed upgrade without preparing the data**, so rules of 0.6 would have stopped the
+  detection of 0.5. `upgrade.yml` and `rollback.yml` prepare it now.
 - A test failed from 1 January on, because dates of the last year are written with the year.
 - Somebody who needs a second person for an export had no way to see whether it was approved.
 

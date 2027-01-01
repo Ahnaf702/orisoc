@@ -1863,7 +1863,7 @@ capabilities:
     activation: needs_setup
     since: "0.5.0"
     what: "high-availability/, test.py"
-    missing: "One computer. Failover of PostgreSQL is a decision of a person."
+    missing: "One computer. Failover of PostgreSQL is a decision of a person, and the last change before a crash can be lost."
     tests: [high-availability/test.py]
   - id: "18.07"
     name: "Site recovery"
