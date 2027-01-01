@@ -40,15 +40,30 @@ const Chains = lazy(() => import("./pages/security/Chains"));
 const ChainPage = lazy(() => import("./pages/security/Chains").then((m) => ({ default: m.ChainPage })));
 const AiSettings = lazy(() => import("./pages/AiSettings"));
 
+const Access = lazy(() => import("./pages/governance/Access"));
+const EvidencePage = lazy(() => import("./pages/governance/Evidence"));
+const Payments = lazy(() => import("./pages/governance/Payments"));
+const Assurance = lazy(() => import("./pages/governance/Assurance"));
+const Playbooks = lazy(() => import("./pages/governance/Playbooks"));
+const Boards = lazy(() => import("./pages/governance/Boards"));
+const Notebooks = lazy(() => import("./pages/governance/Notebooks"));
+const Duty = lazy(() => import("./pages/governance/Duty"));
+const Drafts = lazy(() => import("./pages/governance/Drafts"));
+const Usage = lazy(() => import("./pages/governance/Usage"));
+
 const PAGES = [
   { path: "/security", label: "Overview", group: "Watch", needs: "soc:read", page: SecurityOverview },
   { path: "/live", label: "Live events", group: "Watch", needs: "logs:read", page: Live },
   { path: "/alerts", label: "Alerts", group: "Watch", needs: "alerts:read", page: Alerts },
   { path: "/cases", label: "Cases", group: "Watch", needs: "cases:read", page: Cases },
   { path: "/chains", label: "Attack chains", group: "Watch", needs: "alerts:read", page: Chains },
+  { path: "/boards", label: "Boards", group: "Watch", needs: "logs:read", page: Boards },
+  { path: "/duty", label: "Duty", group: "Watch", needs: "cases:read", page: Duty },
   { path: "/assistant", label: "Assistant", group: "Investigate", needs: "assistant:use", page: SocAssistant },
+  { path: "/drafts", label: "Drafts", group: "Investigate", needs: "assistant:use", page: Drafts },
   { path: "/logs", label: "Logs", group: "Investigate", needs: "logs:read", page: Logs },
   { path: "/hunting", label: "Hunting", group: "Investigate", needs: "logs:read", page: Hunting },
+  { path: "/notebooks", label: "Notebooks", group: "Investigate", needs: "logs:read", page: Notebooks },
   { path: "/behavior", label: "Behavior", group: "Investigate", needs: "behavior:read", page: Behavior },
   { path: "/network", label: "Network", group: "Investigate", needs: "logs:read", page: Network },
   { path: "/knowledge", label: "Knowledge", group: "Investigate", needs: "cases:read", page: Knowledge },
@@ -56,18 +71,24 @@ const PAGES = [
   { path: "/detections", label: "Detections", group: "Protect", needs: "detections:read", page: Detections },
   { path: "/intel", label: "Threat intelligence", group: "Protect", needs: "intel:read", page: Intel },
   { path: "/response", label: "Response", group: "Protect", needs: "response:read", page: Response },
+  { path: "/playbooks", label: "Playbooks", group: "Protect", needs: "response:read", page: Playbooks },
+  { path: "/payments", label: "Payments", group: "Protect", needs: "sources:read", page: Payments },
   { path: "/inventory", label: "Assets", group: "Protect", needs: "assets:read", page: Inventory },
   { path: "/integrations", label: "Integrations", group: "Manage", needs: "sources:read", page: Integrations },
   { path: "/sources", label: "Log sources", group: "Manage", needs: "sources:read", page: Sources },
   { path: "/messages", label: "Messages", group: "Manage", needs: "sources:read", page: Messages },
   { path: "/report", label: "Reports", group: "Manage", needs: "soc:read", page: Reports },
   { path: "/ai-settings", label: "AI settings", group: "Manage", needs: "ai:manage", page: AiSettings },
+  { path: "/access", label: "Access", group: "Govern", needs: "users:manage", page: Access },
+  { path: "/evidence", label: "Evidence", group: "Govern", needs: "audit:read", page: EvidencePage },
+  { path: "/assurance", label: "Assurance", group: "Govern", needs: "audit:evidence", page: Assurance },
+  { path: "/usage", label: "Use and service", group: "Govern", needs: "reports:read", page: Usage },
   { path: "/admin", label: "Admin", group: "Manage", needs: "users:manage", page: Admin },
   { path: "/dashboard", label: "Dashboard", group: "Analytics", needs: "dashboards:read", page: Dashboard },
   { path: "/events", label: "Events", group: "Analytics", needs: "events:read", page: Explorer },
   { path: "/data", label: "Data", group: "Analytics", needs: "ingest:write", page: Data },
 ];
-const GROUPS = ["Watch", "Investigate", "Protect", "Manage", "Analytics"];
+const GROUPS = ["Watch", "Investigate", "Protect", "Govern", "Manage", "Analytics"];
 const DETAILS = [
   { path: "/alerts/:id", needs: "alerts:read", page: AlertDetail },
   { path: "/chains/:id", needs: "alerts:read", page: ChainPage },

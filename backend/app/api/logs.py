@@ -18,9 +18,9 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import Context, Services, ServicesDep, require
 from app.core.errors import (
+    ApprovalNeededError,
     AuthenticationError,
     BadRequestError,
-    ConflictError,
     PayloadTooLargeError,
     RateLimitedError,
 )
@@ -244,8 +244,8 @@ def export(
     mark = ""
     if services.exports.needs_approval(min(count, limit), sources):
         if approval is None:
-            raise ConflictError(f"An export of {min(count, limit):,} events needs the approval of a "
-                                "second person. Ask for it first.")  # fmt: skip
+            raise ApprovalNeededError(f"An export of {min(count, limit):,} events needs the approval of a "
+                                      "second person. Ask for it first.")  # fmt: skip
         mark = services.exports.use(approval, query.query, query.range.start, query.range.end,
                                     context.user)  # fmt: skip
     columns, rows = services.logs.export(query, limit)
@@ -271,6 +271,16 @@ def ask_for_export(
         context.user)  # fmt: skip
     context.audit("export.ask", resource=str(made), records=count)
     return {"id": made, "records": count}
+
+
+@router.get("/export/requests")
+def own_export_requests(
+    context: Annotated[Context, Depends(require("exports:read"))],
+) -> list[dict[str, Any]]:
+    """What this person asked for, and whether somebody agreed."""
+    return [r for r in context.services.exports.all() if r["requested_by"] == context.user.email][
+        :20
+    ]
 
 
 @router.get("/fields")

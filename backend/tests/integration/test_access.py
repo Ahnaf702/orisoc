@@ -262,13 +262,16 @@ def test_an_export_of_two_persons(
         client.put(f"{API}/access/exports/policy", headers=as_admin, json=policy).status_code == 200
     )
     query = {"range": RANGE, "query": "command_line:secret-*"}
-    assert client.post(f"{API}/logs/export", headers=mine, json=query).status_code == 409
+    refused = client.post(f"{API}/logs/export", headers=mine, json=query)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "approval_required")
     asked = client.post(f"{API}/logs/export/requests", headers=mine,
                         json={"query": query, "reason": "For the yearly audit"}).json()  # fmt: skip
     use = f"{API}/logs/export?approval={asked['id']}"
     assert client.post(use, headers=mine, json=query).status_code == 403
     decide = f"{API}/access/exports/{asked['id']}/decision"
     assert client.post(decide, headers=as_admin, json={"approve": True}).status_code == 200
+    own = client.get(f"{API}/logs/export/requests", headers=mine).json()
+    assert [(r["id"], r["status"]) for r in own] == [(asked["id"], "approved")]
     wider = {**query, "query": ""}
     assert client.post(use, headers=mine, json=wider).status_code == 403
     done = client.post(use, headers=mine, json=query)

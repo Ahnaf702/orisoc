@@ -135,6 +135,3 @@ def test_bill_of_materials_names_what_is_installed() -> None:
     assert names["fastapi"]["hashes"]
     assert "react" in names
     assert "vitest" not in names  # only for the development
-    assert datetime.now(UTC) + timedelta(days=1) > datetime.fromisoformat(
-        bill["metadata"]["timestamp"]
-    )

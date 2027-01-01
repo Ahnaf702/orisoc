@@ -32,6 +32,7 @@ export interface Case {
   closed_at: string | null;
   alert_count: number;
   evidence_count: number;
+  compartment?: string;
 }
 export interface CasePage {
   cases: Case[];

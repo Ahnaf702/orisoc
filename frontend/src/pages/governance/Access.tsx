@@ -7,16 +7,13 @@ import { ConfirmButton, Rows } from "../../components/soc";
 import { Dialog, ErrorNote, Loading, Panel, Status, Tabs } from "../../components/ui";
 import { formatDateTime, formatNumber } from "../../format";
 import type { Compartment, Elevation, Engagement, ExportRequest, Review, ReviewItem, Scope, Stored } from "../../governance";
+import { ELEVATION } from "./shared";
 
 const VIEWS = [
   { value: "rights", label: "Rights for a time" }, { value: "reviews", label: "Reviews" }, { value: "sight", label: "What people see" },
   { value: "exports", label: "Exports" }, { value: "audits", label: "Auditors" },
 ] as const;
 type View = (typeof VIEWS)[number]["value"];
-export const ELEVATION = {
-  waiting: { kind: "warn", label: "Waits for a decision" }, active: { kind: "good", label: "Active" }, rejected: { kind: "bad", label: "Rejected" },
-  ended: { kind: "idle", label: "Ended" }, expired: { kind: "idle", label: "Time is over" },
-} as const;
 
 function Rights() {
   const list = useQuery({ queryKey: ["elevations"], queryFn: () => api.get<Elevation[]>("/access/elevations") });

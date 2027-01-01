@@ -107,12 +107,13 @@ export default function Assurance() {
   const canReports = useCan("reports:read");
   const isAuditor = user.role === "auditor";
   const mine = useQuery({ queryKey: ["my-engagements"], enabled: isAuditor, queryFn: () => api.get<{ name: string; period_start: string; period_end: string; access_until: string }[]>("/assurance/engagements") });
+  const [now] = useState(() => Date.now());
   const [chosen, setChosen] = useState<{ from: string; to: string } | null>(null);
   const [framework, setFramework] = useState("");
   const [view, setView] = useState<"controls" | "companies">("controls");
   const [open, setOpen] = useState("");
   const own = mine.data?.[0];
-  const period = chosen ?? (isAuditor ? (own ? { from: own.period_start.slice(0, 10), to: own.period_end.slice(0, 10) } : null) : { from: day(new Date(Date.now() - 90 * 86_400_000)), to: day(new Date(Date.now() + 86_400_000)) });
+  const period = chosen ?? (isAuditor ? (own ? { from: own.period_start.slice(0, 10), to: own.period_end.slice(0, 10) } : null) : { from: day(new Date(now - 90 * 86_400_000)), to: day(new Date(now + 86_400_000)) });
   const query = period ? `${whole(period.from, period.to)}${framework ? `&framework=${encodeURIComponent(framework)}` : ""}` : "";
   const state = useQuery({ queryKey: ["assurance", query], enabled: query !== "", queryFn: () => api.get<State>(`/assurance?${query}`) });
   const found = state.data?.controls.find((c) => c.control.id === open);

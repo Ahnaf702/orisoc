@@ -17,7 +17,7 @@ const STATES = {
   out_of_scope: { kind: "idle", label: "Out of scope" }, mapped: { kind: "idle", label: "Nothing assigned yet" }, insufficient: { kind: "bad", label: "Evidence is missing" },
   evidence: { kind: "warn", label: "Evidence, not reviewed" }, reviewed: { kind: "good", label: "Reviewed" },
 } as const;
-const FRAMEWORKS = ["PCI DSS", "ISO/IEC 27001", "NIST CSF"];
+const FRAMEWORKS = ["SOC 2", "PCI DSS", "ISO/IEC 27001", "NIST CSF"];
 const NEW: Omit<Control, "id" | "reviewed_at" | "reviewed_by"> = { framework: "Internal", edition: "1", control: "", title: "", owner: "", in_scope: true, evidence: { sources: [], rules: [], searches: [] }, exceptions: "", review_days: 90 };
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 

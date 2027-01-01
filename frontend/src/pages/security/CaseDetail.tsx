@@ -17,8 +17,11 @@ import {
 import { CaseState } from "./Cases";
 import { CaseTimers } from "./ServiceLevels";
 
+import { Keeping, Tasks, Tickets } from "../governance/CaseWork";
+import { AskComputer } from "../governance/Outside";
+
 const ACTIVITY: Record<string, string> = {
-  created: "Case opened", alert: "Alert added", alert_removed: "Alert removed", evidence: "Evidence kept", note: "Note",
+  created: "Case opened", ticket: "Ticket", task: "Task", archive: "Archived", compartment: "Compartment changed", playbook: "Playbook", alert: "Alert added", alert_removed: "Alert removed", evidence: "Evidence kept", note: "Note",
   status: "Status changed", closed: "Closed", assignee: "Assigned", escalation: "Escalated", analysis: "Analysis written",
   step: "Step reached", pause: "Paused", resume: "Goes on",
   response: "Response action", severity: "Severity changed", title: "Title changed", description: "Description changed",
@@ -45,7 +48,7 @@ function Related({ id }: { id: string }) {
 function WorkForm({ item, onDone }: { item: Case; onDone: () => void }) {
   const [form, setForm] = useState({
     status: item.status, assignee: item.assignee, escalation: item.escalation, severity: item.severity,
-    resolution: item.resolution, closing_note: "", note: "",
+    resolution: item.resolution, closing_note: "", note: "", for_desk: false,
   });
   const save = useMutation({
     mutationFn: () => {
@@ -57,7 +60,7 @@ function WorkForm({ item, onDone }: { item: Case; onDone: () => void }) {
         change.resolution = form.resolution || null;
         change.closing_note = form.closing_note;
       }
-      if (form.note.trim()) change.note = form.note;
+      if (form.note.trim()) Object.assign(change, { note: form.note, ...(form.for_desk && { for_desk: true }) });
       return api.patch(`/cases/${item.id}`, change);
     },
     onSuccess: onDone,
@@ -114,6 +117,7 @@ function WorkForm({ item, onDone }: { item: Case; onDone: () => void }) {
           </>
         )}
         <Field label="Note">{(id) => <textarea id={id} className="text" rows={3} maxLength={10000} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />}</Field>
+        <label className="check"><input type="checkbox" checked={form.for_desk} onChange={(e) => setForm({ ...form, for_desk: e.target.checked })} />Also send this note to the linked ticket</label>
         <ErrorNote error={save.error} />
         <button type="submit" className="primary" disabled={save.isPending}>{closing ? "Close case" : "Save"}</button>
       </form>
@@ -260,6 +264,10 @@ export default function CaseDetail() {
         </div>
         <div className="stack">
           {canWork && <WorkForm key={item.updated_at} item={item} onDone={reload} />}
+          <Tasks caseId={item.id} isClosed={item.status === "closed"} />
+          <Tickets caseId={item.id} />
+          <AskComputer caseId={item.id} />
+          <Keeping caseId={item.id} compartment={item.compartment ?? ""} />
           <Related id={item.id} />
           <Panel title="Response actions" actions={<Link to="/response">All</Link>}>
             {actions.length === 0 ? <p className="hint">None yet.</p> : (
