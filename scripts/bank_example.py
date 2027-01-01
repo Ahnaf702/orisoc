@@ -108,7 +108,9 @@ def main() -> int:
     print("\n4. The alert, a case with a task, and a draft")
 
     def alerts() -> Any:
-        return call("GET", "/api/v1/alerts?search=sohel&page_size=50", None, analyst)[1].get("alerts")
+        return call("GET", "/api/v1/alerts?search=sohel&page_size=50", None, analyst)[1].get(
+            "alerts"
+        )
 
     raised = wait_for("the rules raise an alert", alerts, 240)
     if raised:

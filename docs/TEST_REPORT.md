@@ -68,8 +68,9 @@ delaying the first server.
 
 ## Skipped tests
 
-Nine. Seven need servers that were not started: Kafka, NATS, FTP, MariaDB, CockroachDB, Firebird and VMware's simulator. They run on GitHub
-for each pull request. Two need SQL Server and Oracle, and never ran.
+Nine in the full run, because their servers were not started. Six passed afterwards in a run of their own, with Kafka, NATS, MariaDB,
+CockroachDB, Firebird and VMware's simulator. The one with net-snmp cannot be built in our environment. It runs on GitHub with each pull request. Two
+need SQL Server and Oracle, and never ran.
 
 ## What was tested against what
 
@@ -78,8 +79,8 @@ for each pull request. Two need SQL Server and Oracle, and never ran.
 | Syslog over UDP, TCP, TLS | Test clients, earlier rsyslog and Fluent Bit | |
 | HTTPS, webhooks, event collector | Test clients, earlier Fluent Bit and Vector | Products that send webhooks |
 | Flows, SNMP | net-snmp | NetFlow, IPFIX, sFlow and older traps from packets that the tests build |
-| Databases | ClickHouse 26.8, PostgreSQL 18, SQLite. In 0.4.0 also MariaDB, CockroachDB and Firebird. | Dialects of SQL Server and Oracle |
-| Queues, FTP, VMware | In 0.4.0: Kafka 4.1, NATS 2, an FTP server | VMware's simulator |
+| Databases | ClickHouse 26.8, PostgreSQL 18, SQLite, MariaDB, CockroachDB, Firebird | Dialects of SQL Server and Oracle |
+| Queues, FTP, VMware | Kafka 4.1, NATS 2, an FTP server | VMware's simulator |
 | Web APIs, 39 presets, TAXII, lists, CMDB, Elasticsearch | | Local servers that answer like the documentation |
 | Single sign-on with OpenID Connect and SAML, passkeys, mail | | Programs written for the tests, with real signatures |
 | Directory | OpenLDAP | Active Directory |
@@ -122,9 +123,8 @@ them. It says nothing about a large language model, because none was available.
 
 ## Results of earlier versions that were not repeated
 
-Kafka, NATS, FTP, VMware's simulator and the extra databases (their tests need more memory than was free), restore of a backup of
-0.3, Ansible on Ubuntu 22.04, the script for Windows with PowerShell on Linux, the [benchmark](BENCHMARK.md), and the
-[appliance](APPLIANCE_GUIDE.md). The code behind them was changed little or not at all.
+Restore of a backup of 0.3, Ansible on Ubuntu 22.04, the large [benchmark](BENCHMARK.md), the local model, and the
+[appliance](APPLIANCE_GUIDE.md).
 
 ## Run it yourself
 
