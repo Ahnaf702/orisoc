@@ -40,6 +40,23 @@
           ansible.builtin.command: /usr/local/bin/orisoc verify
           changed_when: false
       rescue:
+        - name: Remember what failed
+          ansible.builtin.set_fact:
+            orisoc_reason: >-
+              The upgrade failed in "{{ ansible_failed_task.name }}".
+              {{ ansible_failed_result.stderr | default(ansible_failed_result.msg | default('')) }}
+        - name: Look which version is installed now
+          ansible.builtin.stat:
+            path: /opt/orisoc/current
+          register: orisoc_failed
+        # The new version may have brought rules that the one before cannot read.
+        - name: Prepare
+          ansible.builtin.include_tasks: tasks/prepare-rollback.yml
+          when: orisoc_failed.stat.lnk_source != orisoc_running.stat.lnk_source
+          vars:
+            orisoc_from: "{{ orisoc_failed.stat.lnk_source | basename }}"
+            orisoc_to: "{{ orisoc_running.stat.lnk_source | basename }}"
+            orisoc_prepare_required: false
         - name: Point to the version that ran before
           ansible.builtin.file:
             src: "{{ orisoc_running.stat.lnk_source }}"
@@ -51,7 +68,4 @@
           changed_when: true
         - name: Say what happened
           ansible.builtin.fail:
-            msg: >-
-              The upgrade failed in "{{ ansible_failed_task.name }}". The version
-              {{ orisoc_running.stat.lnk_source | basename }} runs again.
-              {{ ansible_failed_result.stderr | default(ansible_failed_result.msg | default('')) }}
+            msg: "{{ orisoc_reason }} The version {{ orisoc_running.stat.lnk_source | basename }} runs again."

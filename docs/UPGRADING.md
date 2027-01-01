@@ -53,7 +53,8 @@ docker compose exec -T backend python -m app.cli.prepare_rollback --yes > before
 | People who sign in with a directory, SAML or a passkey | Cannot sign in. Keep an emergency account with a password. |
 | Holds, lists, playbooks, tests of controls | Stay for the next upgrade. Playbooks stand still. |
 
-Then start the old release with the same `.env`, or run `playbooks/rollback.yml`. After the next upgrade, turn accounts and models on again: `before-rollback.json` names them. Removed rules of the
+Then start the old release with the same `.env`. With Ansible, `playbooks/rollback.yml` does all of this, and writes the record to
+`/var/backups/orisoc`. A failed `upgrade.yml` does it too. After the next upgrade, turn accounts and models on again: `before-rollback.json` names them. Removed rules of the
 library come back by themselves, and your own ones are in that file.
 
 **This step is not optional.** Without it, rules that 0.5 cannot read stop the detection of the whole tenant.
@@ -100,7 +101,8 @@ docker compose exec backend python -m app.cli.prepare_rollback          # shows 
 docker compose exec backend python -m app.cli.prepare_rollback --yes    # turns off those rules, makes urgent ones ordinary
 ```
 
-Then start the old release with the same `.env`, or run `playbooks/rollback.yml`. Close the web app to other networks first
+Then start the old release with the same `.env`. With Ansible, `playbooks/rollback.yml` does all of this, and writes the record to
+`/var/backups/orisoc`. A failed `upgrade.yml` does it too. Close the web app to other networks first
 if you relied on the second factor. New documents, messages and controls stay in the database for the next upgrade.
 
 ## From 0.3 (Vigitara)
