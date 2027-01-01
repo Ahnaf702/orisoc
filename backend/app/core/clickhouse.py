@@ -160,6 +160,13 @@ class Database:
                 "The database is not reachable. Try again in a moment."
             ) from exc
 
+    def prepare(self, sql: str) -> str:
+        """Searches can name a list, whose table is in the database of the application."""
+        return sql.replace("__app__.", f"{self.app}.")
+
+    def only(self, sources: Sequence[str] | None, hidden: Sequence[str]) -> "LimitedDatabase":
+        return LimitedDatabase(self.settings, sources, hidden)
+
     def query(
         self,
         sql: str,
@@ -167,6 +174,7 @@ class Database:
         *,
         account: Account = "ro",
     ) -> Result:
+        sql = self.prepare(sql)
         try:
             client = self.client(account)
             try:
@@ -238,3 +246,48 @@ class Database:
             for client in self._clients.values():
                 client.close()
             self._clients.clear()
+
+
+class LimitedDatabase(Database):
+    """The same database for somebody who sees only some sources, or not every field.
+
+    Each query reads from a selection in place of the table of events, whoever wrote the query. The
+    other tables of events hold totals of all sources, so a query on one of them is refused.
+    """
+
+    def __init__(
+        self, settings: ClickHouseSettings, sources: Sequence[str] | None, hidden: Sequence[str]
+    ) -> None:
+        super().__init__(settings)
+        self._table = re.compile(rf"(?<![\w.`]){re.escape(self.analytics)}\.(\w+)")
+        columns = [h for h in hidden if not h.startswith("fields.")]
+        inner = [h.removeprefix("fields.") for h in hidden if h.startswith("fields.")]
+        replaced = [f"{_empty(c)} AS {c}" for c in columns]
+        if inner and "fields" not in columns:
+            names = ", ".join(_text(n) for n in inner)
+            replaced.append(f"mapFilter((k, v) -> k NOT IN ({names}), fields) AS fields")
+        shown = f"* REPLACE ({', '.join(replaced)})" if replaced else "*"
+        where = ""
+        if sources is not None:
+            names = ", ".join(_text(s) for s in sources) or "''"
+            where = f" WHERE source_name IN ({names})"
+        self._selection = f"(SELECT {shown} FROM {self.analytics}.security_events{where})"
+
+    def prepare(self, sql: str) -> str:
+        def replace(match: re.Match[str]) -> str:
+            if match[1] != "security_events":
+                raise QueryFailedError(
+                    "This view is made from all log sources, and you see only some."
+                )
+            return self._selection
+
+        return self._table.sub(replace, super().prepare(sql))
+
+
+def _text(value: str) -> str:
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def _empty(column: str) -> str:
+    """A value of the same type that says nothing."""
+    return f"defaultValueOfArgumentType({column})"

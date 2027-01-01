@@ -21,16 +21,17 @@ collector on several and let your devices send to two addresses, or put a load b
 
 ## What was measured
 
-31 December 2026, on **one** computer with 2 processors and 8 GB, with `high-availability/test.py`. The containers were
+31 December 2026 with version 0.5.0 and 1 January 2027 with 0.6.0, on **one** computer with 2 processors and 8 GB, with `high-availability/test.py`. The containers were
 killed while 100 events were written every 50 ms.
 
 | | |
 |---|---|
-| ClickHouse server killed: longest time without a stored batch | 0.4 to 10.6 seconds in four tries |
+| ClickHouse server killed: longest time without a stored batch | 0.4 to 10.6 seconds in six tries |
 | It came back: its copy was complete after | less than 1 second |
-| 29,300 events accepted: found, different, and in the hourly figures, on each server | 29,300, 29,300, 29,300 |
+| 29,500 events accepted: found, different, and in the hourly figures, on each server | 29,500, 29,500, 29,500 |
 | PostgreSQL: from the decision until cases were stored again | 2.8 seconds |
-| 394 cases accepted: found after the failover, and after the way back | 394, 394 |
+| Cases accepted, and found after the failover of PostgreSQL | First test 394 and 394, **second test 387 and 386: the last one before the crash was lost** |
+| Found after the planned way back | The same number |
 | Two detectors: at work before and after | 1, 1 |
 | Demo data moved from one server into the cluster, and from a cluster into a new one | the same events, alerts, cases and assets on each server |
 | All services against the cluster, with one of each database gone | `scripts/verify.sh` and `scripts/smoke_test.py` pass |
@@ -97,8 +98,8 @@ two that both take writes would tear cases apart. So a person decides:
 `promote` first stops the old server, and refuses if it cannot. When the whole computer is gone, turn its power off
 yourself, and only then run it with `FENCED=yes` before the command. The services find the new server by themselves.
 
-The copy follows without delaying the first server, so the last changes before a crash can be missing. In the test, none
-was. When the old computer is back, make it a copy again. What only it had is kept in a folder beside its data:
+The copy follows without delaying the first server, so the last changes before a crash can be missing: in two
+tests, none and one. When the old computer is back, make it a copy again. What only it had is kept in a folder beside its data:
 
 ```sh
 ./high-availability/postgres-failover.sh rejoin postgres1

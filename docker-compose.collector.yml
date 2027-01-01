@@ -20,6 +20,11 @@ services:
       CLICKHOUSE_INGEST_PASSWORD: ${CLICKHOUSE_INGEST_PASSWORD:?The value of .env on the central server}
       COLLECTOR_NAME: ${COLLECTOR_NAME:?A name for this collector}
       COLLECTOR_ACCEPT_UNKNOWN: ${COLLECTOR_ACCEPT_UNKNOWN:-true}
+      # Payment logs are protected before they reach the disk of this server, so the key has to be
+      # the one of the central server. Otherwise the same card gets two different tokens.
+      DATA_TOKEN_KEY: ${DATA_TOKEN_KEY:-}
+      MASK_CARD_NUMBERS: ${MASK_CARD_NUMBERS:-false}
+      COLLECTOR_PRIORITY_SENDERS: ${COLLECTOR_PRIORITY_SENDERS:-}
       SYSLOG_TLS_CERT: ${SYSLOG_TLS_CERT:-}
       SYSLOG_TLS_KEY: ${SYSLOG_TLS_KEY:-}
       SYSLOG_TLS_CLIENT_CA: ${SYSLOG_TLS_CLIENT_CA:-}

@@ -5,7 +5,7 @@
     quiet: true
 
 - name: Read the account for collectors from the central server
-  ansible.builtin.command: grep ^CLICKHOUSE_INGEST_PASSWORD= {{ orisoc_config }}/orisoc.env
+  ansible.builtin.command: grep -E '^(CLICKHOUSE_INGEST_PASSWORD|DATA_TOKEN_KEY|MASK_CARD_NUMBERS)=' {{ orisoc_config }}/orisoc.env
   delegate_to: "{{ orisoc_central }}"
   register: orisoc_ingest
   changed_when: false

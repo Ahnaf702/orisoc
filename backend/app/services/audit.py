@@ -87,6 +87,14 @@ class AuditService:
         )
         return int(result.rows[0][0])
 
+    def of_person(self, email: str, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        kind = "DateTime64(3, 'UTC')"
+        return self.db.query(
+            f"SELECT ts, action, resource, outcome, ip, details FROM {self.table} "
+            f"WHERE actor_email = {{e:String}} AND ts >= {{a:{kind}}} AND ts <= {{b:{kind}}} "
+            "ORDER BY ts LIMIT 5000", {"e": email, "a": start, "b": end}, account="rw",
+        ).dicts()  # fmt: skip
+
     def page(
         self, *, page: int, page_size: int, action: str = "", actor: str = "", outcome: str = ""
     ) -> AuditPage:

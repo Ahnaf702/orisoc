@@ -58,9 +58,9 @@ jobs:
         run: >-
           pipx run pip-audit==2.10.1 --require-hashes -r requirements.lock
           --ignore-vuln CVE-2026-137940
-      - name: Start the databases, Kafka, NATS and the vCenter simulator
+      - name: Start the databases, Kafka, NATS, object storage, a directory and the vCenter simulator
         working-directory: .
-        run: docker compose -f docker-compose.test.yml --profile inputs --profile databases up -d --wait
+        run: docker compose -f docker-compose.test.yml --profile inputs --profile databases --profile outside up -d --wait
       - name: Unit and integration tests
         env:
           TEST_INPUT_SERVERS: "1"
@@ -104,6 +104,8 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install ansible-core==2.22.1 ansible-lint==26.11.1 shellcheck-py==0.12.0.1
+      - name: No secret in any file of this change
+        run: docker run --rm -v "$PWD:/r:ro" zricethezav/gitleaks:v8.30.1 dir /r --config /r/.gitleaks.toml --redact
       - name: Shell scripts
         run: shellcheck --severity=warning --exclude=SC2319 scripts/*.sh ansible/install.sh ansible/roles/preflight/files/certificate.sh high-availability/*.sh monitoring/*.sh
       - name: Ansible

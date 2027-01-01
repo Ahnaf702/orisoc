@@ -29,6 +29,7 @@ class CaseInput(BaseModel):
     severity: Severity | None = None  # the highest of its alerts
     assignee: str = Field(default="", max_length=254)
     alert_ids: list[UUID] = Field(default_factory=list, max_length=200)
+    compartment: str = Field(default="", max_length=120)  # who is not in it cannot see the case
 
 
 class CaseUpdate(BaseModel):
@@ -42,6 +43,8 @@ class CaseUpdate(BaseModel):
     resolution: Resolution | None = None
     closing_note: str | None = Field(default=None, max_length=10_000)
     note: str = Field(default="", max_length=10_000)
+    compartment: str | None = Field(default=None, max_length=120)
+    for_desk: bool = False  # the note goes to the ticket of the case too
 
 
 class Case(BaseModel):
@@ -61,6 +64,7 @@ class Case(BaseModel):
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None
+    compartment: str = ""
     acknowledged_at: datetime | None = None
     triaged_at: datetime | None = None
     contained_at: datetime | None = None
@@ -211,13 +215,17 @@ class CaseService:
             c.execute("SELECT pg_advisory_xact_lock(hashtext('case ' || current_tenant()))")
             row = c.execute(
                 "INSERT INTO cases (number, title, description, severity, assignee, created_by) "
-                "SELECT coalesce(max(number), 0) + 1, %(title)s, %(description)s, %(severity)s, "
-                "%(assignee)s, %(actor)s FROM cases RETURNING id",
+                "VALUES (next_case_number(), %(title)s, %(description)s, %(severity)s, "
+                "%(assignee)s, %(actor)s) RETURNING id",
                 {"title": data.title, "description": data.description, "severity": severity,
                  "assignee": data.assignee, "actor": actor},
             ).fetchone()  # fmt: skip
             assert row is not None  # noqa: S101  # INSERT ... RETURNING returns its row
             case_id: UUID = row["id"]
+            if data.compartment:
+                c.execute(
+                    "UPDATE cases SET compartment = %s WHERE id = %s", [data.compartment, case_id]
+                )
             if data.assignee:
                 c.execute("UPDATE cases SET acknowledged_at = created_at WHERE id = %s", [case_id])
             self._log(c, case_id, "created", actor, f"Opened with {counted(len(alerts), 'alert')}")
@@ -290,7 +298,7 @@ class CaseService:
         return row
 
     def update(self, case_id: UUID, change: CaseUpdate, actor: str) -> Case:
-        values = change.model_dump(exclude_none=True, exclude={"note"})
+        values = change.model_dump(exclude_none=True, exclude={"note", "for_desk"})
         with self.pg.tx() as c:
             row = self._row(c, case_id)
             values = {k: v for k, v in values.items() if row[k] != v}
@@ -317,7 +325,7 @@ class CaseService:
             sets = ", ".join(f"{name} = %({name})s" for name in values)
             c.execute(f"UPDATE cases SET {sets}{', ' if sets else ''}updated_at = now() "
                       "WHERE id = %(id)s", {**values, "id": case_id})  # fmt: skip
-            for name in ("title", "severity", "status", "assignee", "resolution"):
+            for name in ("title", "severity", "status", "assignee", "resolution", "compartment"):
                 if values.get(name) is not None and name in values:
                     before, after = row[name] or "nothing", values[name] or "nobody"
                     self._log(c, case_id, name, actor, f"{before} to {after}")
@@ -331,7 +339,9 @@ class CaseService:
                           "case_id = %s AND ended_at IS NULL", [actor, case_id])  # fmt: skip
                 self._log(c, case_id, "closed", actor, values.get("closing_note") or "")
             if change.note.strip():
-                self._log(c, case_id, "note", actor, change.note.strip())
+                self._log(
+                    c, case_id, "note", actor, change.note.strip(), {"for_desk": change.for_desk}
+                )
         if status == "closed":
             self._close_alerts(case_id, values.get("resolution") or row["resolution"], actor)
         return self.get(case_id)

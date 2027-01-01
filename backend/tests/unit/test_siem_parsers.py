@@ -32,6 +32,10 @@ def parse(text: str | dict[str, Any], parser: str = "auto", timezone: str = "UTC
 EXPECTED = {
     "aws_cloudtrail": {"action": "logon", "outcome": "success", "user": "root",
                        "src_ip": "203.0.113.45", "host": "111122223333"},
+    "banking": {"action": "payment_approved", "outcome": "success", "user": "s.ahmed",
+                "src_ip": "10.20.1.15", "category": "payment"},
+    "card_switch": {"action": "payment_approved", "host": "switch01", "event_code": "0210"},
+    "payment_message": {"action": "payment_released", "category": "payment"},
     "cef": {"action": "threat_detected", "outcome": "failure", "user": "alice", "host": "ws-017",
             "severity": "high"},
     "cisco": {"action": "connection_denied", "outcome": "failure", "src_ip": "203.0.113.45",

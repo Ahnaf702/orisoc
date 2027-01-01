@@ -61,7 +61,29 @@ sudo orisoc exec backend python -m app.cli.sign_in reset EMAIL        # remove t
 cannot manage users, approve actions or make other tokens.
 
 What was tested: a provider written for the tests, with signed tokens and PKCE. No product of a provider was connected.
-SAML, LDAP and passkeys are not built.
+
+
+### A company directory (LDAP)
+
+**Admin → Sign-in → Company directory.** OriSOC looks the person up with an account that may only read, and then signs in to the directory with the password that was typed. It stores no
+password.
+
+- Only with encryption: `ldaps://`, or `ldap://` with StartTLS. Put the certificate of your authority into `certs/`, and its name into the form.
+- For Active Directory: filter `(&(objectClass=user)(userPrincipalName={login}))`, and `objectGUID` as the attribute that never changes.
+- Roles come from groups. The first line that fits decides. Nobody else gets in.
+- An existing account is not taken over because the email is the same. The person connects it with `POST /auth/directory/link`.
+
+Tested with OpenLDAP. Active Directory was not available.
+
+### SAML 2.0
+
+Give your provider the address of the metadata that the form shows, and enter its entity ID, address and certificate. OriSOC accepts only an answer that is signed by this certificate, belongs to a sign-in that
+OriSOC began in the same browser, and was not used before. There is no sign-in that begins at the provider, and no sign-out from there. Encrypted assertions are not read.
+
+### Passkeys
+
+Everybody can add passkeys under **Account**. They need HTTPS, and work only at the address in `PUBLIC_URL`. A passkey asks for the PIN or finger of the device, so it counts as
+two factors. An administrator can remove the keys of somebody who lost a device.
 
 ## Roles
 
@@ -150,6 +172,32 @@ It needs a day with at least 200 events to compare with. **Log sources** lists t
 None is needed. **AI settings** holds the providers, the policy for what may leave the platform, and a log of every
 request. The [AI integration guide](AI_INTEGRATION_GUIDE.md) shows the steps. Decide the policy together with whoever
 answers for data protection, before you add a hosted model.
+
+## Service desks and Fleet
+
+**Integrations → Desks and computers.** Both are off until you turn them on.
+
+- **Jira and ServiceNow.** A ticket holds the number and the severity of a case and a link, and the title only if you allow it. Notes go out only when somebody marks them. Changes come back every two minutes. When nobody knows whether
+  a ticket was made, because the connection broke, OriSOC asks a person and does not make a second one.
+- **Fleet** asks computers with osquery. Use an account with the role observer+. The questions are fixed, and each one is in the audit log.
+
+Only simulators of these products answered so far. After you set one up, run the [check of real connections](#check-real-connections).
+
+## Check real connections
+
+```sh
+docker compose exec backend python -m app.cli.verify_live           # what is on, and what was never checked
+docker compose exec backend python -m app.cli.verify_live --run     # asks each one. It changes nothing.
+```
+
+It asks language models, archives, service desks, Fleet and the directory. Needs: the connection is turned on, and for a desk, one ticket with a link. Expected: `OK` and what was read. The result goes to the audit log as
+`live.verify`. Mail and webhooks have **Send test** under Messages, and inputs have their own test.
+
+## Use and service
+
+**Use and service** shows events, bytes, alerts, cases and requests to models for each month, and when the disks are likely full. It needs 14 days of figures for that, and says so before. With several tenants, each one sees its own.
+
+**People of the provider.** An administrator of the first tenant can open every tenant. A tenant can change that: **Ask for a grant each time**. From then on, a visit needs a grant with a reason and an end, given by somebody of the tenant.
 
 ## Log sources
 

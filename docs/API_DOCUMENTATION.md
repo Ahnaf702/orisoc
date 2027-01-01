@@ -86,13 +86,29 @@ with room for short bursts (`frontend/limits.conf`).
 | `GET` | `/auth/sso/start` | none | Sso start |
 | `GET` | `/auth/sso/link` | none | Connects the account that is signed in with an identity at the provider. |
 | `GET` | `/auth/sso/callback` | none | Sso callback |
+| `GET` | `/auth/saml/metadata` | none | Saml metadata |
+| `GET` | `/auth/saml/start` | none | Saml start |
+| `POST` | `/auth/saml/acs` | none | Saml answer |
+| `POST` | `/auth/passkey/begin` | none | Begin passkey sign in |
+| `POST` | `/auth/passkey/finish` | none | Finish passkey sign in |
 | `GET` | `/auth/account` | none | Account |
 | `POST` | `/auth/second-factor` | none | Begin second factor |
 | `POST` | `/auth/second-factor/confirm` | none | Confirm second factor |
 | `POST` | `/auth/second-factor/remove` | none | Remove second factor |
 | `POST` | `/auth/prove` | none | Confirms again who this is, for changes that need a fresh proof. |
+| `POST` | `/auth/prove/passkey` | none | The same with a passkey: the answer to a question from /auth/passkey/begin. |
+| `GET` | `/auth/passkeys` | none | Passkeys |
+| `POST` | `/auth/passkeys/begin` | none | A new key can sign in alone, so it needs a fresh proof of who this is. |
+| `POST` | `/auth/passkeys` | none | Finish passkey |
+| `DELETE` | `/auth/passkeys/{key_id}` | none | Delete passkey |
+| `POST` | `/auth/directory/link` | none | Connects the account that is signed in with the same person in the directory. |
 | `DELETE` | `/auth/sessions/{session}` | none | End session |
 | `POST` | `/auth/logout` | none | Logout |
+| `GET` | `/auth-policy` | `users:manage` | Read auth policy |
+| `PUT` | `/auth-policy` | `users:manage` | Save auth policy |
+| `GET` | `/api-tokens` | `users:manage` | List tokens |
+| `POST` | `/api-tokens` | `users:manage` | Create token |
+| `DELETE` | `/api-tokens/{token_id}` | `users:manage` | Revoke token |
 
 ### Logs
 
@@ -101,7 +117,9 @@ with room for short bursts (`frontend/limits.conf`).
 | `POST` | `/logs` | none | Send logs with the key of an HTTP source, as `Authorization: Bearer ori_...` or in `X-OriSOC-Key`. The body is JSON, one JSON object per line, or plain log lines. gzip is accepted. Records that cannot be parsed are stored as they are. |
 | `POST` | `/logs/search` | `logs:read` | Search |
 | `POST` | `/logs/values` | `logs:read` | The most common values of one field. |
-| `POST` | `/logs/export` | `exports:read` | Export |
+| `POST` | `/logs/export` | `exports:read` | Large exports, and those of some sources, need the approval of a second person. The file then names who got it, in every line. |
+| `POST` | `/logs/export/requests` | `exports:read` | Ask for export |
+| `GET` | `/logs/export/requests` | `exports:read` | What this person asked for, and whether somebody agreed. |
 | `GET` | `/logs/fields` | `logs:read` | Fields |
 | `GET` | `/logs/{event_id}/alerts` | `alerts:read` | The alerts that this event is evidence for. |
 | `GET` | `/logs/{event_id}` | `logs:read` | Get event |
@@ -110,6 +128,7 @@ with room for short bursts (`frontend/limits.conf`).
 
 | | Path | Permission | |
 |---|---|---|---|
+| `POST` | `/alerts/bulk` | `alerts:write` | The same change for each alert. What did not work is named, and the others are changed. |
 | `GET` | `/alerts` | `alerts:read` | List alerts |
 | `GET` | `/alerts/people` | `alerts:read` | Users who can work on alerts, for the assignee menu. |
 | `GET` | `/alerts/{alert_id}` | `alerts:read` | Get alert |
@@ -131,6 +150,11 @@ with room for short bursts (`frontend/limits.conf`).
 
 | | Path | Permission | |
 |---|---|---|---|
+| `GET` | `/cases/{case_id}/tasks` | `cases:read` | Tasks |
+| `POST` | `/cases/{case_id}/tasks` | `cases:write` | Add task |
+| `PATCH` | `/cases/{case_id}/tasks/{task_id}` | `cases:write` | Update task |
+| `GET` | `/cases/{case_id}/tickets` | `cases:read` | Tickets |
+| `POST` | `/cases/{case_id}/tickets` | `cases:write` | Link ticket |
 | `GET` | `/cases` | `cases:read` | List cases |
 | `POST` | `/cases` | `cases:write` | Create case |
 | `GET` | `/cases/by-alert/{alert_id}` | `cases:read` | Case of alert |
@@ -162,11 +186,23 @@ with room for short bursts (`frontend/limits.conf`).
 | `POST` | `/detections/test` | `detections:read` | What the rule would have found in the last hours. Creates no alerts. |
 | `PUT` | `/detections/{rule_id}` | `detections:write` | Update rule |
 | `DELETE` | `/detections/{rule_id}` | `detections:write` | Delete rule |
+| `GET` | `/detection-proposals` | `detections:read` | List proposals |
+| `POST` | `/detection-proposals` | `detections:write` | Compares the change with the rule of today on the last week, and changes nothing. |
+| `POST` | `/detection-proposals/compare` | `detections:read` | The same comparison without a proposal. |
+| `POST` | `/detection-proposals/sigma` | `detections:write` | With `dry_run`, the default, it only shows what it would do. |
+| `POST` | `/detection-proposals/suggest` | `detections:write` | Looks for exceptions in alerts that were closed as false positives. It only proposes. |
+| `GET` | `/detection-proposals/{proposal_id}` | `detections:read` | Read proposal |
+| `POST` | `/detection-proposals/{proposal_id}/compare` | `detections:write` | Compare again |
+| `POST` | `/detection-proposals/{proposal_id}/trial` | `detections:write` | The rule runs, but its matches are only listed in the proposal. |
+| `POST` | `/detection-proposals/{proposal_id}/approve` | `detections:write` | Needs another person than the author. Only this changes the rule. |
+| `POST` | `/detection-proposals/{proposal_id}/reject` | `detections:write` | Reject |
+| `POST` | `/detection-proposals/{proposal_id}/roll-back` | `detections:write` | Puts the rule back to what it was before the approval. |
 
 ### Hunting
 
 | | Path | Permission | |
 |---|---|---|---|
+| `POST` | `/hunting/join` | `logs:read` | Join |
 | `POST` | `/hunts/clusters` | `logs:read` | Groups similar events, the most suspicious groups first, each with its reasons. |
 | `POST` | `/hunts/extract` | `logs:read` | Addresses, domains, hashes, mail addresses and vulnerabilities in a text, such as a report. Values that were written as hxxp://bad[.]example are read too. |
 | `GET` | `/hunts/templates` | `logs:read` | Templates |
@@ -268,6 +304,9 @@ with room for short bursts (`frontend/limits.conf`).
 | `DELETE` | `/reports/schedules/{schedule_id}` | `reports:write` | Delete schedule |
 | `GET` | `/reports/{report_id}.{form}` | `reports:read` | Download |
 | `DELETE` | `/reports/{report_id}` | `reports:write` | Delete |
+| `GET` | `/service-levels` | `cases:read` | Read service levels |
+| `PUT` | `/service-levels` | `reports:write` | Save service levels |
+| `GET` | `/service-levels/report` | `cases:read` | Median and 90th percentile for each severity and step, with the number of cases that each figure is made of, and the steps that nobody wrote down. |
 
 ### Assistant
 
@@ -280,6 +319,11 @@ with room for short bursts (`frontend/limits.conf`).
 | `GET` | `/assistant/conversations/{conversation_id}` | `assistant:use` | Read conversation |
 | `DELETE` | `/assistant/conversations/{conversation_id}` | `assistant:use` | Delete conversation |
 | `POST` | `/assistant/conversations/{conversation_id}/messages` | `assistant:use` | The answer is written in the background. Read the conversation until its last message has the status done, or give a time to wait. |
+| `GET` | `/assistant/workflows` | `assistant:use` | Workflows |
+| `POST` | `/assistant/workflows/{name}` | `assistant:use` | Collects the evidence and writes a draft. Nothing else changes. |
+| `GET` | `/assistant/drafts` | `assistant:use` | Drafts |
+| `POST` | `/assistant/drafts/{draft_id}/decision` | `assistant:use` | Decide draft |
+| `GET` | `/assistant/drafts/quality` | `ai:manage` | What people did with the drafts. This is the measure for a change of the model. |
 
 ### Language models
 
@@ -290,6 +334,8 @@ with room for short bursts (`frontend/limits.conf`).
 | `PUT` | `/ai/providers/{provider_id}` | `ai:manage` | Change provider |
 | `DELETE` | `/ai/providers/{provider_id}` | `ai:manage` | Delete provider |
 | `POST` | `/ai/providers/test` | `ai:manage` | Asks a provider one short question without any data. |
+| `POST` | `/ai/providers/{provider_id}/approve` | `ai:manage` | Allows a hosted model for some purposes and one kind of data, until a day. |
+| `POST` | `/ai/providers/{provider_id}/revoke` | `ai:manage` | Revoke provider |
 | `GET` | `/ai/policy` | `ai:manage` | Read policy |
 | `PUT` | `/ai/policy` | `ai:manage` | Change policy |
 | `GET` | `/ai/log` | `ai:manage` | Every request to a language model. The texts are in the single entry. |
@@ -315,6 +361,7 @@ with room for short bursts (`frontend/limits.conf`).
 
 | | Path | Permission | |
 |---|---|---|---|
+| `POST` | `/hooks/playbooks/{tenant}/{run_id}/{step}/{token}` | none | An outside system says how its part went. The address is valid for this one step. |
 | `GET` | `/sources` | `sources:read` | List sources |
 | `GET` | `/sources/unassigned` | `sources:read` | Unassigned |
 | `POST` | `/sources` | `sources:write` | The key of an HTTP source is in this answer only. It is stored as a hash. |
@@ -346,6 +393,210 @@ with room for short bursts (`frontend/limits.conf`).
 | `POST` | `/routing` | `sources:write` | Create rule |
 | `PUT` | `/routing/{rule_id}` | `sources:write` | Update rule |
 | `DELETE` | `/routing/{rule_id}` | `sources:write` | Delete rule |
+
+### Access
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/access/elevations/mine` | `views:write` | My elevations |
+| `POST` | `/access/elevations` | `views:write` | Ask for rights |
+| `POST` | `/access/elevations/{elevation_id}/give-back` | `views:write` | Give back |
+| `GET` | `/access/elevations` | `users:manage` | All elevations |
+| `POST` | `/access/elevations/{elevation_id}/decision` | `users:manage` | Decide elevation |
+| `POST` | `/access/elevations/{elevation_id}/end` | `users:manage` | End elevation |
+| `POST` | `/access/elevations/{elevation_id}/review` | `users:manage` | Review elevation |
+| `GET` | `/access/elevations/{elevation_id}/activity` | `users:manage` | What the person did while the rights were active, for the review. |
+| `GET` | `/access/persons` | `users:manage` | Persons |
+| `PUT` | `/access/persons` | `users:manage` | Says that an account belongs to somebody who has others too. |
+| `GET` | `/access/reviews` | `users:manage` | Reviews |
+| `POST` | `/access/reviews` | `users:manage` | Every active account and token, with what they can do and when they were last used. |
+| `GET` | `/access/reviews/{review_id}` | `users:manage` | Review items |
+| `POST` | `/access/reviews/items/{item_id}` | `users:manage` | "remove" turns the account off or revokes the token at once. |
+| `POST` | `/access/reviews/{review_id}/close` | `users:manage` | Close review |
+| `GET` | `/access/scopes` | `users:manage` | Scopes |
+| `POST` | `/access/scopes` | `users:manage` | Create scope |
+| `PUT` | `/access/scopes/{scope_id}` | `users:manage` | Update scope |
+| `DELETE` | `/access/scopes/{scope_id}` | `users:manage` | Delete scope |
+| `GET` | `/access/compartments` | `cases:read` | The names, for the choice in a case. Members are for administrators and for members. |
+| `POST` | `/access/compartments` | `users:manage` | Create compartment |
+| `PUT` | `/access/compartments/{record_id}` | `users:manage` | Update compartment |
+| `GET` | `/access/engagements` | `users:manage` | Read engagements |
+| `POST` | `/access/engagements` | `users:manage` | Lets auditors read the evidence of a period. Their account needs the role "auditor". |
+| `DELETE` | `/access/engagements/{record_id}` | `users:manage` | End engagement |
+| `GET` | `/access/exports` | `users:manage` | Export requests |
+| `PUT` | `/access/exports/policy` | `users:manage` | Save export policy |
+| `POST` | `/access/exports/{request_id}/decision` | `users:manage` | Decide export |
+
+### Evidence
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/evidence/holds` | `audit:read` | Holds |
+| `POST` | `/evidence/holds` | `users:manage` | Create hold |
+| `GET` | `/evidence/holds/{hold_id}/events` | `audit:read` | Also those whose retention in the log is over. |
+| `POST` | `/evidence/holds/{hold_id}/verify` | `audit:read` | Verify hold |
+| `POST` | `/evidence/holds/{hold_id}/release` | `users:manage` | Ask release |
+| `POST` | `/evidence/holds/{hold_id}/release/decision` | `users:manage` | Decide release |
+| `GET` | `/evidence/custody` | `audit:read` | Custody |
+| `GET` | `/evidence/keys` | `audit:read` | The public keys. Whoever checks a package takes the key from here, not from the package. |
+| `POST` | `/evidence/keys` | `users:manage` | New key |
+| `GET` | `/evidence/archives` | `audit:read` | Archives |
+| `POST` | `/evidence/archives/targets` | `tenants:manage` | Create target |
+| `PUT` | `/evidence/archives/targets/{target_id}` | `tenants:manage` | Update target |
+| `POST` | `/evidence/archives/cases/{case_id}` | `users:manage` | Makes the package of a case, signs it, and puts it into an archive. |
+| `POST` | `/evidence/archives/{archive_id}/verify` | `audit:read` | Verify archive |
+| `GET` | `/evidence/drift` | `audit:read` | What differs from the settings that somebody accepted. |
+| `POST` | `/evidence/drift/baseline` | `users:manage` | Accept baseline |
+
+### Payments, lists and places
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/lists` | `detections:read` | Read lists |
+| `POST` | `/lists` | `detections:write` | Create list |
+| `PUT` | `/lists/{list_id}` | `detections:write` | Update list |
+| `DELETE` | `/lists/{list_id}` | `detections:write` | Delete list |
+| `GET` | `/lists/{list_id}/history` | `detections:read` | List history |
+| `GET` | `/lists/{name}/entries` | `detections:read` | Read entries |
+| `POST` | `/lists/{name}/entries` | `detections:write` | Add entries |
+| `POST` | `/lists/{name}/entries/remove` | `detections:write` | Remove entries |
+| `GET` | `/places` | `sources:read` | Read places |
+| `POST` | `/places` | `sources:write` | Load places |
+| `GET` | `/completeness` | `sources:read` | Read completeness |
+| `PUT` | `/completeness/plans` | `sources:write` | Save plan |
+| `DELETE` | `/completeness/plans/{plan_id}` | `sources:write` | Delete plan |
+| `POST` | `/completeness/claims` | `sources:write` | Totals of a day or a batch, from a program of the bank or typed from a report. |
+| `POST` | `/completeness/check` | `sources:write` | Check day |
+| `POST` | `/completeness/explain` | `sources:write` | Explain |
+
+### Playbooks
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/playbooks` | `response:read` | Playbooks |
+| `POST` | `/playbooks` | `response:request` | Create playbook |
+| `PUT` | `/playbooks/{record_id}` | `response:request` | Update playbook |
+| `DELETE` | `/playbooks/{record_id}` | `response:approve` | Delete playbook |
+| `GET` | `/playbooks/{record_id}/history` | `response:read` | Playbook history |
+| `POST` | `/playbooks/check` | `response:request` | What the steps of a draft could do here. |
+| `POST` | `/playbooks/{record_id}/publish` | `response:approve` | Puts a draft into use. Whoever wrote it cannot do this. |
+| `POST` | `/playbooks/switch` | `response:approve` | Stops everything that playbooks do, until somebody turns it on again. |
+| `POST` | `/playbooks/{record_id}/start` | `response:request` | Start playbook |
+| `GET` | `/playbooks/runs/{run_id}` | `response:read` | Read run |
+| `POST` | `/playbooks/runs/{run_id}/answer` | `response:request` | Answer run |
+| `POST` | `/playbooks/runs/{run_id}/stop` | `response:request` | Stop run |
+| `GET` | `/endpoints` | `response:request` | Endpoints |
+| `POST` | `/endpoints/connections` | `tenants:manage` | Create connection |
+| `PUT` | `/endpoints/connections/{record_id}` | `tenants:manage` | Update connection |
+| `POST` | `/endpoints/ask` | `response:request` | Ask computer |
+| `GET` | `/endpoints/answers/{question_id}` | `response:request` | Read answer |
+
+### Duty, tasks and tickets
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/duty` | `cases:read` | Duty |
+| `POST` | `/duty/rosters` | `reports:write` | Create roster |
+| `PUT` | `/duty/rosters/{record_id}` | `reports:write` | Update roster |
+| `POST` | `/duty/preview` | `cases:read` | Preview roster |
+| `POST` | `/duty/handovers` | `cases:write` | Hand over |
+| `POST` | `/duty/handovers/{handover_id}/accept` | `cases:write` | Accept handover |
+| `GET` | `/desks` | `cases:read` | Desks |
+| `POST` | `/desks` | `tenants:manage` | Create desk |
+| `PUT` | `/desks/{record_id}` | `tenants:manage` | Update desk |
+| `POST` | `/tickets/{link_id}/settle` | `cases:write` | Settle ticket |
+
+### Boards and notebooks
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/boards` | `logs:read` | Boards |
+| `POST` | `/boards` | `logs:read` | Create board |
+| `PUT` | `/boards/{board_id}` | `logs:read` | Update board |
+| `DELETE` | `/boards/{board_id}` | `logs:read` | Delete board |
+| `GET` | `/boards/{board_id}/history` | `logs:read` | Board history |
+| `POST` | `/boards/panel` | `logs:read` | The figures of one panel, with the rights of the person who looks. |
+| `GET` | `/notebooks` | `logs:read` | Notebooks |
+| `POST` | `/notebooks` | `logs:read` | Create notebook |
+| `PUT` | `/notebooks/{notebook_id}` | `logs:read` | Update notebook |
+| `POST` | `/notebooks/{notebook_id}/cells/{index}/run` | `logs:read` | Run cell |
+| `GET` | `/notebooks/{notebook_id}/history` | `logs:read` | Notebook history |
+
+### Sharing of indicators
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/sharing` | `intel:read` | Sharing |
+| `POST` | `/sharing/recipients` | `users:manage` | The address is shown this one time. |
+| `DELETE` | `/sharing/recipients/{record_id}` | `users:manage` | Delete recipient |
+| `POST` | `/sharing/indicators` | `intel:write` | Propose indicator |
+| `POST` | `/sharing/indicators/{indicator_id}/decision` | `intel:write` | Decide indicator |
+| `POST` | `/sharing/indicators/{indicator_id}/revoke` | `intel:write` | Revoke indicator |
+| `GET` | `/shared/{tenant}/{recipient}` | none | A STIX 2.1 bundle for one recipient: Authorization: Bearer TOKEN. |
+
+### Controls and assurance
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/controls` | `reports:read` | List controls |
+| `GET` | `/controls/templates` | `reports:read` | Templates |
+| `POST` | `/controls/templates/{framework:path}` | `reports:write` | Add templates |
+| `POST` | `/controls` | `reports:write` | Create control |
+| `PUT` | `/controls/{control_id}` | `reports:write` | Also takes the last review back, because something else was looked at then. |
+| `DELETE` | `/controls/{control_id}` | `reports:write` | Delete control |
+| `GET` | `/controls/{control_id}/evidence` | `reports:read` | What exists for a period, and what is missing. It is no statement about compliance. |
+| `POST` | `/controls/{control_id}/review` | `reports:write` | Review control |
+| `GET` | `/assurance/engagements` | `audit:evidence` | The periods that an auditor may look at. |
+| `GET` | `/assurance` | `audit:evidence` | Controls, tests and gaps of a period. It is no statement about compliance. |
+| `GET` | `/assurance/bundle` | `audit:evidence` | Assurance bundle |
+| `GET` | `/assurance/populations` | `audit:evidence` | Populations |
+| `GET` | `/assurance/populations/{name}` | `audit:evidence` | Population |
+| `POST` | `/assurance/tests` | `reports:write` | Start test |
+| `GET` | `/assurance/tests/{test_id}` | `audit:evidence` | Read test |
+| `POST` | `/assurance/tests/{test_id}/result` | `reports:write` | Finish test |
+| `POST` | `/assurance/tests/{test_id}/review` | `reports:write` | Review test |
+| `GET` | `/third-parties` | `reports:read` | Third parties |
+| `POST` | `/third-parties` | `reports:write` | Create third party |
+| `PUT` | `/third-parties/{record_id}` | `reports:write` | Update third party |
+
+### Use and service
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/usage` | `reports:read` | Usage |
+| `GET` | `/usage/forecast` | `sources:read` | Usage forecast |
+| `GET` | `/portal` | `reports:read` | What a customer wants to know at one glance, without names of the team or content of logs. |
+| `PUT` | `/oversight/policy` | `users:manage` | Only people of this tenant decide whether the provider needs a grant. |
+| `POST` | `/oversight/grants` | `users:manage` | Grant oversight |
+| `POST` | `/oversight/grants/{grant_id}/end` | `users:manage` | End oversight |
+
+### Knowledge
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/documents` | `cases:read` | List documents |
+| `GET` | `/documents/search` | `cases:read` | What the assistant finds for the same words: approved and valid documents only. |
+| `GET` | `/documents/{document_id}` | `cases:read` | Read document |
+| `POST` | `/documents` | `cases:write` | Create document |
+| `PUT` | `/documents/{document_id}` | `cases:write` | Makes a new revision. It is a draft until somebody else approves it. |
+| `POST` | `/documents/{document_id}/approve` | `cases:write` | Approve document |
+| `POST` | `/documents/{document_id}/withdraw` | `cases:write` | Withdraw document |
+
+### Messages
+
+| | Path | Permission | |
+|---|---|---|---|
+| `GET` | `/messages/settings` | `sources:read` | Read settings |
+| `POST` | `/messages/channels` | `sources:write` | Create channel |
+| `PUT` | `/messages/channels/{channel_id}` | `sources:write` | Update channel |
+| `DELETE` | `/messages/channels/{channel_id}` | `sources:write` | Its routes go too. The history stays. |
+| `POST` | `/messages/channels/{channel_id}/test` | `sources:write` | Test channel |
+| `POST` | `/messages/routes` | `sources:write` | Create route |
+| `DELETE` | `/messages/routes/{route_id}` | `sources:write` | Delete route |
+| `POST` | `/messages/silences` | `sources:write` | A maintenance period. Messages are kept in the history, but not sent. |
+| `DELETE` | `/messages/silences/{silence_id}` | `sources:write` | End silence |
+| `GET` | `/messages` | `sources:read` | History |
+| `POST` | `/messages/{message_id}/again` | `sources:write` | Send again |
 
 ### Administration
 
@@ -391,50 +642,5 @@ with room for short bursts (`frontend/limits.conf`).
 | `PUT` | `/schemas/{event_name}` | `schemas:write` | New events use the change at once. Stored events keep their retention period unless apply_retention_to_existing is true. Shortening it deletes the events that are too old. |
 | `GET` | `/datasets` | `schemas:read` | List datasets |
 | `POST` | `/datasets/{name}/load` | `schemas:write` | Load dataset |
-| `GET` | `/auth-policy` | `users:manage` | Read auth policy |
-| `PUT` | `/auth-policy` | `users:manage` | Save auth policy |
-| `GET` | `/api-tokens` | `users:manage` | List tokens |
-| `POST` | `/api-tokens` | `users:manage` | Create token |
-| `DELETE` | `/api-tokens/{token_id}` | `users:manage` | Revoke token |
-| `GET` | `/documents` | `cases:read` | List documents |
-| `GET` | `/documents/search` | `cases:read` | What the assistant finds for the same words: approved and valid documents only. |
-| `GET` | `/documents/{document_id}` | `cases:read` | Read document |
-| `POST` | `/documents` | `cases:write` | Create document |
-| `PUT` | `/documents/{document_id}` | `cases:write` | Makes a new revision. It is a draft until somebody else approves it. |
-| `POST` | `/documents/{document_id}/approve` | `cases:write` | Approve document |
-| `POST` | `/documents/{document_id}/withdraw` | `cases:write` | Withdraw document |
-| `GET` | `/messages/settings` | `sources:read` | Read settings |
-| `POST` | `/messages/channels` | `sources:write` | Create channel |
-| `PUT` | `/messages/channels/{channel_id}` | `sources:write` | Update channel |
-| `DELETE` | `/messages/channels/{channel_id}` | `sources:write` | Its routes go too. The history stays. |
-| `POST` | `/messages/channels/{channel_id}/test` | `sources:write` | Test channel |
-| `POST` | `/messages/routes` | `sources:write` | Create route |
-| `DELETE` | `/messages/routes/{route_id}` | `sources:write` | Delete route |
-| `POST` | `/messages/silences` | `sources:write` | A maintenance period. Messages are kept in the history, but not sent. |
-| `DELETE` | `/messages/silences/{silence_id}` | `sources:write` | End silence |
-| `GET` | `/messages` | `sources:read` | History |
-| `POST` | `/messages/{message_id}/again` | `sources:write` | Send again |
 | `GET` | `/source-problems` | `sources:read` | Log sources that are silent or send something other than before. Open ones come first. |
 | `GET` | `/platform-check` | `sources:read` | The test events that go through the whole way of a real one. |
-| `GET` | `/detection-proposals` | `detections:read` | List proposals |
-| `POST` | `/detection-proposals` | `detections:write` | Compares the change with the rule of today on the last week, and changes nothing. |
-| `POST` | `/detection-proposals/compare` | `detections:read` | The same comparison without a proposal. |
-| `POST` | `/detection-proposals/sigma` | `detections:write` | With `dry_run`, the default, it only shows what it would do. |
-| `POST` | `/detection-proposals/suggest` | `detections:write` | Looks for exceptions in alerts that were closed as false positives. It only proposes. |
-| `GET` | `/detection-proposals/{proposal_id}` | `detections:read` | Read proposal |
-| `POST` | `/detection-proposals/{proposal_id}/compare` | `detections:write` | Compare again |
-| `POST` | `/detection-proposals/{proposal_id}/trial` | `detections:write` | The rule runs, but its matches are only listed in the proposal. |
-| `POST` | `/detection-proposals/{proposal_id}/approve` | `detections:write` | Needs another person than the author. Only this changes the rule. |
-| `POST` | `/detection-proposals/{proposal_id}/reject` | `detections:write` | Reject |
-| `POST` | `/detection-proposals/{proposal_id}/roll-back` | `detections:write` | Puts the rule back to what it was before the approval. |
-| `GET` | `/service-levels` | `cases:read` | Read service levels |
-| `PUT` | `/service-levels` | `reports:write` | Save service levels |
-| `GET` | `/service-levels/report` | `cases:read` | Median and 90th percentile for each severity and step, with the number of cases that each figure is made of, and the steps that nobody wrote down. |
-| `GET` | `/controls` | `reports:read` | List controls |
-| `GET` | `/controls/templates` | `reports:read` | Templates |
-| `POST` | `/controls/templates/{framework:path}` | `reports:write` | Add templates |
-| `POST` | `/controls` | `reports:write` | Create control |
-| `PUT` | `/controls/{control_id}` | `reports:write` | Also takes the last review back, because something else was looked at then. |
-| `DELETE` | `/controls/{control_id}` | `reports:write` | Delete control |
-| `GET` | `/controls/{control_id}/evidence` | `reports:read` | What exists for a period, and what is missing. It is no statement about compliance. |
-| `POST` | `/controls/{control_id}/review` | `reports:write` | Review control |

@@ -7,10 +7,13 @@ which provider is asked, and what it may see.
 
 import json
 import logging
+import random
 import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any, Literal, Protocol, Self
 from urllib.parse import urlsplit
 
@@ -23,6 +26,7 @@ from app.core.errors import UpstreamError
 logger = logging.getLogger(__name__)
 Kind = Literal["openai_compatible", "anthropic"]
 Messages = list[dict[str, str]]
+MAX_WAIT = 10  # seconds between two attempts
 
 
 class ModelAnswer(BaseModel):
@@ -157,6 +161,7 @@ class ProviderConfig:
     timeout_seconds: float = 30
     retries: int = 0
     json_mode: bool = True
+    revision: str = ""  # when given, the answer has to come from this one
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
@@ -173,13 +178,18 @@ class Reply:
     text: str
     tokens_in: int = 0
     tokens_out: int = 0
+    usage_known: bool = True  # False: the provider did not say how many
+    revision: str = ""  # as the provider reports it
 
 
 class ProviderError(UpstreamError):
     """`is_temporary` means that the same request may work in a moment."""
 
-    def __init__(self, message: str, *, is_temporary: bool, wait: float = 0) -> None:
+    def __init__(
+        self, message: str, *, is_temporary: bool, wait: float = 0, category: str = "server"
+    ) -> None:
         super().__init__(message)
+        self.category = category
         self.is_temporary = is_temporary
         self.wait = wait
 
@@ -209,9 +219,12 @@ class _HttpProvider:
         raise NotImplementedError
 
     def complete(
-        self, system: str, messages: Messages, *, as_json: bool = False, max_tokens: int = 0
-    ) -> Reply:
-        """Ask once, and again after a short wait when the fault may be gone by then."""
+        self, system: str, messages: Messages, *, as_json: bool = False, max_tokens: int = 0,
+        before_retry: Callable[[], None] | None = None,
+    ) -> Reply:  # fmt: skip
+        """Ask once, and again after a short wait when the fault may be gone by then. Waits differ a
+        little, so that many requests do not come back at the same moment. `before_retry` raises
+        when the request is no longer allowed."""
         most = min(max_tokens or self.config.max_tokens, self.config.max_tokens)
         for attempt in range(self.config.retries + 1):
             try:
@@ -219,31 +232,67 @@ class _HttpProvider:
             except ProviderError as exc:
                 if not exc.is_temporary or attempt == self.config.retries:
                     raise
-                self._sleep(min(exc.wait or 2.0**attempt, 10))
+                if exc.wait > MAX_WAIT:
+                    raise  # the provider asked for more time than a person waits
+                # The provider's own wish is a minimum.
+                pause = exc.wait + random.uniform(0, 1) if exc.wait else (  # noqa: S311  # no secret
+                    2.0**attempt * random.uniform(0.5, 1.5))  # noqa: S311  # fmt: skip
+                self._sleep(min(pause, MAX_WAIT + 1))
+                if before_retry:
+                    before_retry()
         raise AssertionError("unreachable")
 
     def _post(self, path: str, body: dict[str, Any]) -> Any:
         try:
             response = self._client.post(path, json=body)
+            if response.is_redirect:
+                raise ProviderError(
+                    "The AI provider wants to send the request to another address. That was refused.",
+                    is_temporary=False, category="address",
+                )  # fmt: skip
             response.raise_for_status()
             return response.json()
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
             # The response body can repeat the prompt, so only the status is logged.
             logger.error("ai_provider_http_error", extra={"provider": self.name, "status": status})
-            wait = exc.response.headers.get("retry-after", "")
+            limited = status == 429
             raise ProviderError(
                 f"The AI provider returned an error (HTTP {status}).",
                 is_temporary=status in (408, 429) or status >= 500,
-                wait=float(wait) if wait.isdigit() else 0,
+                wait=_wait(exc.response.headers.get("retry-after", "")),
+                category="limited"
+                if limited
+                else "server"
+                if status >= 500 or status == 408
+                else "refused",
             ) from exc
         except httpx.TimeoutException as exc:
             raise ProviderError(
-                "The AI provider took too long to answer.", is_temporary=True
+                "The AI provider took too long to answer.", is_temporary=True, category="timeout"
             ) from exc
-        except (httpx.HTTPError, ValueError) as exc:
+        except httpx.HTTPError as exc:
             logger.error("ai_provider_failed", extra={"provider": self.name, "error": repr(exc)})
-            raise ProviderError("The AI provider could not be reached.", is_temporary=True) from exc
+            raise ProviderError(
+                "The AI provider could not be reached.", is_temporary=True, category="unreachable"
+            ) from exc
+        except ValueError as exc:
+            raise ProviderError(
+                "The AI provider returned an unexpected response.", is_temporary=False,
+                category="malformed",
+            ) from exc  # fmt: skip
+
+    def _reply(self, text: str, data: dict[str, Any], tokens_in: str, tokens_out: str) -> Reply:
+        """An answer of another revision than the approved one is not used."""
+        revision, wanted = str(data.get("model") or ""), self.config.revision
+        if wanted and revision and revision != wanted:
+            raise ProviderError(
+                f"The AI provider answered with {revision[:80]} and not with {wanted}.",
+                is_temporary=False, category="revision",
+            )  # fmt: skip
+        usage = data.get("usage")
+        known = isinstance(usage, dict) and isinstance(usage.get(tokens_in), int)
+        return Reply(text, _count(usage, tokens_in), _count(usage, tokens_out), known, revision)
 
     def generate(self, request: GenerateRequest) -> ModelAnswer:
         return parse_answer(
@@ -253,6 +302,16 @@ class _HttpProvider:
     def explain(self, system_prompt: str, payload: str) -> str:
         messages = [{"role": "user", "content": payload}]
         return self.complete(system_prompt, messages).text.strip()
+
+
+def _wait(header: str) -> float:
+    """Retry-After: seconds, or the time from which requests are welcome again."""
+    if header.strip().isdigit():
+        return float(header)
+    try:
+        return max(0.0, (parsedate_to_datetime(header) - datetime.now(UTC)).total_seconds())
+    except (ValueError, TypeError):
+        return 0
 
 
 def _count(usage: Any, name: str) -> int:
@@ -286,10 +345,10 @@ class OpenAICompatibleProvider(_HttpProvider):
             text = str(data["choices"][0]["message"]["content"] or "")
         except (KeyError, IndexError, TypeError) as exc:
             raise ProviderError(
-                "The AI provider returned an unexpected response.", is_temporary=False
-            ) from exc
-        usage = data.get("usage")
-        return Reply(text, _count(usage, "prompt_tokens"), _count(usage, "completion_tokens"))
+                "The AI provider returned an unexpected response.", is_temporary=False,
+                category="malformed",
+            ) from exc  # fmt: skip
+        return self._reply(text, data, "prompt_tokens", "completion_tokens")
 
 
 class AnthropicProvider(_HttpProvider):
@@ -310,10 +369,10 @@ class AnthropicProvider(_HttpProvider):
             text = "".join(b["text"] for b in data["content"] if b.get("type") == "text")
         except (KeyError, TypeError, AttributeError) as exc:
             raise ProviderError(
-                "The AI provider returned an unexpected response.", is_temporary=False
-            ) from exc
-        usage = data.get("usage")
-        return Reply(text, _count(usage, "input_tokens"), _count(usage, "output_tokens"))
+                "The AI provider returned an unexpected response.", is_temporary=False,
+                category="malformed",
+            ) from exc  # fmt: skip
+        return self._reply(text, data, "input_tokens", "output_tokens")
 
 
 _KINDS: dict[Kind, type[_HttpProvider]] = {

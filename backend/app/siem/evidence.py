@@ -20,6 +20,7 @@ from app.core.clickhouse import Database
 from app.core.errors import AppError
 from app.core.postgres import Postgres
 from app.services.semantic import TimeRange
+from app.services.signing import SigningService
 from app.siem.alerts import Alert
 from app.siem.cases import CaseService
 from app.siem.detections import RuleService
@@ -44,15 +45,17 @@ actions.json     response actions, who asked, who approved, and what became of t
 gaps.json        log sources that were silent or incomplete in this period
 SHA256SUMS       the check sums. Run: sha256sum -c SHA256SUMS
 
-The sum of SHA256SUMS is in the audit log of OriSOC, under case.package.
+The sum of SHA256SUMS is in the audit log of OriSOC, under case.package. When there is a
+MANIFEST.sig, scripts/verify_evidence.py of OriSOC checks the signature without OriSOC.
 {notes}"""
 
 
 class EvidencePackages:
     def __init__(
         self, pg: Postgres, db: Database, cases: CaseService, logs: LogSearchService,
-        names: OutboundFilter,
+        names: OutboundFilter, signing: SigningService | None = None,
     ) -> None:  # fmt: skip
+        self.signing = signing
         self.pg, self.db, self.cases, self.logs, self.names = pg, db, cases, logs, names
         self.rules = RuleService(db)
 
@@ -101,17 +104,14 @@ class EvidencePackages:
         )  # fmt: skip
         sums = "".join(f"{hashlib.sha256(t.encode()).hexdigest()}  {n}\n"
                        for n, t in sorted(files.items()))  # fmt: skip
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as package:
-            for name, text in {**files, "SHA256SUMS": sums}.items():
-                info = zipfile.ZipInfo(name, now.timetuple()[:6])
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.external_attr = 0o644 << 16
-                package.writestr(info, text)
+        about = {"kind": "case", "case": case.number, "made_by": actor, "redacted": redact}
+        package = pack({n: t.encode() for n, t in {**files, "SHA256SUMS": sums}.items()}, now,
+                       self.signing, about)  # fmt: skip
         summary = {"number": case.number, "sums_sha256": hashlib.sha256(sums.encode()).hexdigest(),
                    "events": len(events), "alerts": len(alerts), "redacted": redact,
                    "notes": notes}  # fmt: skip
-        return out.getvalue(), summary
+        summary["signed"] = bool(self.signing and self.signing.is_ready)
+        return package, summary
 
     def _alert(self, alert: Alert) -> dict[str, Any]:
         """The rule that was in force when the alert was raised, not the one of today."""
@@ -180,6 +180,22 @@ class EvidencePackages:
             "meaning": "An empty list means that OriSOC noticed nothing. It is no proof that "
                        "every event arrived.",
         }  # fmt: skip
+
+
+def pack(
+    files: dict[str, bytes], now: datetime, signing: SigningService | None, about: dict[str, Any]
+) -> bytes:
+    """A ZIP file, with a signed list of its files when this server can sign."""
+    if signing and signing.is_ready:
+        files = {**files, **signing.manifest(files, about)}
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as package:
+        for name, data in files.items():
+            info = zipfile.ZipInfo(name, now.timetuple()[:6])
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            package.writestr(info, data)
+    return out.getvalue()
 
 
 def _json(value: Any) -> str:

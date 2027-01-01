@@ -79,7 +79,7 @@ SELECT
     if(is_order, toDecimal64(10 + h3 % 200, 2), toDecimal64(0, 2)), '',
     map('path', concat('/page/', toString(h1 % 50))), generateUUIDv4(), 1, 3650
 FROM numbers({first:UInt64}, {count:UInt64})
-"""  # noqa: E501
+"""
 
 
 def measure(run: Callable[[], Any], repeat: int) -> dict[str, float]:

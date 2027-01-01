@@ -1,0 +1,348 @@
+# Payments and other systems of a bank. Format: docs/DETECTION_RULE_CATALOG.md, guide: docs/BANKING_GUIDE.md
+# Amounts are in the smallest unit of the currency: 1000000 is 10,000.00. The limits are examples and
+# have to be set by the bank. Known exceptions are fields.exception, fields.maintenance, and the lists
+# payment_applications, service_accounts and payment_operators.
+defaults:
+  sources: [banking, card_switch, payment_message]
+  event: {category: payment, action: payment_created, outcome: success, user: maker1, source_type: banking, src_ip: 10.20.1.15, fields: {system: core_banking, transaction: txn_1, amount_minor: '5000000', currency: BDT}}
+rules:
+  - id: ORI-BANK-001
+    name: The same person entered and approved a payment
+    severity: critical
+    confidence: 90
+    mitre: [T1657, T1078]
+    description: One event names the same person as the one who entered a payment and the one who approved it.
+    false_positives: A small branch with a written exception. Mark it in the export with "exception".
+    investigation: Compare both steps in the payment system, and look at the rights of this person.
+    response: Tell the reviewers of payments. OriSOC stops no payment.
+    logic: {query: 'action:payment_approved,payment_released fields.same_person:true NOT fields.exception:*', group_by: [user]}
+    tests:
+      fires:
+        - [{action: payment_approved, fields: {same_person: 'true'}}]
+      quiet:
+        - [{action: payment_approved, fields: {same_person: 'false'}}]
+        - [{action: payment_approved, fields: {same_person: 'true', exception: BR-12}}]
+  - id: ORI-BANK-002
+    name: The same person took both steps of a payment
+    severity: critical
+    confidence: 90
+    mitre: [T1657, T1078]
+    description: A payment was entered and later approved or released by the same account, in two separate events.
+    false_positives: A written exception, or a correction of the own entry.
+    investigation: Look for a second account of this person too, and for the address of both steps.
+    response: Tell the reviewers of payments, and take the right to approve away until it is clear.
+    logic: {type: sequence, window_minutes: 1440, steps: [{query: 'action:payment_created fields.person_and_transaction:*', by: fields.person_and_transaction}, {query: 'action:payment_approved,payment_released NOT fields.exception:*', by: fields.person_and_transaction}]}
+    tests:
+      fires:
+        - [{fields: {person_and_transaction: maker1@txn_1}}, {after: 600, action: payment_approved, fields: {person_and_transaction: maker1@txn_1}}]
+      quiet:
+        - [{fields: {person_and_transaction: maker1@txn_1}}, {after: 600, action: payment_approved, user: checker1, fields: {person_and_transaction: checker1@txn_1}}]
+        - [{fields: {person_and_transaction: maker1@txn_1}}, {after: 600, action: payment_approved, fields: {person_and_transaction: maker1@txn_2}}]
+  - id: ORI-BANK-003
+    name: Large payment soon after a change of its beneficiary
+    severity: high
+    confidence: 75
+    mitre: [T1657, T1565.001]
+    description: A beneficiary was added or changed, and within a day a large payment went to it.
+    false_positives: A new supplier, which the ticket of the change should show.
+    investigation: Who changed the beneficiary, from where, and was it confirmed by another channel?
+    response: Ask the reviewers of payments to call the customer on a known number.
+    logic: {type: sequence, window_minutes: 1440, steps: [{query: 'action:beneficiary_changed NOT fields.exception:*', by: fields.beneficiary}, {query: 'action:payment_approved,payment_released fields.amount_minor>=1000000', by: fields.beneficiary}]}
+    tests:
+      fires:
+        - [{action: beneficiary_changed, fields: {beneficiary: ben_7}}, {after: 1800, action: payment_released, user: checker1, fields: {beneficiary: ben_7}}]
+      quiet:
+        - [{action: beneficiary_changed, fields: {beneficiary: ben_7}}, {after: 1800, action: payment_released, fields: {beneficiary: ben_7, amount_minor: '20000'}}]
+        - [{action: payment_released, fields: {beneficiary: ben_7}}, {after: 1800, action: beneficiary_changed, fields: {beneficiary: ben_7}}]
+        - [{action: beneficiary_changed, fields: {beneficiary: ben_7, exception: CHG-9}}, {after: 1800, action: payment_released, fields: {beneficiary: ben_7}}]
+  - id: ORI-BANK-004
+    name: Payment from a dormant account soon after it was reactivated
+    severity: high
+    confidence: 75
+    mitre: [T1657, T1078]
+    description: A dormant account was reactivated, and money left it within three days.
+    false_positives: A customer who came back for exactly this payment.
+    investigation: Who reactivated it, and did the same person touch other dormant accounts?
+    response: Ask the reviewers of payments to confirm with the customer.
+    logic: {type: sequence, window_minutes: 1440, steps: [{query: 'action:account_reactivated', by: fields.account}, {query: 'action:payment_created,payment_approved,payment_released', by: fields.account}]}
+    tests:
+      fires:
+        - [{action: account_reactivated, fields: {account: acc_1}}, {after: 3600, fields: {account: acc_1}}]
+      quiet:
+        - [{action: account_reactivated, fields: {account: acc_1}}, {after: 3600, fields: {account: acc_2}}]
+  - id: ORI-BANK-005
+    name: Payment approved soon after the same person changed a limit
+    severity: high
+    confidence: 70
+    mitre: [T1657, T1565.001]
+    description: Somebody changed a payment limit and approved a payment within four hours.
+    false_positives: A planned change of limits by a person who also approves. That conflict is worth a talk.
+    investigation: Compare the old and the new limit with the amount.
+    response: Set the limit back, and tell the reviewers of payments.
+    logic: {type: sequence, window_minutes: 240, steps: [{query: 'action:limit_changed NOT fields.maintenance:true', by: user}, {query: 'action:payment_approved,payment_released', by: user}]}
+    tests:
+      fires:
+        - [{action: limit_changed, user: boss1}, {after: 900, action: payment_approved, user: boss1}]
+      quiet:
+        - [{action: limit_changed, user: boss1}, {after: 900, action: payment_approved, user: checker1}]
+        - [{action: limit_changed, user: boss1, fields: {maintenance: 'true'}}, {after: 900, action: payment_approved, user: boss1}]
+  - id: ORI-BANK-006
+    name: Large payment approved soon after the person got more rights
+    severity: high
+    confidence: 75
+    mitre: [T1657, T1098]
+    description: An account was added to a role or a group in any system, and within a day it approved a large payment.
+    false_positives: A new member of the approval team. The ticket of the change shows it.
+    investigation: Who gave the right, who entered the payment, and who approved it? These are three roles.
+    response: Take the right back until the change is confirmed, and tell the reviewers of payments.
+    logic: {type: sequence, window_minutes: 1440, steps: [{query: 'action:group_member_added NOT fields.exception:*', by: target_user}, {query: 'action:payment_approved,payment_released fields.amount_minor>=1000000', by: user}]}
+    tests:
+      fires:
+        - [{category: identity, action: group_member_added, user: dba7, target_user: checker9}, {after: 7200, action: payment_approved, user: checker9}]
+      quiet:
+        - [{category: identity, action: group_member_added, user: dba7, target_user: checker9, fields: {exception: HR-44}}, {after: 7200, action: payment_approved, user: checker9}]
+        - [{category: identity, action: group_member_added, user: checker9, target_user: other1}, {after: 7200, action: payment_approved, user: checker9}]
+  - id: ORI-BANK-007
+    name: One person read many customer records
+    severity: high
+    confidence: 65
+    mitre: [T1213]
+    description: One account opened the records of fifty or more different customers within ten minutes.
+    false_positives: A check of a portfolio, or a program that uses the account of a person.
+    investigation: Compare with the work of this person, and see whether a file was written afterwards.
+    response: Lock the account if nobody can explain it. Ask for an approval in OriSOC.
+    logic: {query: 'action:customer_record_read NOT user:@payment_applications', group_by: [user], metric: distinct, field: fields.customer, threshold: 50, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 50, every: 5, action: customer_record_read, vary: fields.customer, fields: {customer: cus_1}}]
+      quiet:
+        - [{repeat: 49, every: 5, action: customer_record_read, vary: fields.customer, fields: {customer: cus_1}}]
+        - [{repeat: 50, every: 5, action: customer_record_read, vary: fields.customer, fields: {customer: cus_1}, _lists: [payment_applications]}]
+  - id: ORI-BANK-008
+    name: Many customer records exported
+    severity: high
+    confidence: 75
+    mitre: [T1213, T1567]
+    description: One export held a thousand customer records or more.
+    false_positives: A planned report to an authority.
+    investigation: Where did the file go, and was the export approved?
+    response: Secure the file, and find every copy.
+    logic: {query: 'event_code:customer.exported fields.records>=1000 NOT fields.exception:*', group_by: [user]}
+    tests:
+      fires:
+        - [{action: customer_record_read, event_code: customer.exported, fields: {records: '12000'}}]
+      quiet:
+        - [{action: customer_record_read, event_code: customer.exported, fields: {records: '40'}}]
+  - id: ORI-BANK-009
+    name: Unusually many payments reversed by one person
+    severity: medium
+    confidence: 60
+    mitre: [T1657]
+    description: One account reversed eight or more payments within an hour.
+    false_positives: A repair after a failed batch. Then the events carry "maintenance".
+    investigation: Do the reversals go back to the accounts that paid?
+    response: Ask the reviewers of payments to check each of them.
+    logic: {query: 'action:payment_reversed NOT fields.maintenance:true', group_by: [user], threshold: 8, window_minutes: 60}
+    tests:
+      fires:
+        - [{repeat: 8, every: 60, action: payment_reversed}]
+      quiet:
+        - [{repeat: 7, every: 60, action: payment_reversed}]
+        - [{repeat: 8, every: 60, action: payment_reversed, fields: {maintenance: 'true'}}]
+  - id: ORI-BANK-010
+    name: Service account entered or approved a payment by hand
+    severity: critical
+    confidence: 80
+    mitre: [T1078.003, T1657]
+    description: An account on the list service_accounts entered or approved a payment through a channel for people.
+    false_positives: An interface that names the wrong channel.
+    investigation: From which computer did it come, and who knows the password?
+    response: Change the password of the account, and limit where it may sign in.
+    logic: {query: 'action:payment_created,payment_approved user:@service_accounts fields.channel:branch,web,mobile,console', group_by: [user]}
+    tests:
+      fires:
+        - [{user: svc_core, _lists: [service_accounts], fields: {channel: branch}}]
+      quiet:
+        - [{user: svc_core, _lists: [service_accounts], fields: {channel: interface}}]
+        - [{user: maker1, fields: {channel: branch}}]
+  - id: ORI-BANK-011
+    name: Audit logging of a payment system stopped
+    severity: critical
+    confidence: 90
+    mitre: [T1562.001]
+    description: A system of the payment chain reports that its audit log was stopped.
+    false_positives: Announced maintenance. Then the event carries "maintenance".
+    investigation: What happened in the minutes before, and who was signed in?
+    response: Start the audit log again, and get the missing time from another source.
+    logic: {query: 'event_code:audit.stopped NOT fields.maintenance:true', group_by: [host]}
+    tests:
+      fires:
+        - [{category: configuration, action: logging_disabled, event_code: audit.stopped, host: core-db1}]
+      quiet:
+        - [{category: configuration, action: logging_disabled, event_code: audit.stopped, host: core-db1, fields: {maintenance: 'true'}}]
+  - id: ORI-BANK-012
+    name: Security module reports tampering
+    severity: critical
+    confidence: 95
+    mitre: [T1657]
+    description: A hardware security module reports that somebody opened or moved it.
+    false_positives: A planned move of the device.
+    investigation: Look at the device with two people, and at the video of the room.
+    response: Follow the key ceremony of the bank. Treat the keys as lost until proven otherwise.
+    logic: {query: 'event_code:hsm.tamper', group_by: [host]}
+    tests:
+      fires:
+        - [{category: threat, action: threat_detected, event_code: hsm.tamper, host: hsm01, fields: {system: hsm}}]
+      quiet:
+        - [{category: configuration, action: key_used, event_code: key.used, host: hsm01, fields: {system: hsm}}]
+  - id: ORI-BANK-013
+    name: Key exported from a security module
+    severity: high
+    confidence: 80
+    mitre: [T1552.004]
+    description: A key left a hardware security module.
+    false_positives: A planned exchange of keys with another bank.
+    investigation: Compare with the protocol of the key ceremony.
+    response: Replace the key when there is no such protocol.
+    logic: {query: 'event_code:key.exported NOT fields.exception:*', group_by: [user, host]}
+    tests:
+      fires:
+        - [{category: configuration, action: key_changed, event_code: key.exported, user: officer1, host: hsm01}]
+      quiet:
+        - [{category: configuration, action: key_changed, event_code: key.exported, user: officer1, host: hsm01, fields: {exception: KC-2}}]
+  - id: ORI-BANK-014
+    name: Payment message sent without an approval
+    severity: critical
+    confidence: 80
+    mitre: [T1657, T1565.002]
+    description: The interbank system sent a payment message, and no approval of this payment came before it in the day.
+    false_positives: The events of the core system are late or incomplete. Look at completeness first.
+    investigation: Does the payment exist in the core system at all?
+    response: Ask the reviewers of payments to contact the correspondent bank at once.
+    logic: {type: absence, query: 'event_code:message.sent fields.transaction:txn_*', by: fields.transaction, expected: 'action:payment_approved', direction: before, window_minutes: 1440}
+    tests:
+      fires:
+        - [{action: payment_released, event_code: message.sent, user: '', fields: {system: interbank_messaging, transaction: txn_9}}]
+      quiet:
+        - [{action: payment_approved, fields: {transaction: txn_9}}, {after: 300, action: payment_released, event_code: message.sent, fields: {system: interbank_messaging, transaction: txn_9}}]
+  - id: ORI-BANK-015
+    name: Many different cards refused at one terminal
+    severity: high
+    confidence: 70
+    mitre: [T1657]
+    description: Ten or more different cards were refused at one terminal within ten minutes, as when somebody tries stolen numbers.
+    false_positives: A failure of the line to the issuers. Then every terminal is affected.
+    investigation: Compare with other terminals at the same time.
+    response: Ask the card team to block the terminal.
+    logic: {query: 'action:payment_rejected fields.card:*', group_by: [fields.terminal], metric: distinct, field: fields.card, threshold: 10, window_minutes: 10}
+    tests:
+      fires:
+        - [{repeat: 10, every: 20, action: payment_rejected, source_type: card_switch, vary: fields.card, fields: {card: crd_1, terminal: POS7}}]
+      quiet:
+        - [{repeat: 9, every: 20, action: payment_rejected, source_type: card_switch, vary: fields.card, fields: {card: crd_1, terminal: POS7}}]
+  - id: ORI-BANK-016
+    name: One card used for cash at many machines
+    severity: critical
+    confidence: 80
+    mitre: [T1657]
+    description: The same card took cash at four or more machines within an hour, as in an organized withdrawal.
+    false_positives: Machines that were empty. Then the answers say so.
+    investigation: How far are the machines apart, and was a limit changed before?
+    response: Ask the card team to block the card, and look for other cards with the same pattern.
+    logic: {query: 'action:payment_approved,payment_released fields.channel:atm fields.card:*', group_by: [fields.card], metric: distinct, field: fields.terminal, threshold: 4, window_minutes: 60}
+    tests:
+      fires:
+        - [{repeat: 4, every: 600, action: payment_approved, source_type: card_switch, vary: fields.terminal, fields: {card: crd_1, terminal: ATM1, channel: atm}}]
+      quiet:
+        - [{repeat: 3, every: 600, action: payment_approved, source_type: card_switch, vary: fields.terminal, fields: {card: crd_1, terminal: ATM1, channel: atm}}]
+  - id: ORI-BANK-017
+    name: Payment soon after a new device was registered
+    severity: high
+    confidence: 65
+    mitre: [T1657, T1098]
+    description: A customer registered a new device for mobile banking and made a large payment within an hour.
+    false_positives: A new telephone. Compare the country and the address with the days before.
+    investigation: How was the registration confirmed, and was the SIM card replaced?
+    response: Ask the reviewers of payments to call the customer.
+    logic: {type: sequence, window_minutes: 60, steps: [{query: 'event_code:device.registered', by: fields.customer}, {query: 'action:payment_created,payment_released fields.amount_minor>=1000000', by: fields.customer}]}
+    tests:
+      fires:
+        - [{category: identity, action: account_changed, event_code: device.registered, fields: {customer: cus_1, system: mobile_banking}}, {after: 300, fields: {customer: cus_1}}]
+      quiet:
+        - [{category: identity, action: account_changed, event_code: device.registered, fields: {customer: cus_1, system: mobile_banking}}, {after: 300, fields: {customer: cus_1, amount_minor: '5000'}}]
+  - id: ORI-BANK-018
+    name: Large payment to a beneficiary that this account never paid
+    severity: medium
+    confidence: 50
+    mitre: [T1657]
+    description: An account with a history of payments sent a large one to somebody for the first time in ninety days.
+    false_positives: Ordinary new business. Use it together with other alerts.
+    investigation: Look for a change of the beneficiary, the limit or the device before it.
+    response: None on its own.
+    logic: {type: first_seen, query: 'action:payment_approved,payment_released fields.amount_minor>=10000000', field: fields.beneficiary, group_by: fields.account, history_days: 90}
+    tests:
+      fires:
+        - [{days_ago: 20, action: payment_released, fields: {account: acc_1, beneficiary: ben_1, amount_minor: '20000000'}}, {action: payment_released, fields: {account: acc_1, beneficiary: ben_2, amount_minor: '20000000'}}]
+      quiet:
+        - [{days_ago: 20, action: payment_released, fields: {account: acc_1, beneficiary: ben_1, amount_minor: '20000000'}}, {action: payment_released, fields: {account: acc_1, beneficiary: ben_1, amount_minor: '20000000'}}]
+  - id: ORI-BANK-019
+    name: Payment data changed directly in the database
+    severity: critical
+    confidence: 80
+    mitre: [T1565.001]
+    description: Somebody changed records of the payment database without the application.
+    false_positives: An approved repair. Then the event carries "maintenance".
+    investigation: Which records, and what were they before? The audit log of the database has both.
+    response: Compare the balances with the last reconciliation.
+    logic: {query: 'action:database_query fields.system:database_audit fields.statement_type:update,delete,insert,merge NOT user:@payment_applications NOT fields.maintenance:true', group_by: [user, host]}
+    tests:
+      fires:
+        - [{category: database, action: database_query, user: dba7, host: core-db1, fields: {system: database_audit, statement_type: update}}]
+      quiet:
+        - [{category: database, action: database_query, user: dba7, host: core-db1, fields: {system: database_audit, statement_type: select}}]
+        - [{category: database, action: database_query, user: app_core, host: core-db1, _lists: [payment_applications], fields: {system: database_audit, statement_type: update}}]
+  - id: ORI-BANK-020
+    name: Several payments just below the limit for a second approval
+    severity: medium
+    confidence: 60
+    mitre: [T1657]
+    description: One person entered five or more payments of 9,000 to 9,999.99 within a day.
+    false_positives: Salaries or rents of the same amount. Set the range to the limit of the bank.
+    investigation: Do they go to the same beneficiary or to related ones?
+    response: Ask the reviewers of payments to look at them together.
+    logic: {query: 'action:payment_created fields.amount_minor>=900000 fields.amount_minor<1000000', group_by: [user], threshold: 5, window_minutes: 1440}
+    tests:
+      fires:
+        - [{repeat: 5, every: 600, fields: {amount_minor: '950000'}}]
+      quiet:
+        - [{repeat: 5, every: 600, fields: {amount_minor: '1000000'}}]
+  - id: ORI-BANK-021
+    name: Privileged password taken out without a reason
+    severity: medium
+    confidence: 65
+    mitre: [T1078]
+    description: A password was taken out of the vault for privileged accounts, and no ticket or reason was given.
+    false_positives: An emergency. The reason has to follow on the same day.
+    investigation: What was the password used for?
+    response: Ask for the reason, and change the password.
+    logic: {query: 'event_code:credential.checked_out NOT fields.reason_code:*', group_by: [user, target_user]}
+    tests:
+      fires:
+        - [{category: identity, action: privilege_use, event_code: credential.checked_out, user: dba7, target_user: root, fields: {system: privileged_access}}]
+      quiet:
+        - [{category: identity, action: privilege_use, event_code: credential.checked_out, user: dba7, target_user: root, fields: {system: privileged_access, reason_code: INC-8}}]
+  - id: ORI-BANK-022
+    name: Payment approved after many failed sign-ins
+    severity: high
+    confidence: 75
+    mitre: [T1110, T1657]
+    description: Ten failed sign-ins of an account were followed by an approved payment within an hour.
+    false_positives: Somebody who forgot the password after a holiday.
+    investigation: Do the failed sign-ins and the payment come from the same address?
+    response: End the sessions of the account, and tell the reviewers of payments.
+    logic: {type: sequence, window_minutes: 60, steps: [{query: 'action:logon outcome:failure', by: user, count: 10}, {query: 'action:payment_approved,payment_released', by: user}]}
+    tests:
+      fires:
+        - [{repeat: 10, every: 10, category: authentication, action: logon, outcome: failure, user: checker1}, {after: 300, action: payment_approved, user: checker1}]
+      quiet:
+        - [{repeat: 9, every: 10, category: authentication, action: logon, outcome: failure, user: checker1}, {after: 300, action: payment_approved, user: checker1}]

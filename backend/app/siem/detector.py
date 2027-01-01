@@ -28,20 +28,34 @@ from app.core.errors import AppError, DatabaseUnavailableError
 from app.core.logging import configure_logging
 from app.core.postgres import Postgres, connect, open_pool
 from app.core.tenants import DEFAULT, TenantService, scoped
+from app.services.access import AccessService
+from app.services.credentials import CredentialService
 from app.siem.alerts import Alert, AlertService
 from app.siem.assets import AssetService
 from app.siem.behavior import BehaviorService
 from app.siem.canary import Canary
+from app.siem.cases import CaseService
 from app.siem.chains import ChainService
+from app.siem.completeness import CompletenessService
 from app.siem.delivery import DeliveryService
+from app.siem.desks import DeskService
+from app.siem.drift import DriftService
 from app.siem.engine import Engine
+from app.siem.holds import HoldService
 from app.siem.intel import IntelError, IntelService
+from app.siem.lists import ListService
+from app.siem.logs import LogSearchService
+from app.siem.notify import Notifier
+from app.siem.playbooks import PlaybookService
 from app.siem.proposals import ProposalService
 from app.siem.quality import QualityService
 from app.siem.reports import ReportService
+from app.siem.response import ResponseService
 from app.siem.retro import match_history
 from app.siem.self_watch import watch
 from app.siem.service_levels import ServiceLevelService
+from app.siem.travel import TravelService
+from app.siem.usage import UsageService
 from app.siem.vulnerabilities import VulnerabilityService
 
 logger = logging.getLogger("detector")
@@ -91,7 +105,23 @@ class Worker:
         self.canary = Canary(pg, db, settings, self.delivery)
         self.service_levels = ServiceLevelService(pg, self.delivery)
         self.vulnerabilities = VulnerabilityService(pg, settings)
-        self._cve_at = 0.0
+        self.lists = ListService(pg, db)
+        self.travel = TravelService(pg, db, self.engine.alerts)
+        self.completeness = CompletenessService(pg, db, self.delivery)
+        cases = CaseService(pg, self.engine.alerts, LogSearchService(db))
+        response = ResponseService(
+            pg, settings, escalate=cases.escalate, notify=Notifier(settings).message
+        )
+        # Only the API makes and checks addresses for reports, so no secret is needed here.
+        self.playbooks = PlaybookService(pg, response, cases, "")
+        self.desks = DeskService(pg, cases, CredentialService(pg, settings.credentials_key),
+                                 settings.public_url)  # fmt: skip
+        self.usage = UsageService(pg, db)
+        self.access = AccessService(pg)
+        self.drift = DriftService(pg, db, settings, self.delivery)
+        self._usage_at = 0.0
+        self.holds = HoldService(pg, db, LogSearchService(db))
+        self._cve_at = self._complete_at = self._holds_at = 0.0
         self.proposals = ProposalService(pg, db, self.engine, self.engine.alerts)
         self._trial_at = self._quality_at = self._hourly_at = self._sync_at = self._retro_at = (
             self._clean_at
@@ -113,6 +143,10 @@ class Worker:
         return created
 
     def _follow_up(self, created: list[Alert]) -> None:
+        if created:
+            codes = {r.id: r.code for r in self.engine.rules.all() if r.code}
+            self._try("lists", lambda: self.lists.follow(created, codes))
+            self._try("playbooks", lambda: self.playbooks.on_alerts(created, codes))
         self.delivery.alerts(created)
         for alert in created:
             if self.settings.intel_auto_enrich and alert.severity in ("high", "critical"):
@@ -145,6 +179,8 @@ class Worker:
             self._cve_at = now
             self._try("vulnerability_lists", self.vulnerabilities.refresh)
         self._try("escalation", self._escalate)
+        self._try("playbook_steps", self.playbooks.tick)
+        self._try("service_desks", self.desks.sync)
         self._try("late_cases", self.service_levels.tell_overdue)
         self._try("self_watch", lambda: self._follow_up(watch(self.db, self.engine.alerts)))
         if self._due(self._trial_at, now, 5):
@@ -152,6 +188,18 @@ class Worker:
             self._try("rule_trials", self.proposals.run_trials)
         is_due = self._due(self._quality_at, now, 10)
         self._quality_at = now if is_due else self._quality_at
+        self._try("impossible_travel", lambda: self._follow_up(self.travel.check()))
+        if self._due(self._complete_at, now, 5):
+            self._complete_at = now
+            self._try("completeness", self.completeness.check)
+        if self._due(self._usage_at, now, 60):
+            self._usage_at = now
+            self._try("usage", self.usage.follow)
+            self._try("drift", self.drift.watch)
+            self._try("rights", self.access.expire)
+        if self._due(self._holds_at, now, 30):
+            self._holds_at = now
+            self._try("legal_holds", self.holds.follow)
         self._try("source_quality", lambda: self.quality.check(fields=is_due))
         if self.canary.is_on and self.pg.tenant == DEFAULT:
             self._try("check", self.canary.tick)

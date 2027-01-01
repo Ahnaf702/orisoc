@@ -11,13 +11,20 @@ Words without a field search the original record. Values always become bound par
 
 Alternatives of several terms stand in brackets, with spaces around OR and each bracket, so a
 bracket inside of a word is still only a character. NOT ( ... ) excludes them.
+
+    fields.amount>=100000           a number that only some sources send
+    command_line=~"(?i)-e[nc]*\\s"   an RE2 expression, which cannot run away
+    user:@leavers                   a list of the tenant, as it was in the period of the search
 """
 
 import ipaddress
 import re
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+
+import re2
 
 from app.siem.schema import FIELDS, SEVERITIES
 
@@ -37,7 +44,7 @@ _LOWER_CASE = frozenset({
 
 _TERM = re.compile(
     r"""\s*(?P<not>-|NOT\s+)?
-    (?:(?P<field>[A-Za-z_][\w.]*)\s?(?P<op>:?>=|:?<=|!=|:?>|:?<|:|=)
+    (?:(?P<field>[A-Za-z_][\w.]*)\s?(?P<op>=~|:?>=|:?<=|!=|:?>|:?<|:|=)
        (?P<values>(?:"(?:[^"\\]|\\.)*"|[^\s",]+)?(?:,(?:"(?:[^"\\]|\\.)*"|[^\s",]+))*)
      |(?P<phrase>"(?:[^"\\]|\\.)*")
      |(?P<word>[^\s"]+))""",
@@ -50,6 +57,12 @@ _VALUE = re.compile(r'"((?:[^"\\]|\\.)*)"|([^,]+)')
 
 # Stands for a star that was written as \* and means the character itself.
 _STAR = "\ue000"
+# Begins the name of a list, written as @name.
+_LIST = "\ue001"
+_LIST_NAME = re.compile(r"@([a-z][a-z0-9_]{1,39})")
+MAX_EXPRESSION = 200
+_SOURCE_FIELD = re.compile(r"fields\.[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}")
+_DECIMAL = re.compile(r"-?\d{1,15}(\.\d{1,6})?")
 
 
 class QueryError(ValueError):
@@ -59,7 +72,7 @@ class QueryError(ValueError):
 @dataclass(frozen=True)
 class Term:
     field: str  # empty for a search in the original record
-    op: str  # ":", "!=", ">", ">=", "<" or "<="
+    op: str  # ":", "=~", ">", ">=", "<" or "<="
     values: tuple[str, ...]
     negate: bool = False
 
@@ -80,6 +93,24 @@ def simple_terms(terms: Iterable[Term | Group]) -> Iterator[Term]:
                 yield from simple_terms(option)
         else:
             yield term
+
+
+def is_source_field(name: str) -> bool:
+    """A field that only some sources send, such as fields.amount."""
+    return bool(_SOURCE_FIELD.fullmatch(name))
+
+
+def column(name: str) -> str:
+    """The expression for a field. Names come from FIELDS or passed is_source_field."""
+    if name in FIELDS:
+        return f"e.{name}"
+    if not is_source_field(name):
+        raise QueryError(f"There is no field named {name[:60]}.")
+    return f"e.fields['{name.removeprefix('fields.')}']"
+
+
+def lists_of(terms: Iterable["Term | Group"]) -> set[str]:
+    return {v[1:] for t in simple_terms(terms) for v in t.values if v.startswith(_LIST)}
 
 
 def parse_query(text: str) -> list[Term | Group]:
@@ -152,16 +183,25 @@ def _field_term(match: re.Match[str], negate: bool) -> Term:
     op = op.removeprefix(":") or ":"  # severity:>=high means the same as severity>=high
     if op == "!=":
         op, negate = ":", not negate
+    if op == "=~":
+        return Term(name, op, (_expression(match["values"], match["field"]),), negate)
     values = tuple(
-        _unquote(quoted) if quoted or not plain else plain
+        _unquote(quoted) if quoted or not plain
+        else f"{_LIST}{named[1]}" if (named := _LIST_NAME.fullmatch(plain)) else plain
         for quoted, plain in _VALUE.findall(match["values"])
-    )
+    )  # fmt: skip
     if not values and match["values"] != '""':
         raise QueryError(f"{match['field']}: needs a value. Use * for any value.")
     values = values or ("",)
     if name == EVENT_ID and (bad := [v for v in values if not _UUID.fullmatch(v)]):
         raise QueryError(f"{bad[0]} is not the id of an event.")
     kind = FIELDS[name].type if name in FIELDS else "word"
+    if any(v.startswith(_LIST) for v in values) and kind in ("number", "severity"):
+        raise QueryError(f"{match['field']} cannot be compared with a list.")
+    if op != ":" and is_source_field(name):
+        if len(values) > 1 or not _DECIMAL.fullmatch(values[0]):
+            raise QueryError(f"{match['field']}: {op} needs one number.")
+        return Term(name, op, values, negate)
     if op != ":" and (kind not in ("number", "severity") or len(values) > 1):
         raise QueryError(f"{match['field']} cannot be compared with {op}.")
     if kind == "severity" and (bad := [v for v in values if v.lower() not in SEVERITIES]):
@@ -171,11 +211,26 @@ def _field_term(match: re.Match[str], negate: bool) -> Term:
     return Term(name, op, values, negate)
 
 
-class SqlBuilder:
-    """Collects parameters, so that several queries can share one statement."""
+def _expression(text: str, name: str) -> str:
+    """RE2 needs time in proportion to the text, whatever the expression is."""
+    value = re.sub(r'\\"', '"', text[1:-1]) if text.startswith('"') else text
+    if not value or len(value) > MAX_EXPRESSION:
+        raise QueryError(f"{name}: an expression has 1 to {MAX_EXPRESSION} characters.")
+    try:
+        if re2.compile(value).match(""):
+            raise QueryError(f"{name}: this expression also matches nothing at all.")
+    except re2.error as exc:
+        raise QueryError(f"{name}: this is not a valid RE2 expression.") from exc
+    return value
 
-    def __init__(self, prefix: str = "q") -> None:
+
+class SqlBuilder:
+    """Collects parameters, so that several queries can share one statement. Lists are read as they
+    were in the period, so the same search over the same past finds the same."""
+
+    def __init__(self, prefix: str = "q", period: tuple[datetime, datetime] | None = None) -> None:
         self.prefix = prefix
+        self.period = period
         self.params: dict[str, Any] = {}
 
     def bind(self, value: Any, kind: str = "String") -> str:
@@ -196,6 +251,12 @@ class SqlBuilder:
             return f"NOT ({any_of})" if term.negate else f"({any_of})"
         if not term.field:
             sql = self._text(term.values[0])
+        elif term.op == "=~":
+            sql = f"match(toString({self._column(term.field)}), {self.bind(term.values[0])})"
+        elif term.op != ":" and term.field not in FIELDS:
+            number = f"toFloat64OrNull({self._column(term.field)})"
+            bound = self.bind(float(term.values[0]), "Float64")
+            sql = f"ifNull({number} {term.op} {bound}, 0)"
         elif term.op != ":":
             kind = "UInt64" if FIELDS[term.field].type == "number" else "String"
             value: Any = int(term.values[0]) if kind == "UInt64" else term.values[0].lower()
@@ -205,8 +266,11 @@ class SqlBuilder:
             else:
                 sql = f"e.{term.field} {term.op} {self.bind(value, kind)}"
         else:
-            exact = [v for v in term.values if not self._is_pattern(term.field, v)]
-            parts = [self._pattern(term.field, v) for v in term.values if v not in exact]
+            lists = [v[1:] for v in term.values if v.startswith(_LIST)]
+            plain = [v for v in term.values if not v.startswith(_LIST)]
+            exact = [v for v in plain if not self._is_pattern(term.field, v)]
+            parts = [self._pattern(term.field, v) for v in plain if v not in exact]
+            parts += [self._in_list(term.field, name) for name in lists]
             if exact:
                 parts.insert(0, self._exact(term.field, exact))
             sql = parts[0] if len(parts) == 1 else f"({' OR '.join(parts)})"
@@ -220,6 +284,18 @@ class SqlBuilder:
         if name.startswith("fields."):
             return f"e.fields[{self.bind(name.removeprefix('fields.'))}]"
         return f"e.{name}"
+
+    def _in_list(self, name: str, wanted: str) -> str:
+        start, end = self.period or (None, None)
+        kind = "DateTime64(3, 'UTC')"
+        since = self.bind(start, kind) if start else "now64(3, 'UTC')"
+        until = self.bind(end, kind) if end else "now64(3, 'UTC')"
+        # Database.query puts the name of the database in.
+        return (
+            f"lower(toString({self._column(name)})) IN (SELECT value FROM __app__.list_entries "
+            f"FINAL WHERE list = {self.bind(wanted)} AND NOT is_deleted AND added_at <= {until} "
+            f"AND expires_at > {since})"
+        )
 
     def _exact(self, name: str, values: list[str]) -> str:
         column = self._column(name)

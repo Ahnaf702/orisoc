@@ -149,7 +149,7 @@ describe("log search", () => {
       "/logs/e1": () => ({ body: { ...row, raw: "<38>original", fields: { auth_method: "password" } } }),
     });
     show("/logs?q=action:logon&start=2026-12-25T00:00:00Z&end=2026-12-25T12:00:00Z");
-    await userEvent.click(await screen.findByRole("button", { name: "25 Dec, 10:00:00" }, { timeout: 4000 }));
+    await userEvent.click(await screen.findByRole("button", { name: /^25 Dec( 2026)?, 10:00:00$/ }, { timeout: 4000 }));
     expect(await screen.findByText("<38>original")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Without user root", hidden: true }));
     await waitFor(() => expect(screen.getByLabelText("Search")).toHaveValue("action:logon -user:root"));

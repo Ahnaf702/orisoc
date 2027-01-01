@@ -2,13 +2,15 @@ import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { api, download } from "../../api";
+import { api, ApiError, download } from "../../api";
 import { BarList } from "../../components/charts";
 import { RangePicker } from "../../components/FilterBar";
+import { SpecForm, useChange } from "../../components/forms";
 import { EventTable } from "../../components/LogTable";
-import { Empty, ErrorNote, Loading, Panel } from "../../components/ui";
+import { Empty, ErrorNote, Loading, Panel, Status } from "../../components/ui";
 import { counted, formatBucket, formatNumber, presetRange } from "../../format";
 import { fieldQuery, type LogField, type LogPage } from "../../security";
+import { useCan } from "../../session";
 import type { Preset, TimeRange } from "../../types";
 
 const EXAMPLES = [
@@ -100,6 +102,24 @@ function Help() {
   );
 }
 
+interface Asked { id: string; query: string; from_ts: string; to_ts: string; records: number; reason: string; status: string; requested_at: string }
+
+/** An export that needs a second person: ask here, and get the file when somebody agreed. */
+function ExportRequests({ query, range, isAsked }: { query: string; range: TimeRange; isAsked: boolean }) {
+  const canExport = useCan("exports:read");
+  const mine = useQuery({ queryKey: ["own-exports"], enabled: canExport, queryFn: () => api.get<Asked[]>("/logs/export/requests") });
+  const get = useChange((r: Asked) => download(`/logs/export?approval=${r.id}`, "security-events.csv", { query: r.query, range: { start: r.from_ts, end: r.to_ts } }), ["own-exports"]);
+  const open = mine.data?.filter((r) => r.status === "waiting" || r.status === "approved") ?? [];
+  if (!isAsked && open.length === 0) return null;
+  return (
+    <Panel title="Exports with an approval">
+      <ErrorNote error={get.error} />
+      {open.map((r) => <p key={r.id}>{counted(r.records, "event")}: {r.reason} {r.status === "approved" ? <button type="button" disabled={get.isPending} onClick={() => get.mutate(r)}>Get the file</button> : <Status kind="warn">Waits for a second person</Status>}</p>)}
+      {isAsked && <SpecForm submit="Ask for this export" keys={["own-exports"]} fields={[{ name: "reason", label: "What you need the file for", required: true }]} save={(v) => api.post("/logs/export/requests", { ...v, query: { query, range } })} />}
+    </Panel>
+  );
+}
+
 export default function Logs() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
@@ -162,6 +182,7 @@ export default function Logs() {
         }} />
       <Help />
       <ErrorNote error={logs.error ?? exporting.error} retry={() => void logs.refetch()} />
+      <ExportRequests query={query} range={range} isAsked={exporting.error instanceof ApiError && exporting.error.code === "approval_required"} />
       {logs.isPending && <Loading height={300} />}
       {data && !logs.isError && (
         <>

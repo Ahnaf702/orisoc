@@ -10,7 +10,19 @@ from collections.abc import Callable, Iterable, Mapping
 from functools import lru_cache
 from typing import Any
 
-from app.siem.query import _STAR, EVENT_ID, Group, QueryError, Term, parse_query, simple_terms
+import re2
+
+from app.siem.query import (
+    _LIST,
+    _STAR,
+    EVENT_ID,
+    Group,
+    QueryError,
+    Term,
+    lists_of,
+    parse_query,
+    simple_terms,
+)
 from app.siem.schema import FIELDS, SEVERITIES
 
 Event = Mapping[str, Any]
@@ -35,9 +47,9 @@ def _only(terms: Iterable[Term | Group], names: tuple[str, ...]) -> list[Term | 
     found: list[Term | Group] = []
     for term in terms:
         if not isinstance(term, Group):
-            if term.field in names:
+            if term.field in names and not any(v.startswith(_LIST) for v in term.values):
                 found.append(term)
-        elif all(t.field in names for t in simple_terms([term])):
+        elif not lists_of([term]) and all(t.field in names for t in simple_terms([term])):
             found.append(term)
         elif not term.negate:  # without a part, an exclusion would exclude too much
             found.append(Group(tuple(tuple(_only(option, names)) for option in term.options)))
@@ -72,6 +84,11 @@ def _positive(term: Term) -> Test:
         return _text(term.values[0])
     read = _read(term.field)
     kind = FIELDS[term.field].type if term.field in FIELDS else "word"
+    if term.op == "=~":
+        expression = re2.compile(term.values[0])
+        return lambda event: bool(expression.search(str(read(event))))
+    if term.op != ":" and term.field not in FIELDS:
+        return _source_number(read, term.op, float(term.values[0]))
     if term.op != ":":
         compare = _COMPARE[term.op]
         if kind == "number":
@@ -83,7 +100,21 @@ def _positive(term: Term) -> Test:
     return options[0] if len(options) == 1 else lambda event: any(o(event) for o in options)
 
 
+def _source_number(read: Callable[[Event], Any], op: str, limit: float) -> Test:
+    def test(event: Event) -> bool:
+        try:
+            found = float(read(event))
+        except (TypeError, ValueError):
+            return False
+        return bool(_COMPARE[op](found, limit))  # type: ignore[arg-type]
+
+    return test
+
+
 def _value(read: Callable[[Event], Any], kind: str, value: str) -> Test:
+    if value.startswith(_LIST):
+        # The lists are in the database. A test of a rule says with _lists on which ones an event is.
+        return lambda event: value[1:] in (event.get("_lists") or ())
     if value == "*":
         if kind == "severity":
             return lambda event: (read(event) or "informational") != "informational"

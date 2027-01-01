@@ -22,6 +22,7 @@ from app.siem.ioc import extract
 from app.siem.parsers import REGISTRY, Envelope, Parsed, Parser, open_envelope
 from app.siem.parsers.base import PLUGINS, parse_time, pick
 from app.siem.profiles import PROFILES, ProfileParser
+from app.siem.protect import Protector
 from app.siem.routing import Router
 from app.siem.schema import Origin, as_list, clean_ip, normalize
 from app.siem.xml_records import load_xml, looks_like_xml, split_xml
@@ -39,6 +40,9 @@ CHECK_LINE = re.compile(
 # These formats start with their own time, which would be mistaken for a syslog header.
 _STANDALONE = ("web", "postgresql", "mysql", "paloalto")
 _SPECIFIC_JSON = (
+    "banking",
+    "card_switch",
+    "payment_message",
     "flow",
     "snmp_trap",
     "snmp_poll",
@@ -102,8 +106,11 @@ class Batch:
 
 
 class Pipeline:
-    def __init__(self, collector: str, default_retention_days: int = 90) -> None:
+    def __init__(
+        self, collector: str, default_retention_days: int = 90, protector: Protector | None = None
+    ) -> None:
         self.collector = collector
+        self.protector = protector or Protector()
         self.fallback = Source(UNASSIGNED, retention_days=default_retention_days)
         self.custom: dict[str, CustomParser] = {}
         self.private: dict[str, CustomParser] = {}  # the mapping of one input
@@ -190,7 +197,9 @@ class Pipeline:
 
     def process(self, items: Sequence[Incoming], batch_id: UUID) -> Batch:
         batch = Batch()
-        for index, item in enumerate(items):
+        for index, received in enumerate(items):
+            # Before anything else, so that no secret reaches a parser, the disk or a message.
+            item = replace(received, payload=self.protector.clean(received.payload))
             source = item.source or self.source_for(item.sender) or self.fallback
             raw = item.payload if isinstance(item.payload, str) else _dump(item.payload)
             parsed = self.parse(item, source)
@@ -215,6 +224,9 @@ class Pipeline:
 
     def parse(self, item: Incoming, source: Source) -> Parsed:
         """Parsed fields for one record. Never raises: a parser bug must not lose a log."""
+        item = replace(
+            item, payload=self.protector.clean(item.payload)
+        )  # a second time is the same
         raw = item.payload if isinstance(item.payload, str) else _dump(item.payload)
         if check := CHECK_LINE.fullmatch(raw.strip()):
             return {"source_type": CHECK_TYPE, "message": f"OriSOC check {check[1]}",

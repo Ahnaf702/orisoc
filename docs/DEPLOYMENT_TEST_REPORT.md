@@ -1,7 +1,8 @@
 # Test report of the deployment
 
 What was run for the deployment on Ubuntu Server 24.04, and with which result. 27 December 2026, OriSOC 0.4.0 with the
-changes listed as "Unreleased" in the [changelog](../CHANGELOG.md).
+changes listed as "Unreleased" in the [changelog](../CHANGELOG.md). Installing 0.5.0 on Ubuntu 24.04, the upgrade to 0.6.0, the way back and a
+failed upgrade were run again on 1 January 2027: see the [test report](TEST_REPORT.md#results).
 
 **Conclusion: ready for a proof of concept. Not shown to be ready for production**, because
 [critical checks](#not-run) were not run.
