@@ -9,6 +9,7 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 - [The whole way](#the-whole-way)
 - [The nine demonstrations](#the-nine-demonstrations)
 - [Reports while events arrive](#reports-while-events-arrive)
+- [Cluster on one computer](#cluster-on-one-computer)
 - [Skipped tests](#skipped-tests)
 - [What was tested against what](#what-was-tested-against-what)
 - [What was found and corrected](#what-was-found-and-corrected)
@@ -22,15 +23,16 @@ environment. What needs yours is under [what was not tested](#what-was-not-teste
 |---|---|---|
 | Backend: unit and integration tests, with real ClickHouse and PostgreSQL | 2,162 passed, 9 skipped | @@BACKEND@@ |
 | Coverage of the backend | 91 % | @@COVER@@ |
-| Frontend: tests | 73 passed | @@FRONT@@ |
+| Frontend: tests | 73 passed | 100 passed |
 | Types, lint and build of both | No findings | No findings |
-| Detection rules, in Python and as queries | 337 rules, 725 cases | @@RULES@@ |
+| Detection rules, in Python and as queries | 337 rules, 725 cases | 337 rules, 725 cases |
 | Register of capabilities | 253 entries | 303 entries, no problem found |
 | Contract of the API compared with 0.6.0 | | Nothing that could break a program |
-| Started with Docker Compose from a clean copy | All healthy | @@CLEAN@@ |
+| Started with Docker Compose from a clean copy | All healthy | All healthy. `smoke_test.py`, `demo_incident.py`, `bank_example.py`, `governance_example.py` and `release_gate.py` pass. |
 | Every list, metric and report on filled demo data | | 131 lists, 45 metrics, 188 reports: no error. What had no data said so. |
 | Pages checked by a program for barriers (axe, WCAG 2.2 AA) | | 65 pictures with 0 barriers. 70 pages in both themes without a contrast problem. |
-| Secrets in the files and in the history, with gitleaks | None | @@LEAKS@@ |
+| `ansible-lint` | No findings | No findings |
+| Secrets in the files and in the history, with gitleaks | None | None in 149 versions |
 
 A program finds only a part of all barriers. Nobody tested with a screen reader.
 
@@ -103,6 +105,11 @@ Batches of 500 events over HTTPS, and whole report packs made at the same time, 
 waits. Nothing is lost, and alerts stay within a minute, because that is how often this rule runs. At the peak, one report in twenty takes 45 seconds. **Size a real server with your own rate, and put large reports outside of the busy hours.**
 
 Raw figures: [benchmark-reporting-results.json](benchmark-reporting-results.json).
+
+## Cluster on one computer
+
+[The test](HIGH_AVAILABILITY.md#what-was-measured) kills one server after the other: 28,700 events accepted, and each ClickHouse server has all of them once. After PostgreSQL was killed, cases were stored again 2.8 seconds after the
+decision of a person, and all 400 were there. In the same test of 0.6.0, one of 387 was lost, so **do not count on none**.
 
 ## Skipped tests
 

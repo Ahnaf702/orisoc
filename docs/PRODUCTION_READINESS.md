@@ -17,7 +17,7 @@ missing, and how to check it.
 | What is missing | Why it matters | Who has to do it |
 |---|---|---|
 | A real bank system, switch, ATM or security module sent nothing yet | Fields can have other names than in our format | Owner of each system, with a week of events to compare |
-| No load for days. 8,600 events a second were measured for 30 seconds in version 0.4. | Nobody knows when the disk, the memory or the detection falls behind | Operations, at the planned and at double rate |
+| No load for days. 8,600 syslog lines a second were measured for 30 seconds in version 0.4, and about 1,000 events a second over HTTPS with reports at the same time in 0.7, on two processors. | Nobody knows when the disk, the memory or the detection falls behind | Operations, at the planned and at double rate |
 | PostgreSQL has no automatic failover, there is no second site and ClickHouse has no shards | An outage waits for a person, and the last change before a crash can be lost: one of 387 cases in our test. The loss of a building is the loss of everything since the last backup elsewhere. | Management decides which outage is acceptable. See [High availability](HIGH_AVAILABILITY.md). |
 | Active Directory, a commercial identity provider, a real mail server | Everybody signs in there | Team for identities |
 | Jira, ServiceNow, Fleet, a cloud storage, HDFS | Only simulators or an open-source program answered | Owner of each system, with `verify_live` |

@@ -21,16 +21,16 @@ collector on several and let your devices send to two addresses, or put a load b
 
 ## What was measured
 
-31 December 2026 with version 0.5.0 and 1 January 2027 with 0.6.0, on **one** computer with 2 processors and 8 GB, with `high-availability/test.py`. The containers were
+31 December 2026 with version 0.5.0 and 1 January 2027 with 0.6.0 and 0.7.0, on **one** computer with 2 processors and 8 GB, with `high-availability/test.py`. The containers were
 killed while 100 events were written every 50 ms.
 
 | | |
 |---|---|
 | ClickHouse server killed: longest time without a stored batch | 0.4 to 10.6 seconds in six tries |
 | It came back: its copy was complete after | less than 1 second |
-| 29,500 events accepted: found, different, and in the hourly figures, on each server | 29,500, 29,500, 29,500 |
+| 28,700 events accepted: found, different, and in the hourly figures, on each server | 28,700, 28,700, 28,700 |
 | PostgreSQL: from the decision until cases were stored again | 2.8 seconds |
-| Cases accepted, and found after the failover of PostgreSQL | First test 394 and 394, **second test 387 and 386: the last one before the crash was lost** |
+| Cases accepted, and found after the failover of PostgreSQL | First test 394 and 394, **second test 387 and 386: the last one before the crash was lost**, third test 400 and 400 |
 | Found after the planned way back | The same number |
 | Two detectors: at work before and after | 1, 1 |
 | Demo data moved from one server into the cluster, and from a cluster into a new one | the same events, alerts, cases and assets on each server |
