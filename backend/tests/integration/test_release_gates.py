@@ -108,3 +108,28 @@ def test_a_branch_goes_on_sending_and_loses_the_user(
 
 def _templates(client: TestClient, by: Headers) -> set[str]:
     return {t["id"] for t in client.get(f"{API}/reporting/catalog", headers=by).json()["templates"]}
+
+
+def test_one_person_in_both_steps_of_a_payment_is_in_the_report(
+    client: TestClient, as_admin: Headers, services: Services
+) -> None:
+    made = client.post(f"{API}/sources", headers=as_admin, json={
+        "name": f"Core {uuid4().hex[:5]}", "transport": "http", "parser": "banking"})  # fmt: skip
+    assert made.status_code == 201, made.text
+    now = datetime.now(UTC)
+
+    def step(kind: str, user: str, payment: str, number: int) -> dict[str, Any]:
+        return {"bank_event": kind, "system": "core_banking", "time": (now - timedelta(minutes=9 - number)).isoformat(), "sequence": number,
+                "business_date": now.date().isoformat(), "currency": "BDT", "branch": "1", "channel": "branch", "transaction": payment, "amount": "500",
+                "user": user, "account": "1", "to_account": "2"}  # fmt: skip
+
+    alone, pair, clerk = f"T{uuid4().hex[:6]}", f"T{uuid4().hex[:6]}", f"clerk{uuid4().hex[:4]}"
+    lines = [step("payment.created", clerk, alone, 1), step("payment.approved", clerk, alone, 2),
+             step("payment.created", "nadia", pair, 3), step("payment.approved", "tareq", pair, 4)]  # fmt: skip
+    sent = client.post(f"{API}/logs", headers={"X-OriSOC-Key": made.json()["key"]}, json=lines)
+    assert sent.status_code in (200, 202), sent.text
+    period = Period(now - timedelta(hours=1), now + timedelta(minutes=1), now)
+    table = read(DATASETS["operator_conflicts"], services, period, frozenset(PERMISSIONS))
+    found = [(row[1], row[2]) for row in table.rows]
+    assert (clerk, 2) in found
+    assert not {"nadia", "tareq"} & {user for user, _ in found}

@@ -358,7 +358,7 @@ _add("ch", "payment_activity", "Payment events", "Source|Action|Outcome|Events|U
      f"SELECT source_name, action, outcome, count() AS n, uniqExact(user) FROM {_EV} WHERE timestamp >= :a AND timestamp < :b AND category = 'payment' GROUP BY source_name, action, outcome ORDER BY n DESC",
      exists=_PAY, missing=_NO_PAY)  # fmt: skip
 _add("ch", "operator_conflicts", "One person in both roles", "Payment|User|Events|First|Last", "logs:read", "Events",
-     f"SELECT fields['transaction_id'] AS t, user, count(), min(timestamp), max(timestamp) FROM {_EV} WHERE timestamp >= :a AND timestamp < :b AND category = 'payment' AND t != '' AND user != '' "
+     f"SELECT fields['transaction'] AS t, user, count(), min(timestamp), max(timestamp) FROM {_EV} WHERE timestamp >= :a AND timestamp < :b AND category = 'payment' AND t != '' AND user != '' "
      "AND action IN ('payment_created', 'payment_approved', 'payment_released', 'payment_entered') GROUP BY t, user HAVING uniqExact(action) > 1 AND countIf(action = 'payment_approved') > 0 ORDER BY min(timestamp) DESC",
      exists=_PAY, missing=_NO_PAY, people=True)  # fmt: skip
 
